@@ -1,0 +1,27 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite*
+node_modules/
+dist/
+.coverage
+htmlcov/
+*.log
+uploads/
+data/private/
+reports/generated/
+*.xlsx
+*.xls
+*.pdf
+*.docx
+# Never commit ad hoc data extracts or internal archives.
+*.csv
+*.tsv
+*.jsonl
+*.parquet
+*.zip

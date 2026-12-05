@@ -1,0 +1,3 @@
+# Safety boundary
+
+This is a local synthetic-data-only prototype. The seed exposes only a deterministic demo route and health route; it has no upload, authentication, persistence or external model calls. It is not designed for shared or public access. Run on localhost. Do not commit institutional documents, real data, credentials, database exports or generated reports. Review staged files before each commit; private GitHub visibility is not a substitute for authorization. If a secret or real data is committed, stop distribution and follow the approved incident response process. Do not publish or integrate with real systems without formal approval, threat modeling and access controls.
