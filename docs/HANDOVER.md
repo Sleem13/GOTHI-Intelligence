@@ -1,65 +1,25 @@
-# GOTHI Intelligence Sprint 1 handover
+# GOTHI Intelligence handover
 
-Use synthetic aggregate data only. This local PoV leaves official reporting and user access controls to later work. Read the [release report](reviews/SPRINT_01_RELEASE_REPORT.md) before distributing code or starting the next sprint.
+This local Arabic proof of value uses synthetic aggregate data exclusively. Follow the [README startup and demo instructions](../README.md) and the [approval workflow](workflows/REPORT_APPROVAL.md) for the exact sequence.
 
-## Local startup from the repository root
-
-Use Python 3.12 and Node.js 24 or a newer supported LTS. On Windows PowerShell:
-
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements-dev.txt
-python -m pip check
-python -m pytest -q
-python -m uvicorn backend.gothi.api:app --host 127.0.0.1 --port 8000 --limit-concurrency 16 --no-access-log
-```
-
-On Linux/macOS, the first two commands are `python3.12 -m venv .venv` and `source .venv/bin/activate`. In a second terminal:
-
-```sh
-npm --prefix frontend ci
-npm --prefix frontend run lint
-npm --prefix frontend run typecheck
-npm --prefix frontend test
-npm --prefix frontend run build
-npm --prefix frontend run dev
-```
-
-Open [the development dashboard](http://127.0.0.1:5173/), select the synthetic demo and check the run history and quality views. For the built UI, use `npm --prefix frontend run preview` and open [the local preview](http://127.0.0.1:4173/). Use those documented browser ports for normal writes. Restart any stale processes before validating changed code. Local SQLite lives under `%LOCALAPPDATA%/GOTHI-Intelligence/` on Windows or `$XDG_DATA_HOME/GOTHI-Intelligence/` (default `~/.local/share/GOTHI-Intelligence/`) on Linux/macOS. The gate used a separate temporary DB injected into `create_app(path)`.
-
-## API and repository structure
-
-| Endpoint | Purpose |
+| Path | Contents |
 | --- | --- |
-| `GET /health`, `GET /docs`, `GET /openapi.json` | Health and offline API contract |
-| `POST /v1/demo/run` | Original deterministic stateless seed |
-| `POST /v1/runs/demo` | Persist and analyze the generated seed |
-| `POST /v1/imports/preview` | Validate CSV/XLSX without storing a run |
-| `POST /v1/runs/import` | Validate and persist a new run |
-| `GET /v1/runs`, `GET /v1/runs/{id}` | Paginated history or details with metrics and audit events |
-| `GET /v1/runs/{id}/rows`, `/issues`, `/gaps` | Paginated normalized source rows, quality issues and coverage gaps |
+| `backend/gothi/` | FastAPI, typed intake, deterministic analytics, SQLite, identity, audit, KPI registry, alerts, reporting and exports |
+| `frontend/src/` | RTL dashboard, data management, registry, report and governance views |
+| `tests/` | Backend core, API, migration and governance regressions |
+| `scripts/evaluate_sprint02.py` | Independent gold fixture and local workflow benchmark |
+| `docs/reviews/` | Review reports and synthetic screenshots |
+| `.github/workflows/ci.yml` | Read-only backend/frontend checks and dependency audits |
 
-The upload header, media types and a baseline CSV sample are in [README.md](../README.md).
+The legacy run API remains available behind staff sessions. New endpoints and usage are in the [README API reference](../README.md#api). SQLite automatically migrates from v1 to v2 on startup. The regression verifies a saved synthetic run, normalized evidence and access to reporting after upgrade. Stop the application before taking a local backup of a synthetic DB. Restore a pre-upgrade backup before running an older checkout.
 
-```text
-backend/gothi/           API, contracts, intake, deterministic analytics, workflow and SQLite storage
-frontend/               Vite setup, React dashboard, import/quality views, lockfile and tests
-tests/                  Backend core, API, persistence and release-gate regressions
-docs/                   PoV specification, roadmap, architecture decisions and handover
-docs/reviews/            Functional, security, acceptance and release evidence
-docs/reviews/evidence/   Three synthetic-only browser screenshots
-.github/workflows/      Backend and frontend CI
-```
+The private [GitHub repository](https://github.com/Sleem13/GOTHI-Intelligence) has `main` as default. `main`, `develop` and the Sprint 1 review branch point to the validated Sprint 1 baseline `1570acc8da5793a6e9fca977d8cdfd64e7e497f0`. [Sprint 1 gate](https://github.com/Sleem13/GOTHI-Intelligence/actions/runs/47532455750)
 
-The private [GitHub repository](https://github.com/Sleem13/GOTHI-Intelligence) contains the reviewed history. The underlying Sprint 1 application commit is `50edc15`. [Sprint checks, run 1](https://github.com/Sleem13/GOTHI-Intelligence/actions/runs/47530397909) passed on `0171fb0`. The release-finalization workflow adds explicit dependency checks and pins maintained GitHub Actions. See the [release report](reviews/SPRINT_01_RELEASE_REPORT.md) for finalization evidence.
+Sprint 2 uses `feature/sprint-02-reporting-governance`. Check the draft and green CI before consideration for merge. The current private repository plan cannot enforce required branch rules. [Sprint 2 release evidence](reviews/SPRINT_02_RELEASE_REPORT.md)
 
-After approval and a green run on the intended commit, fast-forward local `main` and `develop` from their shared ancestor to the validated commit. Publish the two branch refs only with authorization. Then set `main` as the GitHub default and require green checks on both branches if the plan supports it. Keep the review branch linked to the evidence.
+## Proposed Sprint 3 backlog
 
-## Recommended Sprint 2 backlog
-
-1. Version a report draft linked to immutable run and source evidence. Show the scope, denominators, quality exclusions and review status.
-2. Define human reviewer roles and persist decisions with actor attribution, version and UTC timestamp. Keep any official approval decision human.
-3. Build a safe local export. Add spreadsheet formula-injection tests before enabling spreadsheet output.
-4. Specify access, retention and audit protections before any shared environment. Obtain institutional approval and verify real KPI definitions before handling any institutional data.
-5. Extend synthetic evaluation with issue-level precision/recall, a larger KPI gold set and reproducible resource and paired timing measurements.
+1. Review pilot objectives and KPI semantics with authorized owners. Run the counterbalanced synthetic manual-versus-assisted benchmark.
+2. Specify institutional identity, secure deployment, facility-level permissions, encrypted storage, retention, audit protection and incident response before an authorized pilot.
+3. Add a large synthetic and accessibility regression matrix, including empty and zero-capacity scopes, long RTL exports and a load benchmark measuring full-process RSS.
+4. Define recovery and audit retention, exercise backup and restore, and evaluate PostgreSQL migration only for an approved shared environment.
