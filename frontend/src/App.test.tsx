@@ -1,0 +1,99 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { App } from './App'
+import type { Run } from './api'
+
+const run: Run = {
+  schema_version: '1.0', synthetic_only: true, id: '8bda943f-485c-455d-93e2-142ec762b744',
+  created_at: '2026-01-02T10:00:00Z', status: 'analyzed', report_status: 'draft_requires_human_review',
+  scope: { start: '2026-01-01', end: '2026-01-02', expected_units: ['DEMO-A', 'DEMO-B'] },
+  source: { kind: 'demo', sha256: null, generator_version: 'seed-v1', columns: null },
+  quality: { input_rows: 4, valid_rows: 3, quarantined_rows: 1, issue_count: 1 },
+  metrics: {
+    expected_unit_days: 4, valid_unit_days: 3, completeness_pct: 75,
+    period: { bed_days: 110, occupied_bed_days: 60, occupancy_pct: 54.55 },
+    latest_day: { beds: 0, occupied: 0, occupancy_pct: null, reporting_units: 1 },
+  },
+  audit: [],
+}
+const issue = { line: 5, code: 'invalid_integer', field: 'occupied' }
+const page = (items: unknown[]) => ({ items, total: items.length, limit: 20, offset: 0 })
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('synthetic capacity workflow', () => {
+  it('creates a real API-backed dashboard and shows issue and gap evidence', async () => {
+    let created = false
+    const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path.startsWith('/v1/runs?')) return json(page(created ? [run] : []))
+      if (path === '/v1/runs/demo' && init?.method === 'POST') {
+        created = true
+        return json(run, 201)
+      }
+      if (path.includes('/issues?')) return json(page([issue]))
+      if (path.includes('/gaps?')) return json(page([{ unit: 'DEMO-B', day: '2026-01-02', status: 'invalid' }]))
+      if (path === '/v1/runs/' + run.id) return json(run)
+      throw new Error('Unexpected route')
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    render(<App/>)
+    expect(await screen.findByText('لا توجد تشغيلات محفوظة')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'تشغيل العرض الاصطناعي' }))
+    expect(await screen.findByText('الإشغال المرجّح')).toBeVisible()
+    expect(within(screen.getByRole('region', { name: 'المؤشرات' })).getByText(/٥٤[٫.]٥٥/)).toBeVisible()
+    expect(screen.getByText('غير معرّفة')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'عرض جودة البيانات' }))
+    expect(await screen.findByText('عدد صحيح مطلوب')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'أيام الوحدات الناقصة' }))
+    expect(within(await screen.findByRole('table', { name: 'أيام الوحدات الناقصة' })).getByText('غير صالح')).toBeVisible()
+  })
+
+  it('requires a preview and invalidates it when the inputs change', async () => {
+    const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path.startsWith('/v1/runs?')) return json(page([]))
+      if (path === '/v1/imports/preview' && init?.method === 'POST') return json({ quality: run.quality, issues: [issue] })
+      if (path === '/v1/runs/import' && init?.method === 'POST') return json(run, 201)
+      if (path === '/v1/runs/' + run.id) return json(run)
+      throw new Error('Unexpected route')
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    render(<App/>)
+    await user.click(screen.getByRole('button', { name: 'استيراد البيانات' }))
+    const file = new File(['unit,day,beds,occupied'], 'synthetic.csv', { type: 'text/csv' })
+    await user.upload(screen.getByLabelText('ملف اصطناعي'), file)
+    fireEvent.change(screen.getByLabelText('بداية الفترة'), { target: { value: '2026-01-01' } })
+    fireEvent.change(screen.getByLabelText('نهاية الفترة'), { target: { value: '2026-01-02' } })
+    await user.click(screen.getByLabelText('DEMO-A'))
+    await user.click(screen.getByLabelText(/أؤكد/))
+    const form = screen.getByRole('button', { name: 'معاينة التحقق' }).closest('form')!
+    fireEvent.submit(form)
+    expect(await screen.findByText('نتيجة المعاينة')).toBeVisible()
+
+    await user.click(screen.getByLabelText('DEMO-B'))
+    expect(screen.queryByText('نتيجة المعاينة')).not.toBeInTheDocument()
+    fireEvent.submit(form)
+    await user.click(await screen.findByRole('button', { name: 'حفظ التشغيل وتحليله' }))
+    expect(await screen.findByText('الإشغال المرجّح')).toBeVisible()
+    const saved = fetchMock.mock.calls.find(([path]) => path === '/v1/runs/import')?.[1]
+    expect(saved?.body).toBe(file)
+    expect(JSON.parse(new Headers(saved?.headers).get('x-gothi-import')!)).toMatchObject({
+      synthetic_only: true, scope: { expected_units: ['DEMO-A', 'DEMO-B'] },
+    })
+  })
+
+  it('reports a local API error and retries', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json({ error: { code: 'storage_unavailable' } }, 503))
+      .mockResolvedValueOnce(json(page([])))
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    render(<App/>)
+    expect(await screen.findByRole('alert')).toHaveTextContent('قاعدة البيانات المحلية غير متاحة')
+    await user.click(screen.getByRole('button', { name: 'إعادة المحاولة' }))
+    expect(await screen.findByText('لا توجد تشغيلات محفوظة')).toBeVisible()
+  })
+})

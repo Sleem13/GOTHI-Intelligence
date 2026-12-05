@@ -7,15 +7,41 @@
 - [x] development instructions and proposed requirements
 
 ## Sprint 1 — vertical slice
-- [ ] versioned schemas, typed workflow outputs, normalized issue taxonomy and immutable run IDs
-- [ ] bounded CSV/XLSX intake using explicit column mapping, no macros/formula execution, zip/resource limits, strict schema and row caps; reject malformed input with actionable errors; add tests
-- [ ] SQLite persistence with migrations, run/row/issues/metrics/provenance, status transitions and audit events; no raw payload logging; synthetic fixtures only
-- [ ] API contracts for synthetic run creation, upload preview, validation, analysis and run details; pagination and consistent errors
-- [ ] React + TypeScript + Vite RTL dashboard and data quality view; wire real endpoints; no fabricated values; add UI tests/build
-- [ ] document commands, dependencies/lockfiles, performance baseline and limitations; run all checks and review diff
+
+Implementation and acceptance order
+
+1. Freeze the seed behavior and synthetic gold inputs. Exercise weighted occupancy, validity and explicit scope before changing implementation.
+2. Add bounded CSV/XLSX intake and typed evidence. Duplicate keys quarantine every identifiable occurrence, including when another field fails validation.
+3. Store complete runs transactionally with distinct immutable IDs, explicit validation and analysis events, and paginated evidence. Keep preview ephemeral.
+4. Wire the Arabic RTL dashboard and import view to the local API. Verify demo creation, file preview, confirmation, result retrieval and quality views.
+5. Recompute the gold results and separately review file boundaries, data retention, local access and setup. Rerun backend and frontend checks after fixes.
+- [x] Versioned capacity, scope, issue, provenance, metrics and run contracts, with immutable run IDs.
+- [x] Bounded CSV/XLSX intake with explicit mapping, source-line quarantine evidence, and rejection of unsupported workbook content.
+- [x] Local SQLite schema migration, atomic run creation, evidence, provenance and status events.
+- [x] FastAPI endpoints for persisted demos, ephemeral upload preview, validation and analysis, run details and paginated evidence.
+- [x] Arabic RTL React/TypeScript/Vite dashboard, import preview and data quality views connected to the local API.
+- [x] Local setup, frontend lockfile, Python constraints, verification commands, performance baseline and review record.
+
+### Functional correctness and KPI review
+
+- The frozen CSV fixture independently yields 60 / 110 bed-days = 54.55% weighted occupancy and 3 / 4 unit-days = 75% completeness. A reported zero on the scope end date retains a zero numerator and denominator, with occupancy undefined.
+- For the unchanged seed, independent filtering and summation found 267 of 270 valid unit-days, 13,254 occupied bed-days out of 17,760 (74.63%), and 139 of 200 occupied beds on the scope end date (69.5%). Completeness is 98.89%.
+- Review caught strict date reconstruction errors on saved runs and an RTL ambiguity in fraction labels. Reload tests and explicit Arabic count labels cover the corrected behavior. The browser exercised demo creation, CSV preview and save, reload, issue/gap/valid-row evidence, and responsive layout. Backend integration tests exercise XLSX and explicit remapping.
+
+### Security, governance, maintainability and reproducibility review
+
+- Checked streamed size and time bounds, archive preflight, content and field restrictions, error redaction, local Host/Origin restrictions, and what SQLite retains. Added a test for failed evidence writes, verified rollback and retry, and verified four concurrent demo creations produce complete distinct runs.
+- Tightened ZIP codec allowlisting, added an upload receive deadline, removed third-party assets from the local API index, and persisted only canonical column positions for reproducible mapping. The default database moved outside the checkout to avoid syncing through standard checkout folders such as OneDrive. Dependencies resolve from the committed constraints and npm lockfile. CI now covers Python and frontend checks on future runs.
+- This PoV is scoped to a single workstation and its operator. Authentication, tamper-resistant audit, retention policy, at-rest encryption, institutional review and a production threat model are pending.
+
+### Local measurement
+
+On Windows 11 build 26200, Intel i7-6600U (2 cores, 4 threads), Python 3.12.10 and SQLite 3.49.1, 30 sequential warm FastAPI TestClient demo creates with temporary SQLite had a 31.1 ms median and 32.6 ms p95. One separate traced request peaked at 473 KiB of tracked Python allocations. These figures cover synthetic demo creation including SQLite commits. Full-process memory, browser timing, clinical or institutional impact and manual-baseline comparison remain unmeasured.
+
+Local verification used a fresh Python 3.12 environment and a clean `npm ci` with Node.js 26.1.0. All 24 backend and 3 UI tests passed. Python dependency checks, frontend lint, type checking and build passed. GitHub Actions has yet to run.
 
 ## Sprint 2 — review and evidence
-- [ ] reporting draft, data-source evidence, approval state and local export; safe spreadsheet export
+- [ ] Start with a versioned reporting draft tied to immutable run evidence, durable human review state, and a safe local export.
 - [ ] actor identity and role enforcement before any network/shared access, audit records, threat model
 - [ ] evaluation suite (gold metrics, injected errors, precision/recall, paired timing, CPU/RAM)
 

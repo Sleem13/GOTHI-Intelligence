@@ -1,20 +1,84 @@
 # GOTHI Intelligence | Proof of Value
 
-**Proposed internal analytics and decision-support platform.** This repository contains a synthetic-data-only backend starter, not a production system or an official GOTHI application.
+Sprint 1 is a local Arabic capacity dashboard, synthetic CSV/XLSX intake, and persisted run history. KPIs use proposed PoV definitions and deterministic CPU-only calculations. Use synthetic aggregate data exclusively.
 
-## Run (Python 3.12 recommended)
+## Run locally
 
-```sh
-python -m venv .venv
-# Windows PowerShell: .venv\Scripts\Activate.ps1
-# Linux/macOS: source .venv/bin/activate
+Use Python 3.12 and Node.js 24 or a newer supported LTS version. The Python constraints and frontend lockfile record the dependencies used for verification.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements-dev.txt
 python -m pytest -q
-python -m uvicorn backend.gothi.api:app --host 127.0.0.1 --port 8000
+python -m uvicorn backend.gothi.api:app --host 127.0.0.1 --port 8000 --limit-concurrency 16 --no-access-log
 ```
-Open http://127.0.0.1:8000/docs and POST `/v1/demo/run` for a deterministic synthetic demonstration. GET `/health` checks service availability. The baseline has no upload endpoint, persistence, UI, authentication or LLM. Do not expose it to a network or use it with real data.
 
-## Next
-Read `AGENTS.md`, `docs/POV_SPEC.md`, `docs/DECISIONS.md`, `docs/PLAN.md` and `CODEX_START.md`. Use the Codex prompt to implement Sprint 1 incrementally. A private personal repository is appropriate only for this sanitized prototype if institutional policy permits; production ownership and hosting must be approved separately.
+On Linux or macOS use `python3.12 -m venv .venv` and `source .venv/bin/activate` before the install command. In a second terminal, run the UI from the repository root.
+
+```sh
+npm --prefix frontend ci
+npm --prefix frontend run dev
+```
+
+Open [the local dashboard](http://127.0.0.1:5173/). Choose **تشغيل العرض الاصطناعي** to generate and store the 90-day demo. Open **جودة البيانات** to see quarantine issues, missing or invalid unit-days, and valid source rows. Saved runs remain available after a restart. SQLite uses the `GOTHI-Intelligence/synthetic-runs.sqlite3` file under `%LOCALAPPDATA%` on Windows or `$XDG_DATA_HOME` (default `~/.local/share`) on Linux and macOS. Keep both processes on loopback.
+
+## Try a synthetic import
+
+Save this text as a local UTF-8 CSV outside the repository. Open **استيراد البيانات**, select the file, enter January 1–2, 2026 and select `DEMO-A` and `DEMO-B`. Keep the four default column names and confirm the synthetic-only attestation. Preview, then save and analyze.
+
+```csv
+unit,day,beds,occupied
+DEMO-A,2026-01-01,100,50
+DEMO-B,2026-01-01,10,10
+DEMO-A,2026-01-02,0,0
+DEMO-B,2026-01-02,7,8
+```
+
+The sample yields 3 valid unit-days out of 4, 60 occupied bed-days out of 110, and one quarantined row at source line 5. That gives **75% completeness** and **54.55% weighted occupancy**. On January 2, one unit reports a capacity of zero and its occupancy percentage is undefined.
+
+The upload contract accepts UTF-8 comma-separated CSV or a plain XLSX file with one visible worksheet. The first row must contain exactly four unique mapped headers. Header names use ASCII letters, digits, underscores, spaces or hyphens and must begin with a letter or underscore. Scope includes 1–90 calendar days and a subset of `DEMO-A`, `DEMO-B`, and `DEMO-C`. Counts are whole numbers from 0 to 1,000,000. Dates are ISO calendar dates or native midnight XLSX date cells. The limits are 1 MiB per file and 1,000 source lines after the header. See [SECURITY.md](SECURITY.md) for archive restrictions.
+
+## API
+
+Browse the [local API index](http://127.0.0.1:8000/docs) or read the [OpenAPI contract](http://127.0.0.1:8000/openapi.json). The API index has no third-party assets.
+
+| Method and path | Behavior |
+| --- | --- |
+| `GET /health` | Local process availability and synthetic mode |
+| `POST /v1/demo/run` | Original stateless seed response |
+| `POST /v1/runs/demo` | Create a persisted deterministic demo run |
+| `POST /v1/imports/preview` | Validate and return totals plus the first 20 issues without creating a run |
+| `POST /v1/runs/import` | Validate the supplied file again, analyze it, and store a new run |
+| `GET /v1/runs` | List saved runs, most recent first |
+| `GET /v1/runs/{id}` | Metrics, scope, timestamp, provenance, quality totals, and status events |
+| `GET /v1/runs/{id}/{rows\|issues\|gaps}` | Paginated valid evidence, quarantine issue records, or unit-day gaps |
+
+Send the file as the raw request body with either `text/csv` or `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`. Both import routes require the `X-Gothi-Import` header containing JSON. For example, with the synthetic sample saved as `synthetic.csv`:
+
+```powershell
+$metadata = @{
+  synthetic_only = $true
+  scope = @{ start = '2026-01-01'; end = '2026-01-02'; expected_units = @('DEMO-A', 'DEMO-B') }
+  mapping = @{ unit = 'unit'; day = 'day'; beds = 'beds'; occupied = 'occupied' }
+} | ConvertTo-Json -Compress
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/v1/imports/preview `
+  -ContentType 'text/csv' -Headers @{ 'X-Gothi-Import' = $metadata } -InFile ./synthetic.csv
+```
+
+For paginated routes use `limit=1..100` and a zero-based `offset`. Errors use `error.code` and `error.message` for the upload, request validation, missing-run, and storage paths. Each successful create call creates a new ID, even when the same synthetic file is submitted twice.
+
+## Check the implementation
+
+```sh
+python -m pip check
+python -m pytest -q
+npm --prefix frontend run lint
+npm --prefix frontend run typecheck
+npm --prefix frontend test
+npm --prefix frontend run build
+```
+
+See the [roadmap and verification record](docs/PLAN.md), [PoV specification](docs/POV_SPEC.md), and [architecture decisions](docs/DECISIONS.md). Results remain drafts. Sprint 2 covers approval, export, and the synthetic evaluation suite.
 
 Proposed project credits (subject to institutional approval): د. محمد سليم — إعداد وتطوير المقترح؛ د. محمد جمال — رئيس القسم / الإشراف.

@@ -1,0 +1,137 @@
+"""SQLite persistence for complete synthetic runs and their evidence."""
+
+import json
+import os
+import sqlite3
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Literal
+from uuid import UUID, uuid4
+
+from .contracts import AuditEvent, Contract, Page, RunDetail, RunSummary
+from .workflow import Workflow
+
+
+MIGRATION_1 = (
+    """CREATE TABLE runs (
+        id TEXT PRIMARY KEY, created_at TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('validated', 'analyzed')),
+        summary TEXT NOT NULL, detail TEXT,
+        CHECK ((status = 'analyzed') = (detail IS NOT NULL))
+    )""",
+    "CREATE INDEX run_order ON runs(created_at DESC, id DESC)",
+    """CREATE TABLE evidence (
+        run_id TEXT NOT NULL REFERENCES runs(id),
+        kind TEXT NOT NULL CHECK (kind IN ('row', 'issue', 'gap')),
+        position INTEGER NOT NULL, payload TEXT NOT NULL,
+        PRIMARY KEY (run_id, kind, position)
+    )""",
+    """CREATE TABLE audit_events (
+        run_id TEXT NOT NULL REFERENCES runs(id), sequence INTEGER NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('validated', 'analyzed')), at TEXT NOT NULL,
+        PRIMARY KEY (run_id, sequence)
+    )""",
+    "PRAGMA user_version = 1",
+)
+EvidenceKind = Literal["row", "issue", "gap"]
+
+
+class RunNotFound(LookupError):
+    pass
+
+
+def local_database_path() -> Path:
+    if os.name == "nt":
+        root = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    else:
+        root = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    return root / "GOTHI-Intelligence" / "synthetic-runs.sqlite3"
+
+
+class SqliteRuns:
+    def __init__(self, path: Path):
+        self.path = path
+
+    @contextmanager
+    def transaction(self, *, write: bool = False) -> Iterator[sqlite3.Connection]:
+        with closing(sqlite3.connect(self.path, timeout=5, isolation_level=None)) as connection:
+            connection.execute("PRAGMA foreign_keys = ON")
+            with connection:
+                connection.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+                yield connection
+
+    def migrate(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.transaction(write=True) as connection:
+            version = connection.execute("PRAGMA user_version").fetchone()[0]
+            if version == 0:
+                for statement in MIGRATION_1:
+                    connection.execute(statement)
+            elif version != 1:
+                raise RuntimeError("Unsupported local database schema version.")
+
+    def create(self, workflow: Workflow) -> RunDetail:
+        created_at = datetime.now(UTC)
+        summary = RunSummary(id=uuid4(), created_at=created_at, source=workflow.source,
+                             scope=workflow.scope, quality=workflow.validation.quality)
+        metrics = workflow.analyze()
+        audit = (AuditEvent(status="validated", at=created_at), AuditEvent(status="analyzed", at=datetime.now(UTC)))
+        detail = RunDetail(**summary.model_dump(), metrics=metrics, audit=audit)
+        run_id = str(summary.id)
+
+        with self.transaction(write=True) as connection:
+            connection.execute(
+                "INSERT INTO runs (id, created_at, status, summary) VALUES (?, ?, 'validated', ?)",
+                (run_id, created_at.isoformat(timespec="microseconds"), summary.model_dump_json()),
+            )
+            for kind, records in (
+                ("row", workflow.validation.rows), ("issue", workflow.validation.issues), ("gap", workflow.validation.gaps),
+            ):
+                connection.executemany(
+                    "INSERT INTO evidence (run_id, kind, position, payload) VALUES (?, ?, ?, ?)",
+                    ((run_id, kind, position, record.model_dump_json()) for position, record in enumerate(records)),
+                )
+            connection.executemany(
+                "INSERT INTO audit_events (run_id, sequence, status, at) VALUES (?, ?, ?, ?)",
+                ((run_id, index, event.status, event.at.isoformat()) for index, event in enumerate(audit)),
+            )
+            connection.execute("UPDATE runs SET status = 'analyzed', detail = ? WHERE id = ? AND status = 'validated'",
+                               (detail.model_dump_json(exclude={"audit"}), run_id))
+        return detail
+
+    def list(self, limit: int, offset: int) -> Page[RunSummary]:
+        with self.transaction() as connection:
+            total = connection.execute("SELECT COUNT(*) FROM runs WHERE status = 'analyzed'").fetchone()[0]
+            records = connection.execute(
+                "SELECT summary FROM runs WHERE status = 'analyzed' ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+                (limit, offset),
+            ).fetchall()
+        return Page[RunSummary](items=tuple(RunSummary.model_validate_json(record[0]) for record in records),
+                                total=total, limit=limit, offset=offset)
+
+    def get(self, run_id: UUID) -> RunDetail:
+        with self.transaction() as connection:
+            payload = connection.execute("SELECT detail FROM runs WHERE id = ? AND status = 'analyzed'",
+                                         (str(run_id),)).fetchone()
+            if payload is None:
+                raise RunNotFound
+            audit = connection.execute("SELECT status, at FROM audit_events WHERE run_id = ? ORDER BY sequence",
+                                       (str(run_id),)).fetchall()
+        record = {**json.loads(payload[0]), "audit": [{"status": status, "at": at} for status, at in audit]}
+        return RunDetail.model_validate_json(json.dumps(record))
+
+    def evidence[T: Contract](self, run_id: UUID, kind: EvidenceKind, model: type[T], limit: int, offset: int) -> Page[T]:
+        with self.transaction() as connection:
+            exists = connection.execute("SELECT 1 FROM runs WHERE id = ? AND status = 'analyzed'", (str(run_id),))
+            if not exists.fetchone():
+                raise RunNotFound
+            total = connection.execute("SELECT COUNT(*) FROM evidence WHERE run_id = ? AND kind = ?",
+                                       (str(run_id), kind)).fetchone()[0]
+            records = connection.execute(
+                "SELECT payload FROM evidence WHERE run_id = ? AND kind = ? ORDER BY position LIMIT ? OFFSET ?",
+                (str(run_id), kind, limit, offset),
+            ).fetchall()
+        return Page[model](items=tuple(model.model_validate_json(record[0]) for record in records),
+                           total=total, limit=limit, offset=offset)
