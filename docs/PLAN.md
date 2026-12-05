@@ -40,6 +40,10 @@ On Windows 11 build 26200, Intel i7-6600U (2 cores, 4 threads), Python 3.12.10 a
 
 Local verification used a fresh Python 3.12 environment and a clean `npm ci` with Node.js 26.1.0. All 24 backend and 3 UI tests passed. Python dependency checks, frontend lint, type checking and build passed. GitHub Actions has yet to run.
 
+### Independent release gate
+
+The [Sprint 1 release gate](reviews/SPRINT_01_RELEASE_REPORT.md) assigned a conditional pass for the local synthetic workflow. The remediation rerun passed 27 backend and 6 frontend tests, lint, typecheck, and build. Private remote authorization and the resulting GitHub Actions verification remain pending.
+
 ## Sprint 2 — review and evidence
 - [ ] Start with a versioned reporting draft tied to immutable run evidence, durable human review state, and a safe local export.
 - [ ] actor identity and role enforcement before any network/shared access, audit records, threat model
