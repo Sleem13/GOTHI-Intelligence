@@ -214,9 +214,9 @@ export function Copilot({ role }: { role: Role }) {
       {error && <Failure retry={runningId ? () => { setError(undefined); setPollRetry(value => value + 1) } : undefined}>{error}</Failure>}
     </section>
     <section className="copilot-history" aria-label={t('المحادثة', 'Conversation')} aria-live="polite" aria-relevant="additions text">
-      {turns.map(({ question: prompt, run }) => <article className="panel detail-panel form-stack" key={run.id}>
+      {turns.map(({ question: prompt, run }) => <article className="panel detail-panel form-stack conversation-turn" key={run.id}>
         <p className="copilot-question" dir="auto">{prompt}</p>
-        <p className="muted">{t(...stateLabels[run.state])} · {run.provider === 'deterministic'
+        <p className="answer-status">{t(...stateLabels[run.state])} · {run.provider === 'deterministic'
           ? t('إجابة حتمية', 'Deterministic answer') : t('تصنيف بمساعدة نموذج', 'Model-assisted routing')}</p>
         {run.provider_error && <p className="copilot-warning">{t('تعذّر التصنيف بالنموذج. استُخدم المسار الحتمي.',
           'Model routing was unavailable. Deterministic fallback applied.')}</p>}

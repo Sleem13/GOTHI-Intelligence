@@ -21,6 +21,9 @@ function importInput(form: FormData, file: File | undefined): ImportInput {
   if (Object.values(mapping).some(name => !headerName.test(name))) {
     throw new Error('استخدم أسماء أعمدة بأحرف لاتينية. يبدأ الاسم بحرف أو شرطة سفلية، ويقبل الأرقام والمسافات والشرطات.')
   }
+  if (new Set(Object.values(mapping)).size !== 4) {
+    throw new Error('طابق كل حقل مع اسم عمود مختلف.')
+  }
   return {
     file, kind: extension,
     scope: { start: String(form.get('start')), end: String(form.get('end')), expected_units },
@@ -76,7 +79,7 @@ export function ImportView({ onRun }: { onRun: (run: Run) => void }) {
           <label className="field">ملف اصطناعي <input ref={fileInput} type="file" required accept=".csv,.xlsx" aria-describedby="file-help"/></label>
           <p className="muted" id="file-help">CSV بترميز UTF-8 أو ملف XLSX بورقة واحدة. الحد الأقصى ١ ميبيبايت و١٬٠٠٠ سطر بيانات.</p>
 
-          <fieldset>
+          <fieldset className="import-group">
             <legend>نطاق التحليل</legend>
             <div className="form-grid">
               <label className="field">بداية الفترة<input name="start" type="date" required dir="ltr"/></label>
@@ -86,7 +89,7 @@ export function ImportView({ onRun }: { onRun: (run: Run) => void }) {
               {UNITS.map(unit => <label key={unit}><input name="expected_units" type="checkbox" value={unit}/> <bdi>{unit}</bdi></label>)}
             </div>
           </fieldset>
-          <fieldset>
+          <fieldset className="import-group">
             <legend>مطابقة أسماء الأعمدة</legend>
             <div className="form-grid mapping-grid">
               {(Object.keys(defaultMapping) as Column[]).map(column => (
@@ -103,9 +106,10 @@ export function ImportView({ onRun }: { onRun: (run: Run) => void }) {
     </section>
     {busy && <Status>{busy === 'preview' ? 'جارٍ فحص الملف…' : 'جارٍ حفظ التشغيل وتحليله…'}</Status>}
     {error && <Failure>{error}</Failure>}
-    {preview && <section className="panel detail-panel" aria-label="نتيجة المعاينة">
+    {preview && <section className="panel detail-panel form-stack preview-panel" aria-label="نتيجة المعاينة">
       <div className="panel-heading"><h2>نتيجة المعاينة</h2><Icon name="check"/></div>
-      <p role="status">{n(preview.result.quality.valid_rows)} سجل صالح و{n(preview.result.quality.quarantined_rows)} سجل معزول.</p>
+      <p role="status" className={preview.result.quality.quarantined_rows ? 'notice caution' : 'notice success'}>
+        {n(preview.result.quality.valid_rows)} سجل صالح و{n(preview.result.quality.quarantined_rows)} سجل معزول.</p>
       {preview.result.quality.issue_count > preview.result.issues.length &&
         <p className="muted">تظهر أول {n(preview.result.issues.length)} مشكلة في المعاينة. يعرض التشغيل المحفوظ جميع المشاكل.</p>}
       <IssueTable items={preview.result.issues}/>

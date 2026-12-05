@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { getGaps, getIssues, getRows } from './api'
 import type { Page, Run } from './api'
-import { Failure, IssueTable, n, Pagination, Status, Table } from './ui'
+import { Failure, Icon, IssueTable, n, Pagination, Status, Table } from './ui'
 import { useResource } from './useResource'
 
 const views = { issues: 'مشاكل التحقق', gaps: 'أيام الوحدات الناقصة', rows: 'السجلات الصالحة' }
@@ -30,6 +30,7 @@ export function QualityView({ run }: { run: Run }) {
   const { quality } = run
   return <>
     <section className="panel detail-panel quality-summary" aria-label="ملخص التحقق">
+      <div className="panel-heading"><h2>ملخص التحقق</h2><Icon name="quality"/></div>
       <dl className="summary">
         <div><dt>سجلات الإدخال</dt><dd>{n(quality.input_rows)}</dd></div>
         <div><dt>السجلات الصالحة</dt><dd>{n(quality.valid_rows)}</dd></div>
@@ -48,7 +49,7 @@ export function QualityView({ run }: { run: Run }) {
       {view === 'gaps' && <Evidence key="gaps" runId={run.id} loader={getGaps} label={views.gaps} render={items =>
         items.length ? <Table label={views.gaps} headers={['الوحدة', 'التاريخ', 'الحالة']}>
           {items.map(item => <tr key={item.unit + item.day}><td><bdi>{item.unit}</bdi></td>
-            <td><bdi>{item.day}</bdi></td><td>{item.status === 'missing' ? 'مفقود' : 'غير صالح'}</td></tr>)}
+            <td><bdi>{item.day}</bdi></td><td><span className="quality-chip">{item.status === 'missing' ? 'مفقود' : 'غير صالح'}</span></td></tr>)}
         </Table> : <Status>لا توجد وحدات أو أيام ناقصة في النطاق.</Status>}/>}
       {view === 'rows' && <Evidence key="rows" runId={run.id} loader={getRows} label={views.rows} render={items =>
         items.length ? <Table label={views.rows} headers={['سطر المصدر', 'الوحدة', 'التاريخ', 'الأسرة', 'الأسرة المشغولة']}>

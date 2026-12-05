@@ -58,11 +58,12 @@ export function AgentControl({ role }: { role: Role }) {
   const [offset, setOffset] = useState(0)
   const [busy, setBusy] = useState<string>()
   const [error, setError] = useState<string>()
+  const [notice, setNotice] = useState<string>()
   const load = useCallback((signal: AbortSignal) => listExecutions(offset, role === 'admin', signal), [offset, role])
   const history = useResource(load)
   async function cancel(id: string) {
-    setBusy(id); setError(undefined)
-    try { await cancelExecution(id); history.retry() }
+    setBusy(id); setError(undefined); setNotice(undefined)
+    try { await cancelExecution(id); history.retry(); setNotice('أُلغي التنفيذ.') }
     catch (failure) { setError(explainError(failure)) }
     finally { setBusy(undefined) }
   }
@@ -88,6 +89,7 @@ export function AgentControl({ role }: { role: Role }) {
       {history.loading && <Status>جارٍ تحميل التنفيذات…</Status>}
       {history.error && <Failure retry={history.retry}>{history.error}</Failure>}
       {error && <Failure>{error}</Failure>}
+      {notice && <p className="notice success" role="status">{notice}</p>}
       {history.data?.length === 0 && <Status>لا توجد تنفيذات في هذه الصفحة.</Status>}
       {!!history.data?.length && <Table label="سجل التنفيذ" headers={['الوقت', 'الحالة', 'الموفر والمدة', 'التحقق والتفاصيل', 'الإجراء']}>
         {history.data.map(run => <tr key={run.id}><td>{dateTime(run.created_at)}<div><bdi>{run.id.slice(0, 8)}</bdi></div></td>
