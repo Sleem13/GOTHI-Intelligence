@@ -52,7 +52,9 @@ docs/reviews/evidence/   Three synthetic-only browser screenshots
 .github/workflows/      Backend and frontend CI
 ```
 
-Review branch is `codex/sprint-01-release-review`. The verified application is `50edc15`. The private `origin` exists under `Sleem13` and was empty at review. Neither the original Sprint 1 branch nor the review branch has been published by this gate.
+The private [GitHub repository](https://github.com/Sleem13/GOTHI-Intelligence) contains the reviewed history. The underlying Sprint 1 application commit is `50edc15`. [Sprint checks, run 1](https://github.com/Sleem13/GOTHI-Intelligence/actions/runs/47530397909) passed on `0171fb0`. The release-finalization workflow adds explicit dependency checks and pins maintained GitHub Actions. See the [release report](reviews/SPRINT_01_RELEASE_REPORT.md) for finalization evidence.
+
+After approval and a green run on the intended commit, fast-forward local `main` and `develop` from their shared ancestor to the validated commit. Publish the two branch refs only with authorization. Then set `main` as the GitHub default and require green checks on both branches if the plan supports it. Keep the review branch linked to the evidence.
 
 ## Recommended Sprint 2 backlog
 

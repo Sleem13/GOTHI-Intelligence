@@ -7,7 +7,7 @@
 
 ## Decision and conditions
 
-The local synthetic PoV passed its functional and security checks after remediation. The qualifying conditions for private remote handoff are owner authorization to push, a green GitHub Actions run, and a repository review before merging. The empty remote has no branch head or remote CI result. The evidence provides no approval for shared or institutional use.
+The local synthetic PoV passed its functional and security checks after remediation. The first remote run passed its functional checks and exposed a gap in Python audit coverage. This report preserves the initial conditional decision. Release finalization requires a successful run with explicit dependency checks. The evidence provides no approval for shared or institutional use.
 
 ## Evidence and changes
 
@@ -20,8 +20,19 @@ There were 24 backend and 3 frontend tests at baseline. The completed review run
 
 Commit `50edc15` fixes XLSX error-cell handling, misleading header feedback, cross-origin sharing in Vite and ignore coverage for workbook and database sidecar files. It preserves the FastAPI contracts, KPI definitions, deterministic execution and SQLite schema.
 
-## GitHub and status
+## Remote release gate
 
-The authenticated account was `Sleem13`. The connector returned 404 for repository metadata. The signed-in GitHub page subsequently displayed `Sleem13/GOTHI-Intelligence`, a **Private** badge and the empty-repository quick setup. General Settings confirmed the repository was private. `git ls-remote --symref origin` succeeded and listed no refs. The remote URL is `https://github.com/Sleem13/GOTHI-Intelligence.git`.
+The authenticated account and repository owner were `Sleem13`. The signed-in GitHub page and General Settings confirmed [repository privacy](https://github.com/Sleem13/GOTHI-Intelligence/settings). The GitHub connector returned 404 for the private repository, so the signed-in browser provided the visibility and Actions evidence. Before pushing, the working tree was clean. The preflight examined four reachable commits, 49 unique tracked paths and 69 unique blobs. The only binary assets were the three verified screenshots of synthetic records. The inspection found no raw dataset, local database, institutional document or credential-pattern match. The single workflow had read-only repository permissions, disabled persisted checkout credentials, and contained no deployment or upload step.
 
-The review branch was created from `422308c`. The initial checkout was clean, and the pre-review branches were preserved. The application commit above precedes the evidence-only commit. Use `git rev-parse HEAD` to obtain the evidence commit when checking out the completed branch. No push, merge, release tag or deployment was performed. Sprint 2 remains pending.
+The authorized push created [`codex/sprint-01-release-review`](https://github.com/Sleem13/GOTHI-Intelligence/tree/codex/sprint-01-release-review) at [`0171fb09db8ad62539bce73197733a139bbc19be`](https://github.com/Sleem13/GOTHI-Intelligence/commit/0171fb09db8ad62539bce73197733a139bbc19be). GitHub made that first branch the default. `git ls-remote --symref origin HEAD 'refs/heads/*' 'refs/tags/*'` confirmed that `HEAD` points to it and that it is the sole remote branch, with no tags.
+
+| Remote check | Result |
+| --- | --- |
+| [Sprint checks, run 1](https://github.com/Sleem13/GOTHI-Intelligence/actions/runs/47530397909) | Success on the authorized push |
+| [Backend job](https://github.com/Sleem13/GOTHI-Intelligence/actions/runs/47530397909/job/145706042144) | Success. Dependency installation passed and all 27 tests passed. |
+| [Frontend job](https://github.com/Sleem13/GOTHI-Intelligence/actions/runs/47530397909/job/145706042452) | Success. Lockfile install, lint, type checking, six tests and production build passed. The install audited 236 packages and reported zero vulnerabilities. |
+| Python dependency audit | Absent from the pushed workflow. Local `python -m pip check` and pip-audit 2.10.1 against `constraints.txt` passed with no known vulnerabilities. |
+
+The finalization workflow adds a Python dependency consistency check, an isolated audit of the pinned Python set, and a dedicated npm audit. The local `npm --prefix frontend audit --audit-level=low` reported zero vulnerabilities. The finalization workflow pins Node.js 24 releases of [checkout](https://github.com/actions/checkout/releases/tag/v7.0.1), [setup-python](https://github.com/actions/setup-python/releases/tag/v7.1.0), and [setup-node](https://github.com/actions/setup-node/releases/tag/v7.2.0) on the [Ubuntu 24.04 hosted runner](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md).
+
+With further authorization, review and validate the workflow changes on the same history. Once the target commit passes, fast-forward the existing local `main` and `develop` from their ancestor `8b750d3` to that commit and establish those refs remotely. Then change GitHub's default to `main` and require the verified checks on both branches where the account plan supports enforcement. Keep the review branch as evidence. No extra branches, merge, release tag or deployment occurred. Sprint 2 remains pending.

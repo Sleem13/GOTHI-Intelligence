@@ -42,7 +42,7 @@ Local verification used a fresh Python 3.12 environment and a clean `npm ci` wit
 
 ### Independent release gate
 
-The [Sprint 1 release gate](reviews/SPRINT_01_RELEASE_REPORT.md) assigned a conditional pass for the local synthetic workflow. The remediation rerun passed 27 backend and 6 frontend tests, lint, typecheck, and build. Private remote authorization and the resulting GitHub Actions verification remain pending.
+The [Sprint 1 release gate](reviews/SPRINT_01_RELEASE_REPORT.md) assigned a conditional pass for the local synthetic workflow. The authorized private push at `0171fb0` passed both remote jobs, including 27 backend and 6 frontend tests, lint, typecheck and build. Release finalization adds dedicated dependency checks and Node.js 24 action pins.
 
 ## Sprint 2 — review and evidence
 - [ ] Start with a versioned reporting draft tied to immutable run evidence, durable human review state, and a safe local export.
