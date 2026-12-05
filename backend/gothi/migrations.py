@@ -1,0 +1,48 @@
+"""Additive SQLite migrations for Sprint 2 governance."""
+
+MIGRATION_2 = (
+    """CREATE TABLE users (
+        id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL,
+        role TEXT NOT NULL CHECK(role IN ('admin','analyst','reviewer','executive')),
+        active INTEGER NOT NULL CHECK(active IN (0,1))
+    )""",
+    """CREATE TABLE sessions (
+        digest TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id),
+        expires INTEGER NOT NULL
+    )""",
+    "CREATE INDEX session_expiry ON sessions(expires)",
+    """CREATE TABLE login_limits (
+        bucket TEXT PRIMARY KEY, window_start INTEGER NOT NULL, attempts INTEGER NOT NULL
+    )""",
+    """CREATE TABLE governance_audit (
+        id INTEGER PRIMARY KEY, actor TEXT REFERENCES users(id), at TEXT NOT NULL,
+        action TEXT NOT NULL, object_id TEXT, outcome TEXT NOT NULL,
+        correlation_id TEXT NOT NULL, metadata TEXT NOT NULL
+    )""",
+    """CREATE TABLE policies (
+        singleton INTEGER PRIMARY KEY CHECK(singleton = 1), settings TEXT NOT NULL
+    )""",
+    """CREATE TABLE reports (
+        id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id)
+    )""",
+    """CREATE TABLE report_versions (
+        report_id TEXT NOT NULL REFERENCES reports(id), version INTEGER NOT NULL,
+        author_id TEXT NOT NULL REFERENCES users(id), run_id TEXT NOT NULL REFERENCES runs(id),
+        created_at TEXT NOT NULL, status TEXT NOT NULL
+            CHECK(status IN ('DRAFT','SUBMITTED','CHANGES_REQUESTED','APPROVED','SUPERSEDED')),
+        snapshot TEXT NOT NULL, PRIMARY KEY(report_id,version)
+    )""",
+    """CREATE TABLE review_decisions (
+        id INTEGER PRIMARY KEY, report_id TEXT NOT NULL, version INTEGER NOT NULL,
+        actor TEXT NOT NULL REFERENCES users(id), at TEXT NOT NULL, status TEXT NOT NULL, comment TEXT,
+        FOREIGN KEY(report_id,version) REFERENCES report_versions(report_id,version)
+    )""",
+    """CREATE TABLE alerts (
+        id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES runs(id),
+        code TEXT NOT NULL, severity TEXT NOT NULL, created_at TEXT NOT NULL, evidence TEXT NOT NULL
+    )""",
+    """CREATE TABLE alert_acknowledgments (
+        alert_id TEXT PRIMARY KEY REFERENCES alerts(id), actor TEXT NOT NULL REFERENCES users(id), at TEXT NOT NULL
+    )""",
+    "PRAGMA user_version = 2",
+)

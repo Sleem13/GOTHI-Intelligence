@@ -42,16 +42,19 @@ Local verification used a fresh Python 3.12 environment and a clean `npm ci` wit
 
 ### Independent release gate
 
-The [Sprint 1 release gate](reviews/SPRINT_01_RELEASE_REPORT.md) assigned a conditional pass for the local synthetic workflow. The authorized private push at `0171fb0` passed both remote jobs, including 27 backend and 6 frontend tests, lint, typecheck and build. Release finalization adds dedicated dependency checks and Node.js 24 action pins.
+The initial [Sprint 1 release gate](reviews/SPRINT_01_RELEASE_REPORT.md) assigned a conditional pass for the local synthetic workflow. The complete final gate passed on baseline `1570acc`, including 27 backend and 6 frontend tests, lint, type checking, build and both dependency audits. The private `main` and `develop` share that baseline with `main` as default. [Final CI run](https://github.com/Sleem13/GOTHI-Intelligence/actions/runs/47532455750)
 
 ## Sprint 2 — review and evidence
-- [ ] Start with a versioned reporting draft tied to immutable run evidence, durable human review state, and a safe local export.
-- [ ] actor identity and role enforcement before any network/shared access, audit records, threat model
-- [ ] evaluation suite (gold metrics, injected errors, precision/recall, paired timing, CPU/RAM)
+- [x] Implement a bilingual versioned KPI registry and evidence-backed reporting with immutable snapshots, two-person approval and Arabic PDF/XLSX.
+- [x] Add synthetic local identity, role checks, audit, policy and alerts. Preserve existing synthetic runs through the SQLite v2 migration.
+- [x] Execute the reproducible gold workflow and draft the paired manual-versus-assisted protocol. [Benchmark](evaluation/POV_BENCHMARK.md)
+- [x] Run separate functional and security reviews and collect local verification. [Sprint 2 release](reviews/SPRINT_02_RELEASE_REPORT.md)
 
-## Sprint 3 — optional intelligence
-- [ ] deterministic question routing over approved read-only tools; optional LLM adapter disabled by default, no external egress; evidence checks
-- [ ] Docker Compose for local demo, docs, release review
+## Sprint 3 — proposed
+
+- [ ] Run the synthetic paired manual comparison and expand Arabic accessibility, export and load checks.
+- [ ] Specify identity integration, facility permissions, retention, protected audit and recovery for an authorized pilot.
+- [ ] Reassess deployment and optional read-only question routing after pilot and data review.
 
 ## Institutional pilot (not authorized by this repository)
 Confirm real KPI dictionary, permissions, infrastructure, ownership, security and approved data sample. Compare manual and new process in shadow mode. No production or public hosting until authorized.

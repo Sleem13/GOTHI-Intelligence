@@ -1,6 +1,6 @@
 # GOTHI Intelligence | Proof of Value
 
-Sprint 1 is a local Arabic capacity dashboard, synthetic CSV/XLSX intake, and persisted run history. KPIs use proposed PoV definitions and deterministic CPU-only calculations. Use synthetic aggregate data exclusively.
+GOTHI Intelligence is a local Arabic capacity dashboard with synthetic CSV/XLSX intake, persisted evidence, a versioned KPI registry and human review of Arabic PDF and Excel reports. Analytics run deterministically on a CPU. Use synthetic aggregate data exclusively.
 
 ## Run locally
 
@@ -11,17 +11,21 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements-dev.txt
 python -m pytest -q
+$env:GOTHI_BOOTSTRAP_ADMIN = 'demo-admin'
+$secret = Read-Host 'Choose a new local demo password (14 to 128 characters)' -AsSecureString
+$env:GOTHI_BOOTSTRAP_PASSWORD = [Net.NetworkCredential]::new('', $secret).Password
 python -m uvicorn backend.gothi.api:app --host 127.0.0.1 --port 8000 --limit-concurrency 16 --no-access-log
+Remove-Item Env:GOTHI_BOOTSTRAP_PASSWORD
 ```
 
-On Linux or macOS use `python3.12 -m venv .venv` and `source .venv/bin/activate` before the install command. In a second terminal, run the UI from the repository root.
+On Linux or macOS use `python3.12 -m venv .venv` and `source .venv/bin/activate` before install. In Bash use `read -rsp 'Local demo password: ' demo_secret`, then prefix the Uvicorn command with `GOTHI_BOOTSTRAP_ADMIN=demo-admin GOTHI_BOOTSTRAP_PASSWORD="$demo_secret"` and unset `demo_secret` after startup. Bootstrap runs only when the database has no users. On subsequent starts use the existing account. In a second terminal, run the UI from the repository root.
 
 ```sh
 npm --prefix frontend ci
 npm --prefix frontend run dev
 ```
 
-Open [the local dashboard](http://127.0.0.1:5173/). Choose **تشغيل العرض الاصطناعي** to generate and store the 90-day demo. Open **جودة البيانات** to see quarantine issues, missing or invalid unit-days, and valid source rows. Saved runs remain available after a restart. SQLite uses the `GOTHI-Intelligence/synthetic-runs.sqlite3` file under `%LOCALAPPDATA%` on Windows or `$XDG_DATA_HOME` (default `~/.local/share`) on Linux and macOS. Keep both processes on loopback.
+Sign in to the [local dashboard](http://127.0.0.1:5173/) with the bootstrap account. Choose **تشغيل العرض الاصطناعي** to generate and store the 90-day demo. Open **جودة البيانات** to see quarantine issues, missing or invalid unit-days, and valid source rows. SQLite migrates existing data to v2 on startup and stores it under `%LOCALAPPDATA%/GOTHI-Intelligence/synthetic-runs.sqlite3` on Windows or `$XDG_DATA_HOME/GOTHI-Intelligence/synthetic-runs.sqlite3` (default `~/.local/share`) on Linux and macOS. Keep both processes on loopback. The built UI can also be served by `npm --prefix frontend run preview` on port 4173.
 
 ## Try a synthetic import
 
@@ -37,6 +41,15 @@ DEMO-B,2026-01-02,7,8
 
 The sample yields 3 valid unit-days out of 4, 60 occupied bed-days out of 110, and one quarantined row at source line 5. That gives **75% completeness** and **54.55% weighted occupancy**. On January 2, one unit reports a capacity of zero and its occupancy percentage is undefined.
 
+## Try a report review
+
+1. In **الإدارة**, use the bootstrap admin to create a separate reviewer account with a unique local password. You may also create an executive viewer.
+2. For an approval-ready run, use the CSV scenario above and correct the final row’s occupied count from 8 to 7 before preview and import. The original sample intentionally demonstrates a default blocking quality rule.
+3. Open **مركز التقارير**, select the clean run, choose **إنشاء مسودة**, then choose **إرسال للمراجعة**.
+4. Sign out and sign in as the reviewer. Open **قائمة المراجعة**, select **عرض الأدلة** and choose **اعتماد تجريبي**. The executive viewer can now see the approved result. Download the snapshot via **تنزيل PDF** or **تنزيل Excel**.
+
+See the [approval workflow](docs/workflows/REPORT_APPROVAL.md), [role matrix](docs/security/RBAC_MATRIX.md) and [synthetic benchmark](docs/evaluation/POV_BENCHMARK.md).
+
 The upload contract accepts UTF-8 comma-separated CSV or a plain XLSX file with one visible worksheet. The first row must contain exactly four unique mapped headers. Header names use ASCII letters, digits, underscores, spaces or hyphens and must begin with a letter or underscore. Scope includes 1–90 calendar days and a subset of `DEMO-A`, `DEMO-B`, and `DEMO-C`. Counts are whole numbers from 0 to 1,000,000. Dates are ISO calendar dates or native midnight XLSX date cells. The limits are 1 MiB per file and 1,000 source lines after the header. See [SECURITY.md](SECURITY.md) for archive restrictions.
 
 ## API
@@ -46,6 +59,7 @@ Browse the [local API index](http://127.0.0.1:8000/docs) or read the [OpenAPI co
 | Method and path | Behavior |
 | --- | --- |
 | `GET /health` | Local process availability and synthetic mode |
+| `POST /v1/session/login`, `GET /v1/session`, `POST /v1/session/logout` | Local identity, session and CSRF |
 | `POST /v1/demo/run` | Original stateless seed response |
 | `POST /v1/runs/demo` | Create a persisted deterministic demo run |
 | `POST /v1/imports/preview` | Validate and return totals plus the first 20 issues without creating a run |
@@ -53,17 +67,33 @@ Browse the [local API index](http://127.0.0.1:8000/docs) or read the [OpenAPI co
 | `GET /v1/runs` | List saved runs, most recent first |
 | `GET /v1/runs/{id}` | Metrics, scope, timestamp, provenance, quality totals, and status events |
 | `GET /v1/runs/{id}/{rows\|issues\|gaps}` | Paginated valid evidence, quarantine issue records, or unit-day gaps |
+| `GET /v1/kpis` | Versioned definitions and active provisional thresholds |
+| `GET/POST /v1/reports`, `GET /v1/reports/{id}/{version}` | Visible versions, draft creation and evidence |
+| `POST /v1/reports/{id}/{version}/{submit\|revise}` | Author workflow |
+| `POST /v1/reports/{id}/{version}/review/{changes\|approve}` | Separate reviewer decision |
+| `GET /v1/reports/{id}/{version}/export/{pdf\|xlsx}` | Authorized local export |
+| `GET /v1/alerts`, `POST /v1/alerts/{id}/acknowledge` | Provisional alerts and reviewer acknowledgment |
+| `/v1/governance/users`, `/v1/governance/policy`, `/v1/governance/audit` | Local administration |
 
 Send the file as the raw request body with either `text/csv` or `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`. Both import routes require the `X-Gothi-Import` header containing JSON. For example, with the synthetic sample saved as `synthetic.csv`:
 
 ```powershell
+$secret = Read-Host 'Local demo password' -AsSecureString
+$credentials = @{
+  username = 'demo-admin'
+  password = [Net.NetworkCredential]::new('', $secret).Password
+} | ConvertTo-Json -Compress
+$auth = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/v1/session/login `
+  -ContentType 'application/json' -Body $credentials -SessionVariable gothiSession
+Remove-Variable credentials, secret
 $metadata = @{
   synthetic_only = $true
   scope = @{ start = '2026-01-01'; end = '2026-01-02'; expected_units = @('DEMO-A', 'DEMO-B') }
   mapping = @{ unit = 'unit'; day = 'day'; beds = 'beds'; occupied = 'occupied' }
 } | ConvertTo-Json -Compress
 Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/v1/imports/preview `
-  -ContentType 'text/csv' -Headers @{ 'X-Gothi-Import' = $metadata } -InFile ./synthetic.csv
+  -ContentType 'text/csv' -Headers @{ 'X-Gothi-Import' = $metadata; 'X-Gothi-CSRF' = $auth.csrf } `
+  -WebSession $gothiSession -InFile ./synthetic.csv
 ```
 
 For paginated routes use `limit=1..100` and a zero-based `offset`. Errors use `error.code` and `error.message` for the upload, request validation, missing-run, and storage paths. Each successful create call creates a new ID, even when the same synthetic file is submitted twice.
@@ -79,6 +109,6 @@ npm --prefix frontend test
 npm --prefix frontend run build
 ```
 
-See the [roadmap and verification record](docs/PLAN.md), [PoV specification](docs/POV_SPEC.md), and [architecture decisions](docs/DECISIONS.md). Results remain drafts. Sprint 2 covers approval, export, and the synthetic evaluation suite.
+See the [roadmap](docs/PLAN.md), [PoV specification](docs/POV_SPEC.md), [architecture decisions](docs/DECISIONS.md) and [release evidence](docs/reviews/SPRINT_02_RELEASE_REPORT.md). Report approvals are local demonstrations.
 
-Proposed project credits (subject to institutional approval): د. محمد سليم — إعداد وتطوير المقترح؛ د. محمد جمال — رئيس القسم / الإشراف.
+Project proposal and technical development — Dr. Muhammad Selim (د. محمد سليم). Supervision — Dr. Mohamed Gamal, Head of Department (د. محمد جمال، رئيس القسم).

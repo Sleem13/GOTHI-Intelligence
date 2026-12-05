@@ -5,7 +5,7 @@ import sqlite3
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import Depends, FastAPI, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -20,6 +20,9 @@ from .contracts import (
     QualityIssue, RowEvidence, RunDetail, RunSummary, UnitDayGap,
 )
 from .core import analyze, synthetic_rows
+from .audit import record
+from .governance_api import Staff, Writer, router
+from .identity import AccessError, Identity
 from .intake import MAX_BYTES, IntakeError, file_too_large
 from .storage import RunNotFound, SqliteRuns, local_database_path
 from .workflow import Workflow, demo_workflow, import_workflow
@@ -49,7 +52,7 @@ def error_response(status: int, code: str, message: str, headers: dict[str, str]
     return JSONResponse(status_code=status, content=body.model_dump(), headers=headers)
 
 
-async def read_import(request: Request) -> Workflow:
+async def read_import(request: Request, _: Writer) -> Workflow:
     kind = MIME_TYPES.get(request.headers.get("content-type", "").split(";", 1)[0].strip().lower())
     if kind is None or request.headers.get("content-encoding", "identity").lower() != "identity":
         raise IntakeError("unsupported_file_type", "Send an unencoded CSV or XLSX file.", 415)
@@ -87,29 +90,55 @@ Import = Annotated[Workflow, Depends(read_import)]
 
 def create_app(db_path: Path | None = None) -> FastAPI:
     runs = SqliteRuns(db_path if db_path is not None else local_database_path())
+    identity = Identity(runs)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         await run_in_threadpool(runs.migrate)
+        await run_in_threadpool(identity.initialize)
         yield
 
-    application = FastAPI(title="GOTHI Intelligence | Synthetic PoV", version="1.0.0", lifespan=lifespan,
+    application = FastAPI(title="GOTHI Intelligence | Synthetic PoV", version="2.0.0", lifespan=lifespan,
                           docs_url=None, redoc_url=None)
 
     @application.middleware("http")
     async def local_requests(request: Request, call_next) -> Response:
+        request.state.correlation = str(uuid4())
         if request.headers.get("host", "").split(":", 1)[0] not in HOSTS:
             response = error_response(400, "invalid_host", "Use the local application address.")
         elif request.method not in {"GET", "HEAD", "OPTIONS"} and request.headers.get("origin") not in ORIGINS:
             response = error_response(403, "invalid_origin", "Use the local application to create runs.")
+        elif request.url.path.startswith("/v1/") and request.url.path != "/v1/session/login":
+            try:
+                request.state.token, request.state.user = await run_in_threadpool(identity.authorize, request)
+            except AccessError as exc:
+                response = error_response(exc.status, exc.code, str(exc))
+            except sqlite3.Error:
+                response = error_response(503, "storage_unavailable", "The local run database is unavailable.")
+            else:
+                response = await call_next(request)
         else:
             response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Request-ID"] = request.state.correlation
         return response
 
+    @application.exception_handler(AccessError)
+    async def access_error(_: Request, exc: AccessError):
+        return error_response(exc.status, exc.code, str(exc))
+
     @application.exception_handler(IntakeError)
-    async def intake_error(_: Request, exc: IntakeError):
+    async def intake_error(request: Request, exc: IntakeError):
+        def audit_rejection():
+            with runs.transaction(write=True) as db:
+                record(db, request.state.user.id, request.state.correlation, "data.validation_rejected",
+                       outcome="rejected", code=exc.code)
+
+        try:
+            await run_in_threadpool(audit_rejection)
+        except sqlite3.Error:
+            return error_response(503, "storage_unavailable", "The local run database is unavailable.")
         return error_response(exc.status, exc.code, str(exc))
 
     @application.exception_handler(RequestValidationError)
@@ -148,43 +177,48 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         return {"status": "ok", "mode": "synthetic_only"}
 
     @application.post("/v1/demo/run")
-    def demo_run():
+    def demo_run(_: Staff):
         rows, units, start, end = synthetic_rows()
         return analyze(rows, expected_units=units, start=start, end=end)
 
     @application.post("/v1/runs/demo", status_code=201, responses=STORAGE_ERROR)
-    def create_demo() -> RunDetail:
-        return runs.create(demo_workflow())
+    def create_demo(request: Request, user: Writer) -> RunDetail:
+        return runs.create(demo_workflow(), user.id, request.state.correlation)
 
     @application.post("/v1/imports/preview", openapi_extra=UPLOAD_DESCRIPTION, responses=UPLOAD_ERRORS)
-    def preview(workflow: Import) -> Preview:
-        return workflow.preview()
+    def preview(request: Request, user: Writer, workflow: Import) -> Preview:
+        result = workflow.preview()
+        with runs.transaction(write=True) as db:
+            record(db, user.id, request.state.correlation, "data.previewed",
+                   source=result.source.kind, valid=result.quality.valid_rows, quarantined=result.quality.quarantined_rows)
+        return result
 
     @application.post("/v1/runs/import", status_code=201, openapi_extra=UPLOAD_DESCRIPTION,
                       responses=UPLOAD_ERRORS | STORAGE_ERROR)
-    def create_import(workflow: Import) -> RunDetail:
-        return runs.create(workflow)
+    def create_import(request: Request, user: Writer, workflow: Import) -> RunDetail:
+        return runs.create(workflow, user.id, request.state.correlation)
 
     @application.get("/v1/runs", responses={422: {"model": ErrorBody}} | STORAGE_ERROR)
-    def list_runs(limit: Limit = 20, offset: Offset = 0) -> Page[RunSummary]:
+    def list_runs(_: Staff, limit: Limit = 20, offset: Offset = 0) -> Page[RunSummary]:
         return runs.list(limit, offset)
 
     @application.get("/v1/runs/{run_id}", responses=RUN_ERRORS)
-    def get_run(run_id: UUID) -> RunDetail:
+    def get_run(run_id: UUID, _: Staff) -> RunDetail:
         return runs.get(run_id)
 
     @application.get("/v1/runs/{run_id}/rows", responses=RUN_ERRORS)
-    def list_rows(run_id: UUID, limit: Limit = 20, offset: Offset = 0) -> Page[RowEvidence]:
+    def list_rows(run_id: UUID, _: Staff, limit: Limit = 20, offset: Offset = 0) -> Page[RowEvidence]:
         return runs.evidence(run_id, "row", RowEvidence, limit, offset)
 
     @application.get("/v1/runs/{run_id}/issues", responses=RUN_ERRORS)
-    def list_issues(run_id: UUID, limit: Limit = 20, offset: Offset = 0) -> Page[QualityIssue]:
+    def list_issues(run_id: UUID, _: Staff, limit: Limit = 20, offset: Offset = 0) -> Page[QualityIssue]:
         return runs.evidence(run_id, "issue", QualityIssue, limit, offset)
 
     @application.get("/v1/runs/{run_id}/gaps", responses=RUN_ERRORS)
-    def list_gaps(run_id: UUID, limit: Limit = 20, offset: Offset = 0) -> Page[UnitDayGap]:
+    def list_gaps(run_id: UUID, _: Staff, limit: Limit = 20, offset: Offset = 0) -> Page[UnitDayGap]:
         return runs.evidence(run_id, "gap", UnitDayGap, limit, offset)
 
+    application.include_router(router(runs, identity))
     return application
 
 

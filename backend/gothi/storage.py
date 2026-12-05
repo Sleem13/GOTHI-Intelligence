@@ -10,7 +10,10 @@ from pathlib import Path
 from typing import Literal
 from uuid import UUID, uuid4
 
+from .alerts import detect, load_policy, persist
+from .audit import record
 from .contracts import AuditEvent, Contract, Page, RunDetail, RunSummary
+from .migrations import MIGRATION_2
 from .workflow import Workflow
 
 
@@ -69,10 +72,14 @@ class SqliteRuns:
             if version == 0:
                 for statement in MIGRATION_1:
                     connection.execute(statement)
-            elif version != 1:
+                version = 1
+            if version == 1:
+                for statement in MIGRATION_2:
+                    connection.execute(statement)
+            elif version != 2:
                 raise RuntimeError("Unsupported local database schema version.")
 
-    def create(self, workflow: Workflow) -> RunDetail:
+    def create(self, workflow: Workflow, actor: str | None = None, correlation: str | None = None) -> RunDetail:
         created_at = datetime.now(UTC)
         summary = RunSummary(id=uuid4(), created_at=created_at, source=workflow.source,
                              scope=workflow.scope, quality=workflow.validation.quality)
@@ -99,6 +106,15 @@ class SqliteRuns:
             )
             connection.execute("UPDATE runs SET status = 'analyzed', detail = ? WHERE id = ? AND status = 'validated'",
                                (detail.model_dump_json(exclude={"audit"}), run_id))
+            validated = workflow.validation
+            persist(connection, run_id, detect(workflow.scope, validated.rows, validated.issues,
+                                               validated.gaps, load_policy(connection)))
+            if correlation is not None:
+                if workflow.source.kind != "demo":
+                    record(connection, actor, correlation, "data.imported", run_id, source=workflow.source.kind)
+                record(connection, actor, correlation, "data.validated", run_id,
+                       valid=validated.quality.valid_rows, quarantined=validated.quality.quarantined_rows)
+                record(connection, actor, correlation, "analytics.completed", run_id)
         return detail
 
     def list(self, limit: int, offset: int) -> Page[RunSummary]:

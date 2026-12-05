@@ -1,7 +1,5 @@
 from datetime import date
 import pytest
-from fastapi.testclient import TestClient
-from backend.gothi.api import app
 from backend.gothi.core import CapacityRow, analyze, synthetic_rows, validate
 
 DAY = date(2026, 1, 1)
@@ -40,9 +38,9 @@ def test_synthetic_demo():
     assert len(result["missing_or_invalid_unit_days"]) == 3
     assert result["report_status"] == "draft_requires_human_review"
 
-def test_api():
-    client = TestClient(app)
-    assert client.get("/health").json()["mode"] == "synthetic_only"
-    response = client.post("/v1/demo/run")
-    assert response.status_code == 200
-    assert response.json()["valid_unit_days"] == 267
+def test_api(tmp_path, client_factory):
+    with client_factory(tmp_path / "core-api.sqlite3") as client:
+        assert client.get("/health").json()["mode"] == "synthetic_only"
+        response = client.post("/v1/demo/run")
+        assert response.status_code == 200
+        assert response.json()["valid_unit_days"] == 267

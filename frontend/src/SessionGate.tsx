@@ -1,0 +1,66 @@
+import { useEffect, useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
+import { ApiError, explainError, setCsrf } from './api'
+import { getSession, login, logout } from './governanceApi'
+import type { Session } from './governanceApi'
+import { Failure, Icon, Status } from './ui'
+
+export function SessionGate({ children }: { children: (session: Session, signOut: () => Promise<void>) => ReactNode }) {
+  const [session, setSession] = useState<Session | null | undefined>()
+  const [error, setError] = useState<string>()
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    const pending = new AbortController()
+    const clear = () => { setCsrf(); setSession(null) }
+    window.addEventListener('gothi:session-expired', clear)
+    void getSession(pending.signal).then(
+      current => { if (!pending.signal.aborted) { setCsrf(current.csrf); setSession(current) } },
+      failure => {
+        if (pending.signal.aborted) return
+        if (!(failure instanceof ApiError && failure.status === 401)) setError(explainError(failure))
+        clear()
+      },
+    )
+    return () => { pending.abort(); window.removeEventListener('gothi:session-expired', clear) }
+  }, [])
+
+  async function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const data = new FormData(event.currentTarget)
+    setBusy(true)
+    setError(undefined)
+    try {
+      const current = await login(String(data.get('username')), String(data.get('password')))
+      setCsrf(current.csrf)
+      setSession(current)
+    } catch (failure) {
+      setError(explainError(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function signOut() {
+    await logout()
+    setCsrf()
+    setSession(null)
+  }
+
+  if (session === undefined) return <Status>جارٍ التحقق من الجلسة…</Status>
+  if (session) return children(session, signOut)
+  return <main className="login-shell">
+    <section className="panel detail-panel access-card">
+      <span className="icon-box"><Icon name="brand"/></span>
+      <h1>تسجيل الدخول</h1>
+      <p className="muted">GOTHI Intelligence · بيانات اصطناعية فقط</p>
+      <form className="form-stack" onSubmit={signIn}>
+        <label className="field">اسم المستخدم<input name="username" dir="ltr" required autoComplete="username" maxLength={40}/></label>
+        <label className="field">كلمة المرور<input name="password" dir="ltr" required type="password"
+          autoComplete="current-password" maxLength={128}/></label>
+        {error && <Failure>{error}</Failure>}
+        <button className="button primary" disabled={busy}>{busy ? 'جارٍ تسجيل الدخول…' : 'دخول'}</button>
+      </form>
+    </section>
+  </main>
+}
