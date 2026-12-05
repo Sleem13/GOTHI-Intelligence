@@ -31,6 +31,7 @@ ALLOWED_PART = re.compile(
 )
 SHEET_PART = re.compile(r"xl/worksheets/sheet[1-9][0-9]*\.xml")
 CELL_REF = re.compile(r"[A-D]([1-9][0-9]{0,3})")
+SPREADSHEET_ERROR = object()
 
 
 class IntakeError(ValueError):
@@ -136,10 +137,11 @@ def xlsx_rows(content: bytes) -> SourceRows:
                 sheet = workbook.worksheets[0]
                 # Ignore the workbook's claimed dimensions. The XML preflight checked actual rows and cells.
                 sheet.reset_dimensions()
-                for line, cells in enumerate(sheet.iter_rows(max_col=4, values_only=True), 1):
+                for line, cells in enumerate(sheet.iter_rows(max_col=4), 1):
                     if line > MAX_ROWS + 1:
                         raise row_limit()
-                    yield line, cells
+                    # An Excel error cell must fail domain validation even if its payload resembles a plain value.
+                    yield line, tuple(SPREADSHEET_ERROR if cell.data_type == "e" else cell.value for cell in cells)
             finally:
                 workbook.close()
         except IntakeError:

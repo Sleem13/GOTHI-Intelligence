@@ -5,6 +5,7 @@ import type { Column, ImportInput, Preview, Run, Unit } from './api'
 import { columns, Failure, Icon, IssueTable, n, Status } from './ui'
 
 const defaultMapping = { unit: 'unit', day: 'day', beds: 'beds', occupied: 'occupied' }
+const headerName = /^[A-Za-z_][A-Za-z0-9_ -]{0,63}$/
 
 function importInput(form: FormData, file: File | undefined): ImportInput {
   if (!file?.size) throw new Error('اختر ملفاً اصطناعياً.')
@@ -13,13 +14,17 @@ function importInput(form: FormData, file: File | undefined): ImportInput {
   if (file.size > 1024 * 1024) throw new Error('الحد الأقصى لحجم الملف هو ١ ميبيبايت.')
   const expected_units = form.getAll('expected_units') as Unit[]
   if (!expected_units.length) throw new Error('حدد وحدة اصطناعية واحدة على الأقل.')
+  const mapping = {
+    unit: String(form.get('unit')), day: String(form.get('day')),
+    beds: String(form.get('beds')), occupied: String(form.get('occupied')),
+  }
+  if (Object.values(mapping).some(name => !headerName.test(name))) {
+    throw new Error('استخدم أسماء أعمدة بأحرف لاتينية. يبدأ الاسم بحرف أو شرطة سفلية، ويقبل الأرقام والمسافات والشرطات.')
+  }
   return {
     file, kind: extension,
     scope: { start: String(form.get('start')), end: String(form.get('end')), expected_units },
-    mapping: {
-      unit: String(form.get('unit')), day: String(form.get('day')),
-      beds: String(form.get('beds')), occupied: String(form.get('occupied')),
-    },
+    mapping,
   }
 }
 

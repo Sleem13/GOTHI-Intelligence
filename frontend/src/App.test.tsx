@@ -96,4 +96,37 @@ describe('synthetic capacity workflow', () => {
     await user.click(screen.getByRole('button', { name: 'إعادة المحاولة' }))
     expect(await screen.findByText('لا توجد تشغيلات محفوظة')).toBeVisible()
   })
+
+  it('explains unsupported mapped headers before making an upload request', async () => {
+    const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
+      new Headers(init?.headers)
+      if (path.startsWith('/v1/runs?')) return json(page([]))
+      throw new Error('Unexpected request')
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    render(<App/>)
+    await user.click(screen.getByRole('button', { name: 'استيراد البيانات' }))
+    await user.upload(screen.getByLabelText('ملف اصطناعي'), new File(['unit,day,beds,occupied'], 'synthetic.csv'))
+    fireEvent.change(screen.getByLabelText('بداية الفترة'), { target: { value: '2026-01-01' } })
+    fireEvent.change(screen.getByLabelText('نهاية الفترة'), { target: { value: '2026-01-02' } })
+    await user.click(screen.getByLabelText('DEMO-A'))
+    await user.click(screen.getByLabelText(/أؤكد/))
+    await user.clear(screen.getByRole('textbox', { name: 'الوحدة' }))
+    await user.type(screen.getByRole('textbox', { name: 'الوحدة' }), 'الوحدة')
+    fireEvent.submit(screen.getByRole('button', { name: 'معاينة التحقق' }).closest('form')!)
+    expect(await screen.findByRole('alert')).toHaveTextContent('استخدم أسماء أعمدة بأحرف لاتينية')
+    expect(fetchMock.mock.calls.some(([path]) => path === '/v1/imports/preview')).toBe(false)
+  })
+
+  it('keeps the loading state visible until run history resolves', async () => {
+    let resolveHistory!: (response: Response) => void
+    const pending = new Promise<Response>(resolve => { resolveHistory = resolve })
+    vi.stubGlobal('fetch', vi.fn(() => pending))
+    render(<App/>)
+    expect(screen.getByRole('status')).toHaveTextContent('جارٍ تحميل التشغيلات')
+    expect(screen.queryByText('لا توجد تشغيلات محفوظة')).not.toBeInTheDocument()
+    resolveHistory(json(page([])))
+    expect(await screen.findByText('لا توجد تشغيلات محفوظة')).toBeVisible()
+  })
 })

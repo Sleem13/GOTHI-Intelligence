@@ -124,6 +124,25 @@ def test_workbook_strict_int_and_formula_rejection(client):
     assert client.get("/v1/runs").json()["total"] == 0
 
 
+def test_workbook_error_cells_do_not_enter_capacity_kpis(client):
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.append(list(MAPPING.values()))
+    sheet.append(("DEMO-A", "2026-01-01", 10, "9"))
+    sheet["D2"].data_type = "e"
+    sheet.append(("DEMO-B", "2026-01-01", 10, 2))
+    buffer = BytesIO()
+    workbook.save(buffer)
+
+    response = client.post("/v1/runs/import", headers=headers(XLSX), content=buffer.getvalue())
+    assert response.status_code == 201
+    run = response.json()
+    assert run["metrics"]["period"] == {"bed_days": 10, "occupied_bed_days": 2, "occupancy_pct": 20}
+    assert client.get(f"/v1/runs/{run['id']}/issues").json()["items"] == [
+        {"line": 2, "code": "invalid_integer", "field": "occupied"},
+    ]
+
+
 def test_workbook_archive_restrictions_and_preview_errors(client):
     buffer = BytesIO()
     with ZipFile(buffer, "w") as archive:
@@ -245,3 +264,30 @@ def test_error_envelope_matches_openapi(client):
     assert rejected.status_code == 405
     assert rejected.json()["error"]["code"] == "method_not_allowed"
     assert rejected.headers["allow"] == "POST"
+
+
+def test_workbook_unsupported_package_paths_are_rejected(client):
+    buffer = BytesIO()
+    with ZipFile(buffer, "w") as archive:
+        archive.writestr("xl/worksheets/sheet1.xml", b"<worksheet/>")
+        archive.writestr("../outside.xml", b"<synthetic/>")
+    response = client.post("/v1/imports/preview", headers=headers(XLSX), content=buffer.getvalue())
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "unsupported_workbook"
+
+
+def test_persistence_excludes_rejected_source_values_and_headers(tmp_path):
+    db = tmp_path / "redacted.sqlite3"
+    custom_mapping = {"unit": "unit_label", "day": "recorded_day", "beds": "bed_qty", "occupied": "count_used"}
+    content = b"unit_label,recorded_day,bed_qty,count_used\nSYNTHETIC-REJECTED-TEXT,2026-01-01,10,2\n"
+    with TestClient(create_app(db)) as client:
+        result = client.post("/v1/runs/import", headers=headers(mapping=custom_mapping), content=content)
+        assert result.status_code == 201
+        assert result.json()["quality"]["quarantined_rows"] == 1
+        run_id = result.json()["id"]
+        assert client.get(f"/v1/runs/{run_id}/issues").json()["items"] == [
+            {"line": 2, "code": "unknown_unit", "field": "unit"},
+        ]
+    database = db.read_bytes()
+    assert b"SYNTHETIC-REJECTED-TEXT" not in database
+    assert all(header.encode() not in database for header in custom_mapping.values())

@@ -8,7 +8,7 @@ const proxy = { '/v1': { target: `http://${host}:${port}`, changeOrigin: true } 
 
 export default defineConfig({
   plugins: [react()],
-  server: { host, port: 5173, strictPort: true, proxy },
-  preview: { host, port: 4173, strictPort: true, proxy },
+  server: { host, port: 5173, strictPort: true, cors: false, proxy },
+  preview: { host, port: 4173, strictPort: true, cors: false, proxy },
   test: { environment: 'jsdom', setupFiles: ['./src/test-setup.ts'] },
 })
