@@ -1,8 +1,13 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { App } from './App'
+import { Workspace } from './App'
+import { Reporting } from './Reporting'
 import type { Run } from './api'
+import type { Session } from './governanceApi'
+
+const session: Session = { user: { id: 'synthetic-admin-id', username: 'demo-admin', role: 'admin', active: true }, csrf: '' }
+const signOut = async () => undefined
 
 const run: Run = {
   schema_version: '1.0', synthetic_only: true, id: '8bda943f-485c-455d-93e2-142ec762b744',
@@ -39,7 +44,7 @@ describe('synthetic capacity workflow', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
     const user = userEvent.setup()
-    render(<App/>)
+    render(<Workspace session={session} signOut={signOut}/>)
     expect(await screen.findByText('لا توجد تشغيلات محفوظة')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'تشغيل العرض الاصطناعي' }))
     expect(await screen.findByText('الإشغال المرجّح')).toBeVisible()
@@ -61,7 +66,7 @@ describe('synthetic capacity workflow', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
     const user = userEvent.setup()
-    render(<App/>)
+    render(<Workspace session={session} signOut={signOut}/>)
     await user.click(screen.getByRole('button', { name: 'استيراد البيانات' }))
     const file = new File(['unit,day,beds,occupied'], 'synthetic.csv', { type: 'text/csv' })
     await user.upload(screen.getByLabelText('ملف اصطناعي'), file)
@@ -91,7 +96,7 @@ describe('synthetic capacity workflow', () => {
       .mockResolvedValueOnce(json(page([])))
     vi.stubGlobal('fetch', fetchMock)
     const user = userEvent.setup()
-    render(<App/>)
+    render(<Workspace session={session} signOut={signOut}/>)
     expect(await screen.findByRole('alert')).toHaveTextContent('قاعدة البيانات المحلية غير متاحة')
     await user.click(screen.getByRole('button', { name: 'إعادة المحاولة' }))
     expect(await screen.findByText('لا توجد تشغيلات محفوظة')).toBeVisible()
@@ -105,7 +110,7 @@ describe('synthetic capacity workflow', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
     const user = userEvent.setup()
-    render(<App/>)
+    render(<Workspace session={session} signOut={signOut}/>)
     await user.click(screen.getByRole('button', { name: 'استيراد البيانات' }))
     await user.upload(screen.getByLabelText('ملف اصطناعي'), new File(['unit,day,beds,occupied'], 'synthetic.csv'))
     fireEvent.change(screen.getByLabelText('بداية الفترة'), { target: { value: '2026-01-01' } })
@@ -123,10 +128,23 @@ describe('synthetic capacity workflow', () => {
     let resolveHistory!: (response: Response) => void
     const pending = new Promise<Response>(resolve => { resolveHistory = resolve })
     vi.stubGlobal('fetch', vi.fn(() => pending))
-    render(<App/>)
+    render(<Workspace session={session} signOut={signOut}/>)
     expect(screen.getByRole('status')).toHaveTextContent('جارٍ تحميل التشغيلات')
     expect(screen.queryByText('لا توجد تشغيلات محفوظة')).not.toBeInTheDocument()
     resolveHistory(json(page([])))
     expect(await screen.findByText('لا توجد تشغيلات محفوظة')).toBeVisible()
   })
+})
+
+it('allows returning from an empty report page', async () => {
+  const reports = Array.from({ length: 30 }, (_, index) => ({
+    report_id: `synthetic-${index}`, version: 1, status: 'SUBMITTED', created_at: run.created_at,
+  }))
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => json(path.includes('offset=30') ? [] : reports)))
+  const user = userEvent.setup()
+  render(<Reporting user={session.user} queue runs={[]}/> )
+  await user.click(await screen.findByRole('button', { name: 'التالي' }))
+  expect(await screen.findByText('لا توجد تقارير بانتظار المراجعة.')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'السابق' }))
+  expect(await screen.findByRole('table', { name: 'قائمة المراجعة' })).toBeVisible()
 })
