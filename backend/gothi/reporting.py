@@ -165,23 +165,29 @@ class Reports:
     def create(
         self, user: User, run_id: UUID, correlation: str, *, parent: tuple[str, int] | None = None,
     ) -> Version:
+        with self.store.transaction(write=True) as db:
+            return self.create_in(db, user, run_id, correlation, parent=parent)
+
+    def create_in(
+        self, db: sqlite3.Connection, user: User, run_id: UUID, correlation: str,
+        *, parent: tuple[str, int] | None = None,
+    ) -> Version:
         report_id, version = (parent[0], parent[1] + 1) if parent else (str(uuid4()), 1)
         created = now()
-        with self.store.transaction(write=True) as db:
-            if parent:
-                old, _, owner = self.load(db, *parent, user)
-                if owner != user.id:
-                    raise AccessError(403, "author_required", "Only the report owner can revise it.")
-                latest = db.execute("SELECT MAX(version) FROM report_versions WHERE report_id=?", (report_id,)).fetchone()[0]
-                if old.version != latest or old.status not in {"CHANGES_REQUESTED", "APPROVED"}:
-                    raise AccessError(409, "transition_invalid", "Revise only the latest returned or approved report.")
-            else:
-                db.execute("INSERT INTO reports VALUES(?,?)", (report_id, user.id))
-            snapshot = snapshot_run(db, run_id)
-            db.execute("INSERT INTO report_versions VALUES(?,?,?,?,?,'DRAFT',?)",
-                       (report_id, version, user.id, str(run_id), created, snapshot.model_dump_json()))
-            record(db, user.id, correlation, "report.revised" if parent else "report.created", report_id,
-                   version=version, run_id=str(run_id))
+        if parent:
+            old, _, owner = self.load(db, *parent, user)
+            if owner != user.id:
+                raise AccessError(403, "author_required", "Only the report owner can revise it.")
+            latest = db.execute("SELECT MAX(version) FROM report_versions WHERE report_id=?", (report_id,)).fetchone()[0]
+            if old.version != latest or old.status not in {"CHANGES_REQUESTED", "APPROVED"}:
+                raise AccessError(409, "transition_invalid", "Revise only the latest returned or approved report.")
+        else:
+            db.execute("INSERT INTO reports VALUES(?,?)", (report_id, user.id))
+        snapshot = snapshot_run(db, run_id)
+        db.execute("INSERT INTO report_versions VALUES(?,?,?,?,?,'DRAFT',?)",
+                   (report_id, version, user.id, str(run_id), created, snapshot.model_dump_json()))
+        record(db, user.id, correlation, "report.revised" if parent else "report.created", report_id,
+               version=version, run_id=str(run_id))
         return Version(report_id=report_id, version=version, author_id=user.id, run_id=str(run_id),
                        created_at=created, status="DRAFT")
 

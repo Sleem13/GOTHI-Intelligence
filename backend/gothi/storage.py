@@ -13,7 +13,7 @@ from uuid import UUID, uuid4
 from .alerts import detect, load_policy, persist
 from .audit import record
 from .contracts import AuditEvent, Contract, Page, RunDetail, RunSummary
-from .migrations import MIGRATION_2
+from .migrations import MIGRATION_2, MIGRATION_3
 from .workflow import Workflow
 
 
@@ -76,7 +76,11 @@ class SqliteRuns:
             if version == 1:
                 for statement in MIGRATION_2:
                     connection.execute(statement)
-            elif version != 2:
+                version = 2
+            if version == 2:
+                for statement in MIGRATION_3:
+                    connection.execute(statement)
+            elif version != 3:
                 raise RuntimeError("Unsupported local database schema version.")
 
     def create(self, workflow: Workflow, actor: str | None = None, correlation: str | None = None) -> RunDetail:

@@ -46,3 +46,20 @@ MIGRATION_2 = (
     )""",
     "PRAGMA user_version = 2",
 )
+
+MIGRATION_3 = (
+    """CREATE TABLE agent_facility_grants (
+        actor TEXT NOT NULL REFERENCES users(id),
+        facility TEXT NOT NULL CHECK(facility IN ('DEMO-A','DEMO-B','DEMO-C')),
+        PRIMARY KEY(actor,facility)
+    )""",
+    """CREATE TABLE agent_executions (
+        id TEXT PRIMARY KEY, actor TEXT NOT NULL REFERENCES users(id), expires REAL NOT NULL,
+        state TEXT NOT NULL, selection TEXT NOT NULL, payload TEXT NOT NULL,
+        worker_active INTEGER NOT NULL DEFAULT 0 CHECK(worker_active IN (0,1))
+    )""",
+    "CREATE INDEX agent_execution_actor ON agent_executions(actor)",
+    "CREATE INDEX agent_execution_active ON agent_executions(state,expires)",
+    "CREATE INDEX agent_execution_workers ON agent_executions(worker_active,expires)",
+    "PRAGMA user_version = 3",
+)
