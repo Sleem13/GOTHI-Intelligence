@@ -1,4 +1,13 @@
 # Architecture decisions
+
+## Sprint 4 release decisions
+
+- **Local demo isolation.** Use a fresh operator-only synthetic workspace with the standard authenticated loopback app and explicitly select the deterministic classifier.
+- **Recovery.** Use consistent SQLite snapshots with version, required-table, consistency and relationship checks. Restore to a fresh database and revoke copied sessions. Require an infrastructure design for encrypted backup and tamper-resistant audit.
+- **Classifier selection.** Keep deterministic mode. The installed 1B model failed to produce usable output at the measured budgets. [Live evaluation](evaluation/LOCAL_LLM_BENCHMARK.md)
+- **Business evidence.** Run a staged anonymous counterbalanced study with the same source corrections and separate review in both arms. The 50% time reduction target remains a hypothesis. [Study protocol](evaluation/BUSINESS_POV_STUDY.md)
+
+## Earlier decisions
 - ADR-001: Modular monolith; explicit interfaces for intake, quality, analytics and reporting. No microservices or orchestrator framework until measured need.
 - ADR-002: CPU-first, deterministic KPI engine; no model dependency in critical path. Future optional read-only LLM gateway, disabled by default; bounded tools, source-backed narratives, no external data transfer without approval.
 - ADR-003: Synthetic-only development. Private repository, no institutional files or secrets, no public deployment. Local demo bound to localhost. Institutional ownership, access policies, data classification and audit approvals pending.

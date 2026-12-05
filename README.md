@@ -4,6 +4,8 @@ GOTHI Intelligence is a local Arabic capacity dashboard with synthetic CSV/XLSX 
 
 ## Run locally
 
+The v0.1.0 local synthetic candidate has an [isolated native setup and recovery guide](docs/deployment/LOCAL_DEPLOYMENT.md), an [Arabic executive walkthrough](docs/demo/EXECUTIVE_DEMO_SCRIPT_AR.md), and [measured release evidence](docs/reviews/SPRINT_04_RELEASE_REPORT.md).
+
 Use Python 3.12 and Node.js 24 or a newer supported LTS version. The Python constraints and frontend lockfile record the dependencies used for verification.
 
 ```powershell
@@ -25,7 +27,7 @@ npm --prefix frontend ci
 npm --prefix frontend run dev
 ```
 
-Sign in to the [local dashboard](http://127.0.0.1:5173/) with the bootstrap account. Choose **تشغيل العرض الاصطناعي** to generate and store the 90-day demo. Open **جودة البيانات** to see quarantine issues, missing or invalid unit-days, and valid source rows. SQLite migrates existing data to v2 on startup and stores it under `%LOCALAPPDATA%/GOTHI-Intelligence/synthetic-runs.sqlite3` on Windows or `$XDG_DATA_HOME/GOTHI-Intelligence/synthetic-runs.sqlite3` (default `~/.local/share`) on Linux and macOS. Keep both processes on loopback. The built UI can also be served by `npm --prefix frontend run preview` on port 4173.
+Sign in to the [local dashboard](http://127.0.0.1:5173/) with the bootstrap account. Choose **تشغيل العرض الاصطناعي** to generate and store the 90-day demo. Open **جودة البيانات** to see quarantine issues, missing or invalid unit-days, and valid source rows. SQLite migrates existing data to v3 on startup and stores it under `%LOCALAPPDATA%/GOTHI-Intelligence/synthetic-runs.sqlite3` on Windows or `$XDG_DATA_HOME/GOTHI-Intelligence/synthetic-runs.sqlite3` (default `~/.local/share`) on Linux and macOS. Keep both processes on loopback. The built UI can also be served by `npm --prefix frontend run preview` on port 4173.
 
 ## Try a synthetic import
 

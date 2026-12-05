@@ -1,5 +1,9 @@
 # Incremental implementation plan
 
+## Sprint 4 candidate
+
+The executive v0.1.0 candidate adds a refined Arabic workflow, native synthetic demo, validated backup and restore, actual local classifier evaluation and a runnable paired study. Keep the facility and date intake limits. The remaining local work is owner acceptance and the pending human study. Institutional security and operating design need separate authorization. [Release evidence](reviews/SPRINT_04_RELEASE_REPORT.md) · [Pilot design](deployment/INSTITUTIONAL_PILOT_READINESS.md)
+
 ## Seed (implemented)
 - [x] deterministic synthetic demo (3 fictional units × 90 days)
 - [x] validation, quarantine, weighted KPIs, completeness, health and demo endpoint
