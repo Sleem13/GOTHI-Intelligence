@@ -1,0 +1,7 @@
+.copilot-layout,.copilot-history,.copilot-fact {display:grid;gap:1rem;min-width:0}
+.copilot-evidence {background:#eef5f4;border:1px solid #d6e8e5;border-radius:.6rem;padding:.65rem .85rem;overflow-wrap:anywhere}
+.copilot-evidence summary {color:#075e61;font-weight:700;cursor:pointer}
+.copilot-evidence a {color:#075e61}
+.copilot-question {border-inline-start:3px solid #087f83;background:#eef5f4;padding:.75rem;border-radius:.4rem;overflow-wrap:anywhere}
+.copilot-warning {border-inline-start:3px solid #d4b46c;background:#fbf4e4;padding:.6rem .8rem;color:#534223}
+.copilot-layout .field textarea {min-width:0;width:100%;box-sizing:border-box}
