@@ -12,7 +12,7 @@
 | Paired business PoV | Kit verified, study pending | Eight scheduled pairs, zero completions, correction supplement and rubric delivered. |
 | Native release instructions | Verified on Windows | Linux test/build CI; full Linux interactive walkthrough pending. |
 | Two independent reviews and remediation | Verified | Functional and security reports. |
-| Authorized private branch publication | Blocked | GitHub reported public visibility at the Sprint 4 pre-push gate. |
+| Authorized public source publication | Approved for sanitized evidence | See the standing owner policy, candidate branch and exact-head CI linked in the release report. |
 | Institutional pilot | Not ready | Identity, facility isolation, database, encryption, audit and approvals remain open. |
 
 [Sprint 4 release report](SPRINT_04_RELEASE_REPORT.md)

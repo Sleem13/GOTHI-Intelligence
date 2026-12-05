@@ -4,7 +4,7 @@ GOTHI Intelligence is a local Arabic capacity dashboard with synthetic CSV/XLSX 
 
 ## Run locally
 
-The v0.1.0 local synthetic candidate has an [isolated native setup and recovery guide](docs/deployment/LOCAL_DEPLOYMENT.md), an [Arabic executive walkthrough](docs/demo/EXECUTIVE_DEMO_SCRIPT_AR.md), and [measured release evidence](docs/reviews/SPRINT_04_RELEASE_REPORT.md).
+The proposed `v0.1.0-rc.1` is a local synthetic PoV. The owner intentionally publishes the sanitized source and evidence on GitHub. [Native setup and recovery](docs/deployment/LOCAL_DEPLOYMENT.md) · [Arabic executive walkthrough](docs/demo/EXECUTIVE_DEMO_SCRIPT_AR.md) · [Release evidence](docs/reviews/SPRINT_04_RELEASE_REPORT.md)
 
 Use Python 3.12 and Node.js 24 or a newer supported LTS version. The Python constraints and frontend lockfile record the dependencies used for verification.
 
@@ -127,6 +127,6 @@ python -m scripts.evaluate_copilot
 python -m scripts.benchmark_copilot
 ```
 
-See the [roadmap](docs/PLAN.md), [PoV specification](docs/POV_SPEC.md), [architecture decisions](docs/DECISIONS.md) and [release evidence](docs/reviews/SPRINT_02_RELEASE_REPORT.md). Report approvals are local demonstrations.
+Report approvals are local demonstrations. [Roadmap](docs/PLAN.md) · [PoV specification](docs/POV_SPEC.md) · [Architecture decisions](docs/DECISIONS.md) · [Sprint 4 release evidence](docs/reviews/SPRINT_04_RELEASE_REPORT.md)
 
 Project proposal and technical development — Dr. Muhammad Selim (د. محمد سليم). Supervision — Dr. Mohamed Gamal, Head of Department (د. محمد جمال، رئيس القسم).

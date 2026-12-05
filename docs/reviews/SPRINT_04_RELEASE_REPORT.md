@@ -1,12 +1,14 @@
-# Sprint 4 v0.1.0 release candidate
+# Sprint 4 release candidate v0.1.0-rc.1
 
-**Local synthetic PoV: PASS. Institutional pilot: NO-GO. Remote publication: BLOCKED.** Recommend owner acceptance for a facilitated local demonstration and synthetic business study. The repository is currently public. Reverify private visibility before releasing the draft branch.
+**Local synthetic PoV: PASS. Institutional pilot: NO-GO.** Recommend the proposed candidate for draft review and a facilitated local synthetic study. Stable release requires final owner acceptance and independent audit review.
 
 ## Integration
 
 Owner sign-off recorded in [Sprint 3 PR #2](https://github.com/Sleem13/GOTHI-Intelligence/pull/2) for exact approved head `f1e6957b4f2b052c9f001d4217d01f4037082521`. The history-preserving merge into develop produced `9c444e96e57808846f53067cf159ff0ebb36e622`. Its tree matches the approved head and integrated checks passed. [Integrated Sprint 3 CI](https://github.com/Sleem13/GOTHI-Intelligence/actions/runs/47541469914)
 
-Sprint 4 is committed locally on `feature/sprint-04-executive-pov`. GitHub reported the repository private at Sprint 3 integration and public at the Sprint 4 pre-push check. The pre-push result was confirmed using the authenticated connector and unauthenticated repository metadata independently. Publication stopped at this gate. There is no Sprint 4 remote branch, draft PR or Actions run. The default branch remains `main` at `1570acc8da5793a6e9fca977d8cdfd64e7e497f0`. [Repository](https://github.com/Sleem13/GOTHI-Intelligence)
+The owner confirmed intentional public visibility and authorized sanitized Sprint 4 publication under the standing policy. The candidate uses `feature/sprint-04-executive-pov` and targets `develop` for draft review. Consult the commit and GitHub checks on that branch for the exact published head. The default branch remains `main` at `1570acc8da5793a6e9fca977d8cdfd64e7e497f0`. [Candidate branch](https://github.com/Sleem13/GOTHI-Intelligence/tree/feature/sprint-04-executive-pov) · [Candidate CI](https://github.com/Sleem13/GOTHI-Intelligence/actions?query=branch%3Afeature%2Fsprint-04-executive-pov) · [Owner policy](../../AGENTS.md)
+
+The public preflight reviewed reachable file history, commit metadata, the synthetic evaluation corpus and generators, generated-evidence exclusions, and nine application screenshots. The three unpublished implementation commits were recreated with the GitHub no-reply identity and their original trees. Earlier remote history was preserved. The workflow runs checks and dependency audits using read-only permissions.
 
 ## Local evidence
 

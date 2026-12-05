@@ -2,7 +2,7 @@
 
 ## Sprint 4 candidate
 
-The executive v0.1.0 candidate adds a refined Arabic workflow, native synthetic demo, validated backup and restore, actual local classifier evaluation and a runnable paired study. Keep the facility and date intake limits. The remaining local work is owner acceptance and the pending human study. Institutional security and operating design need separate authorization. [Release evidence](reviews/SPRINT_04_RELEASE_REPORT.md) · [Pilot design](deployment/INSTITUTIONAL_PILOT_READINESS.md)
+The executive `v0.1.0-rc.1` candidate adds a refined Arabic workflow, native synthetic demo, validated backup and restore, live local classifier evaluation and a runnable paired study. Keep the facility and date intake limits. Sprint 4 is feature-frozen. Stable release requires owner acceptance. Institutional security and operating design need separate authorization. [Release evidence](reviews/SPRINT_04_RELEASE_REPORT.md) · [Pilot design](deployment/INSTITUTIONAL_PILOT_READINESS.md)
 
 ## Seed (implemented)
 - [x] deterministic synthetic demo (3 fictional units × 90 days)
@@ -61,11 +61,12 @@ The initial [Sprint 1 release gate](reviews/SPRINT_01_RELEASE_REPORT.md) assigne
 - [x] Execute the bilingual gold corpus, provider-failure and authorization tests, and internal and supported-upload benchmarks. [Evaluation](evaluation/AGENT_EVALUATION.md) · [Benchmark](evaluation/CPU_BENCHMARK.md)
 - [x] Prepare the counterbalanced manual-versus-assisted experiment. [Protocol](evaluation/PAIRED_POV_PROTOCOL.md)
 
-## Sprint 4 — proposed
+## Sprint 4 — release candidate
 
-- [ ] Run the paired synthetic experiment and expand accessibility and sustained concurrent-use checks.
-- [ ] Evaluate an authorized local classifier's quality and CPU cost independently of deterministic release checks.
-- [ ] Design institution-wide facility authorization, identity integration, protected audit, recovery and retention for a separately authorized pilot.
+- [x] Package the paired study and validate the blank capture and analysis.
+- [x] Measure the local classifier, executive workflow and limited concurrent behavior.
+- [x] Document institutional facility authorization, identity integration, audit, recovery and retention gaps.
+- [ ] Run the human study and complete stable release acceptance.
 
 ## Institutional pilot (not authorized by this repository)
 Confirm real KPI dictionary, permissions, infrastructure, ownership, security and approved data sample. Compare manual and new process in shadow mode. No production or public hosting until authorized.

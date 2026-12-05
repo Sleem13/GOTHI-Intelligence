@@ -2,6 +2,7 @@
 
 ## Sprint 4 release decisions
 
+- **ADR-018 — Public source publication.** The owner intentionally publishes vetted synthetic source and evidence in the public GitHub repository. Public application hosting, institutional data access and stable release approval require separate authorization. This supersedes the private repository requirement in ADR-003. [Standing authorization](../AGENTS.md)
 - **Local demo isolation.** Use a fresh operator-only synthetic workspace with the standard authenticated loopback app and explicitly select the deterministic classifier.
 - **Recovery.** Use consistent SQLite snapshots with version, required-table, consistency and relationship checks. Restore to a fresh database and revoke copied sessions. Require an infrastructure design for encrypted backup and tamper-resistant audit.
 - **Classifier selection.** Keep deterministic mode. The installed 1B model failed to produce usable output at the measured budgets. [Live evaluation](evaluation/LOCAL_LLM_BENCHMARK.md)
@@ -10,7 +11,7 @@
 ## Earlier decisions
 - ADR-001: Modular monolith; explicit interfaces for intake, quality, analytics and reporting. No microservices or orchestrator framework until measured need.
 - ADR-002: CPU-first, deterministic KPI engine; no model dependency in critical path. Future optional read-only LLM gateway, disabled by default; bounded tools, source-backed narratives, no external data transfer without approval.
-- ADR-003: Synthetic-only development. Private repository, no institutional files or secrets, no public deployment. Local demo bound to localhost. Institutional ownership, access policies, data classification and audit approvals pending.
+- ADR-003: Synthetic-only development. Bind the demo to localhost and exclude institutional files and secrets. Institutional ownership, access policies, data classification and audit approvals are pending. ADR-018 records the current source publication policy.
 - ADR-004: SQLite with migrations for local persistence in Sprint 1/2; PostgreSQL for future multi-user deployment. FastAPI and React/TypeScript/Vite. No live integrations in first sprint.
 - ADR-005: Feature branches, PR review and CI; no automatic merges. Add protected main if available under account plan. Release tag v0.1.0 only after PoV acceptance.
 - ADR-006: Sprint 1 uses a bounded raw-file body and explicit JSON metadata. A preview performs the same validation as run creation and remains ephemeral. SQLite retains accepted normalized rows and redacted quarantine evidence. File digests and canonical column positions support provenance without retaining raw files, filenames or header text.
