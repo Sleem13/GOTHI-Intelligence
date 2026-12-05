@@ -1,0 +1,8 @@
+# Sprint 3 security review
+
+A separate review context inspected request bounds, plan validation, provider configuration, authentication, facility and resource rights, prompt handling, cancellation, and auditing. It found that cancellation could release admission before a worker had stopped. Worker ownership now retains the slot until exit, with stale-lease recovery. Pending proposals also have atomic limits. The focused remediation run passed three tests covering cancellation, proposal caps, and report status. The review reported no remaining material blocker within the synthetic PoV.
+
+- Tested direct and indirect injection, invalid and excessive plans, fabricated metrics, unauthorized facility and cross-user queries, historical revocation, request size and explicit report draft confirmation.
+- The provider receives intent codes and language only. Tests use mock classification and a loopback HTTP fixture, including redirected, malformed, oversized and failed responses.
+- The run and tool audit persists typed metadata. No raw question, provider response, review comment, or session credential crosses the Copilot storage boundary. Evidence retrieval checks current actor rights.
+- The local controls do not establish institution-wide facility isolation across Sprint 2 operations. SQLite deadlines are cooperative and the local filesystem owner can inspect or modify audit records. Network-level egress controls, institutional identity, retention and tamper-resistant audit remain deployment prerequisites. [Threat model](../security/AGENT_THREAT_MODEL.md) · [Authorization matrix](../security/TOOL_AUTHORIZATION_MATRIX.md)

@@ -50,11 +50,18 @@ The initial [Sprint 1 release gate](reviews/SPRINT_01_RELEASE_REPORT.md) assigne
 - [x] Execute the reproducible gold workflow and draft the paired manual-versus-assisted protocol. [Benchmark](evaluation/POV_BENCHMARK.md)
 - [x] Run separate functional and security reviews and collect local verification. [Sprint 2 release](reviews/SPRINT_02_RELEASE_REPORT.md)
 
-## Sprint 3 — proposed
+## Sprint 3 — bounded Copilot
 
-- [ ] Run the synthetic paired manual comparison and expand Arabic accessibility, export and load checks.
-- [ ] Specify identity integration, facility permissions, retention, protected audit and recovery for an authorized pilot.
-- [ ] Reassess deployment and optional read-only question routing after pilot and data review.
+- [x] Add a typed deterministic runtime, versioned tools and agents, scoped evidence, a manual draft confirmation, and durable execution history.
+- [x] Deliver Arabic and English Copilot interactions and an Arabic agent control center with synthetic facility grants.
+- [x] Execute the bilingual gold corpus, provider-failure and authorization tests, and internal and supported-upload benchmarks. [Evaluation](evaluation/AGENT_EVALUATION.md) · [Benchmark](evaluation/CPU_BENCHMARK.md)
+- [x] Prepare the counterbalanced manual-versus-assisted experiment. [Protocol](evaluation/PAIRED_POV_PROTOCOL.md)
+
+## Sprint 4 — proposed
+
+- [ ] Run the paired synthetic experiment and expand accessibility and sustained concurrent-use checks.
+- [ ] Evaluate an authorized local classifier's quality and CPU cost independently of deterministic release checks.
+- [ ] Design institution-wide facility authorization, identity integration, protected audit, recovery and retention for a separately authorized pilot.
 
 ## Institutional pilot (not authorized by this repository)
 Confirm real KPI dictionary, permissions, infrastructure, ownership, security and approved data sample. Compare manual and new process in shadow mode. No production or public hosting until authorized.

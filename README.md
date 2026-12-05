@@ -1,6 +1,6 @@
 # GOTHI Intelligence | Proof of Value
 
-GOTHI Intelligence is a local Arabic capacity dashboard with synthetic CSV/XLSX intake, persisted evidence, a versioned KPI registry and human review of Arabic PDF and Excel reports. Analytics run deterministically on a CPU. Use synthetic aggregate data exclusively.
+GOTHI Intelligence is a local Arabic capacity dashboard with synthetic CSV/XLSX intake, persisted evidence, a versioned KPI registry and human review of Arabic PDF and Excel reports. The bilingual Copilot answers bounded operational questions from authorized evidence. Analytics run deterministically on a CPU. Use synthetic aggregate data exclusively.
 
 ## Run locally
 
@@ -52,6 +52,15 @@ See the [approval workflow](docs/workflows/REPORT_APPROVAL.md), [role matrix](do
 
 The upload contract accepts UTF-8 comma-separated CSV or a plain XLSX file with one visible worksheet. The first row must contain exactly four unique mapped headers. Header names use ASCII letters, digits, underscores, spaces or hyphens and must begin with a letter or underscore. Scope includes 1–90 calendar days and a subset of `DEMO-A`, `DEMO-B`, and `DEMO-C`. Counts are whole numbers from 0 to 1,000,000. Dates are ISO calendar dates or native midnight XLSX date cells. The limits are 1 MiB per file and 1,000 source lines after the header. See [SECURITY.md](SECURITY.md) for archive restrictions.
 
+## Try the Copilot
+
+1. Use **تشغيل العرض الاصطناعي** to save the seeded run, then open **المساعد الذكي**.
+2. Select a saved run, its period and authorized facilities. Choose **ما نسبة الإشغال المرجّح؟**, then **إرسال السؤال**. The full seeded period yields 74.63% weighted occupancy and 98.89% completeness. Open **مرجع الأدلة** and **ملخص التنفيذ والتحقق** to see the source and tool trace.
+3. Use the language selector for English. Try a facility comparison, a data quality question or the status of a visible report version. To generate a draft, ask for it and use the separate confirmation button. The existing human review workflow applies.
+4. Staff can open **مركز الوكلاء** to view versioned capabilities and execution history. Admins use the same screen to grant synthetic facilities to other accounts before they query scoped data.
+
+Deterministic classification is the default. Local and explicitly enabled external compatibility adapters receive only allowlisted intent codes and language. [Runtime and provider configuration](docs/architecture/AGENT_RUNTIME.md) · [Tool permissions](docs/security/TOOL_AUTHORIZATION_MATRIX.md)
+
 ## API
 
 Browse the [local API index](http://127.0.0.1:8000/docs) or read the [OpenAPI contract](http://127.0.0.1:8000/openapi.json). The API index has no third-party assets.
@@ -74,6 +83,11 @@ Browse the [local API index](http://127.0.0.1:8000/docs) or read the [OpenAPI co
 | `GET /v1/reports/{id}/{version}/export/{pdf\|xlsx}` | Authorized local export |
 | `GET /v1/alerts`, `POST /v1/alerts/{id}/acknowledge` | Provisional alerts and reviewer acknowledgment |
 | `/v1/governance/users`, `/v1/governance/policy`, `/v1/governance/audit` | Local administration |
+| `GET /v1/copilot/catalog`, `GET /v1/copilot/agents` | Authorized scope, provider and registered capabilities |
+| `POST /v1/copilot/runs`, `GET /v1/copilot/runs/{id}` | Queue a bounded question and fetch its verified result |
+| `GET /v1/copilot/runs`, `POST /v1/copilot/runs/{id}/cancel` | Paginated execution metadata and cancellation |
+| `POST /v1/copilot/runs/{id}/confirm` | Explicitly confirm an authorized draft with `{"confirmed": true}` |
+| `GET/PUT /v1/copilot/facilities/{actor_id}` | Admin-only synthetic facility grants |
 
 Send the file as the raw request body with either `text/csv` or `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`. Both import routes require the `X-Gothi-Import` header containing JSON. For example, with the synthetic sample saved as `synthetic.csv`:
 
@@ -107,6 +121,8 @@ npm --prefix frontend run lint
 npm --prefix frontend run typecheck
 npm --prefix frontend test
 npm --prefix frontend run build
+python -m scripts.evaluate_copilot
+python -m scripts.benchmark_copilot
 ```
 
 See the [roadmap](docs/PLAN.md), [PoV specification](docs/POV_SPEC.md), [architecture decisions](docs/DECISIONS.md) and [release evidence](docs/reviews/SPRINT_02_RELEASE_REPORT.md). Report approvals are local demonstrations.

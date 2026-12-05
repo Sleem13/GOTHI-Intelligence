@@ -100,6 +100,10 @@ const messages: Record<string, string> = {
   transition_invalid: 'تغيّرت حالة التقرير أو لا تسمح بهذا الإجراء.',
   review_comment_required: 'اكتب تعليقاً يحدد التغييرات المطلوبة.',
   quality_blocked: 'توجد مشاكل جودة تمنع الاعتماد حسب الإعدادات الحالية.',
+  invalid_copilot_request: 'راجع نص السؤال والوحدات وفترة التشغيل.',
+  copilot_busy: 'انتظر اكتمال أحد طلبات المساعد ثم حاول مجدداً.',
+  confirmation_unavailable: 'انتهت صلاحية تأكيد المسودة أو سبق استخدامه.',
+  execution_not_found: 'هذا التنفيذ غير متاح ضمن نطاقك.',
 }
 
 export function explainError(error: unknown): string {

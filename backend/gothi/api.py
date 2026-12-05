@@ -20,6 +20,9 @@ from .contracts import (
     QualityIssue, RowEvidence, RunDetail, RunSummary, UnitDayGap,
 )
 from .core import analyze, synthetic_rows
+from .agent_api import router as copilot_router
+from .agent_provider import Provider, configured_provider
+from .agent_runtime import AgentRuntime
 from .audit import record
 from .governance_api import Staff, Writer, router
 from .identity import AccessError, Identity
@@ -88,7 +91,7 @@ async def read_import(request: Request, _: Writer) -> Workflow:
 Import = Annotated[Workflow, Depends(read_import)]
 
 
-def create_app(db_path: Path | None = None) -> FastAPI:
+def create_app(db_path: Path | None = None, *, provider: Provider | None = None) -> FastAPI:
     runs = SqliteRuns(db_path if db_path is not None else local_database_path())
     identity = Identity(runs)
 
@@ -219,6 +222,7 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         return runs.evidence(run_id, "gap", UnitDayGap, limit, offset)
 
     application.include_router(router(runs, identity))
+    application.include_router(copilot_router(AgentRuntime(runs, provider if provider is not None else configured_provider())))
     return application
 
 

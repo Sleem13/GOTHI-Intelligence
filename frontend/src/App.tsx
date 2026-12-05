@@ -7,6 +7,8 @@ import { QualityView } from './QualityView'
 import { Administration, AlertsView, AuditView, RegistryView } from './Governance'
 import { ExecutiveDashboard, Reporting } from './Reporting'
 import { SessionGate } from './SessionGate'
+import { Copilot } from './Copilot'
+import { AgentControl } from './AgentControl'
 import { roleLabel } from './governanceApi'
 import type { Role, Session } from './governanceApi'
 import { Dates, Failure, Icon, Pagination, Status } from './ui'
@@ -22,6 +24,8 @@ const views = {
   alerts: { label: 'التنبيهات', icon: 'warning', description: 'راجع التنبيهات التشغيلية التجريبية وسجل الإقرار.' },
   audit: { label: 'سجل التدقيق', icon: 'quality', description: 'أحداث التشغيل والإجراءات الإدارية المسجلة محلياً.' },
   admin: { label: 'الإدارة', icon: 'overview', description: 'إدارة الحسابات المحلية وسياسة الحوكمة التجريبية.' },
+  copilot: { label: 'المساعد الذكي', icon: 'activity', description: 'اطرح أسئلة على مؤشرات التشغيل واربط الإجابات بأدلتها.' },
+  agentControl: { label: 'مركز الوكلاء', icon: 'check', description: 'راجع الوكلاء وسجل التنفيذ وحدود الوصول.' },
   about: { label: 'عن المشروع', icon: 'flask', description: 'إثبات قيمة محلي ببيانات اصطناعية.' },
 } as const
 type View = keyof typeof views
@@ -30,7 +34,8 @@ const staff: Role[] = ['admin', 'analyst', 'reviewer']
 const editors: Role[] = ['admin', 'analyst']
 const access: Record<View, Role[]> = {
   overview: all, import: editors, quality: staff, registry: all, reports: all,
-  queue: ['admin', 'reviewer'], alerts: staff, audit: ['admin'], admin: ['admin'], about: all,
+  queue: ['admin', 'reviewer'], alerts: staff, audit: ['admin'], admin: ['admin'],
+  copilot: all, agentControl: staff, about: all,
 }
 
 export function App() {
@@ -123,6 +128,8 @@ export function Workspace({ session, signOut }: { session: Session; signOut: () 
         {view === 'alerts' && <AlertsView/>}
         {view === 'audit' && <AuditView/>}
         {view === 'admin' && <Administration user={user}/>}
+        {view === 'copilot' && <Copilot role={user.role}/>}
+        {view === 'agentControl' && <AgentControl role={user.role}/>}
         {view === 'about' && <section className="panel detail-panel form-stack">
           <h2>إثبات قيمة لتقارير السعة والإشغال</h2>
           <p>إعداد المقترح والتطوير التقني: د. محمد سليم <bdi>Dr. Muhammad Selim</bdi></p>
