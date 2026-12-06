@@ -6,7 +6,7 @@
 
 Institutional Analytics • Governed Copilot • Evidence-Based Decision Support
 
-The local synthetic PoV includes Arabic capacity analytics, a versioned KPI registry, deterministic intent routing, typed tool execution, a bounded runtime, evidence verification, Human-in-the-Loop reporting and role-based governance. Facility grants govern the **Copilot only**. Other REST modules apply role controls and lack comprehensive facility isolation. SQLite files and local audit records remain editable by a privileged database operator.
+The local synthetic PoV includes Arabic capacity analytics, a versioned KPI registry, deterministic intent routing, typed tool execution, a bounded runtime, evidence verification, Human-in-the-Loop reporting and role-based governance. Facility grants govern run access, evidence, reports, exports, alerts, command analytics and Copilot. Non-admin demo accounts need explicit facility assignments. [Authorization matrix](docs/security/FACILITY_AUTHORIZATION.md) SQLite files and local audit records remain editable by a privileged database operator.
 
 [Executive UI gallery](docs/demo/SCREENSHOTS/ENTERPRISE_UI/README.md) · [Real-browser verification](docs/reviews/EXECUTIVE_EXPERIENCE.md)
 
@@ -53,7 +53,7 @@ The sample yields 3 valid unit-days out of 4, 60 occupied bed-days out of 110, a
 
 ## Try a report review
 
-1. In **الإدارة**, use the bootstrap admin to create a separate reviewer account with a unique local password. You may also create an executive viewer.
+1. In **الإدارة**, use the bootstrap admin to create a separate reviewer account with a unique local password. Assign the reviewer the facilities covered by the report. An executive viewer also needs a grant covering the approved snapshot.
 2. For an approval-ready run, use the CSV scenario above and correct the final row’s occupied count from 8 to 7 before preview and import. The original sample intentionally demonstrates a default blocking quality rule.
 3. Open **مركز التقارير**, select the clean run, choose **إنشاء مسودة**, then choose **إرسال للمراجعة**.
 4. Sign out and sign in as the reviewer. Open **المراجعة والاعتماد**, select **عرض الأدلة** and choose **اعتماد التقرير**. The executive viewer can now see the approved result. Download the snapshot via **تنزيل PDF** or **تنزيل Excel**.

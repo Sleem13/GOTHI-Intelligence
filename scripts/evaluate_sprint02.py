@@ -63,9 +63,10 @@ def evaluate(destination: Path | None, repetitions: int) -> dict:
         app = create_app(Path(root) / "evaluation.sqlite3")
         with TestClient(app) as analyst, TestClient(app) as reviewer:
             sign_in(analyst, "demo-admin", credentials["demo-admin"])
-            check(analyst.post("/v1/governance/users", json={
+            account = check(analyst.post("/v1/governance/users", json={
                 "username": "demo-reviewer", "password": credentials["demo-reviewer"], "role": "reviewer",
             }), 201)
+            check(analyst.put(f"/v1/copilot/facilities/{account['id']}", json={"facilities":["DEMO-A","DEMO-B","DEMO-C"]}))
             sign_in(reviewer, "demo-reviewer", credentials["demo-reviewer"])
             preview = check(analyst.post("/v1/imports/preview", content=DIRTY, headers=HEADERS))
             observed = {(item["line"], item["code"]) for item in preview["issues"]}

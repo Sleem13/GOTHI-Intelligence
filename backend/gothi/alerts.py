@@ -9,6 +9,7 @@ from typing import Literal
 from uuid import uuid4
 
 from .audit import now, record
+from .facility_access import RUN_VISIBLE, grant_json
 from .contracts import Contract, QualityIssue, RowEvidence, Scope, UnitDayGap
 from .core import compute_metrics
 from .kpis import Policy
@@ -86,12 +87,15 @@ def persist(db: sqlite3.Connection, run_id: str, detections: Sequence[Detection]
     ))
 
 
-def alert_list(db: sqlite3.Connection, *, limit: int, run_id: str | None = None, offset: int = 0) -> list[dict]:
+def alert_list(db: sqlite3.Connection, *, limit: int, run_id: str | None = None, offset: int = 0,
+               actor: str | None = None) -> list[dict]:
+    scope = " AND a.run_id IN (SELECT id FROM runs WHERE " + RUN_VISIBLE + ")" if actor is not None else ""
+    args = (grant_json(db, actor),) if actor is not None else ()
     rows = db.execute(
         """SELECT a.id,a.run_id,a.code,a.severity,a.created_at,a.evidence,h.actor,h.at
            FROM alerts AS a LEFT JOIN alert_acknowledgments AS h ON a.id=h.alert_id
-           WHERE (? IS NULL OR a.run_id=?) ORDER BY a.created_at DESC,a.id DESC LIMIT ? OFFSET ?""",
-        (run_id, run_id, limit, offset),
+           WHERE (? IS NULL OR a.run_id=?) """ + scope + """ ORDER BY a.created_at DESC,a.id DESC LIMIT ? OFFSET ?""",
+        (run_id, run_id, *args, limit, offset),
     ).fetchall()
     return [
         {"id": row[0], "run_id": row[1], "code": row[2], "severity": row[3], "created_at": row[4],
@@ -102,7 +106,8 @@ def alert_list(db: sqlite3.Connection, *, limit: int, run_id: str | None = None,
 
 
 def acknowledge(db: sqlite3.Connection, alert_id: str, actor: str, correlation: str) -> bool:
-    if not db.execute("SELECT 1 FROM alerts WHERE id=?", (alert_id,)).fetchone():
+    if not db.execute("SELECT 1 FROM alerts JOIN runs ON runs.id=alerts.run_id WHERE alerts.id=? AND " + RUN_VISIBLE,
+                      (alert_id, grant_json(db, actor))).fetchone():
         return False
     changed = db.execute("INSERT OR IGNORE INTO alert_acknowledgments VALUES(?,?,?)", (alert_id, actor, now()))
     if changed.rowcount:

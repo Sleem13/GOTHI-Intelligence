@@ -1,31 +1,16 @@
 """Deny-by-default facility and resource authorization for Copilot operations."""
 
-import sqlite3
 from dataclasses import dataclass
 from hashlib import sha256
 from uuid import UUID
 
 from .agent_contracts import Grant, Reference, Selection
 from .audit import record
-from .contracts import DEMO_UNITS, RunSummary, Unit
+from .contracts import RunSummary, Unit
+from .facility_access import active_actor, facilities
 from .identity import AccessError, User
 from .reporting import Reports, Snapshot
 from .storage import RunNotFound, SqliteRuns
-
-
-def active_actor(db: sqlite3.Connection, actor: str) -> User:
-    row = db.execute("SELECT username,role FROM users WHERE id=? AND active=1", (actor,)).fetchone()
-    if row is None:
-        raise AccessError(403, "actor_inactive", "This account is inactive.")
-    return User(id=actor, username=row[0], role=row[1], active=True)
-
-
-def facilities(db: sqlite3.Connection, user: User) -> tuple[Unit, ...]:
-    if user.role == "admin":
-        return DEMO_UNITS
-    return tuple(row[0] for row in db.execute(
-        "SELECT facility FROM agent_facility_grants WHERE actor=? ORDER BY facility", (user.id,),
-    ) if row[0] in DEMO_UNITS)
 
 
 def set_facilities(store: SqliteRuns, admin: User, actor: str, grant: Grant, correlation: str) -> Grant:

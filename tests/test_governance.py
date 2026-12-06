@@ -26,6 +26,7 @@ def account(admin, username, role):
     credentials = {"username": username, "password": token_urlsafe(20)}
     response = admin.post("/v1/governance/users", json=dict(credentials, role=role))
     assert response.status_code == 201
+    assert admin.put(f"/v1/copilot/facilities/{response.json()['id']}", json={"facilities":["DEMO-A","DEMO-B","DEMO-C"]}).status_code == 200
     return credentials, response.json()["id"]
 
 

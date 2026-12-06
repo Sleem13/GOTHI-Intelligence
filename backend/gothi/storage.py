@@ -13,6 +13,7 @@ from uuid import UUID, uuid4
 from .alerts import detect, load_policy, persist
 from .audit import record
 from .contracts import AuditEvent, Contract, Page, RunDetail, RunSummary
+from .facility_access import RUN_VISIBLE, grant_json, require_run, require_units
 from .migrations import MIGRATION_2, MIGRATION_3, MIGRATION_4
 from .workflow import Workflow
 
@@ -93,6 +94,8 @@ class SqliteRuns:
                 raise RuntimeError("Unsupported local database schema version.")
 
     def create(self, workflow: Workflow, actor: str | None = None, correlation: str | None = None) -> RunDetail:
+        if actor is not None:
+            self.require_scope(actor, workflow.scope.expected_units)
         created_at = datetime.now(UTC)
         summary = RunSummary(id=uuid4(), created_at=created_at, source=workflow.source,
                              scope=workflow.scope, quality=workflow.validation.quality)
@@ -102,6 +105,8 @@ class SqliteRuns:
         run_id = str(summary.id)
 
         with self.transaction(write=True) as connection:
+            if actor is not None:
+                require_units(connection, actor, workflow.scope.expected_units)
             connection.execute(
                 "INSERT INTO runs (id, created_at, status, summary) VALUES (?, ?, 'validated', ?)",
                 (run_id, created_at.isoformat(timespec="microseconds"), summary.model_dump_json()),
@@ -130,18 +135,26 @@ class SqliteRuns:
                 record(connection, actor, correlation, "analytics.completed", run_id)
         return detail
 
-    def list(self, limit: int, offset: int) -> Page[RunSummary]:
+    def require_scope(self, actor, units):
         with self.transaction() as connection:
-            total = connection.execute("SELECT COUNT(*) FROM runs WHERE status = 'analyzed'").fetchone()[0]
+            require_units(connection, actor, units)
+
+    def list(self, limit: int, offset: int, *, actor: str | None = None) -> Page[RunSummary]:
+        with self.transaction() as connection:
+            where = " FROM runs WHERE status = 'analyzed'" + (" AND " + RUN_VISIBLE if actor is not None else "")
+            args = (grant_json(connection, actor),) if actor is not None else ()
+            total = connection.execute("SELECT COUNT(*)" + where, args).fetchone()[0]
             records = connection.execute(
-                "SELECT summary FROM runs WHERE status = 'analyzed' ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
-                (limit, offset),
+                "SELECT summary" + where + " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+                (*args, limit, offset),
             ).fetchall()
         return Page[RunSummary](items=tuple(RunSummary.model_validate_json(record[0]) for record in records),
                                 total=total, limit=limit, offset=offset)
 
-    def get(self, run_id: UUID) -> RunDetail:
+    def get(self, run_id: UUID, *, actor: str | None = None) -> RunDetail:
         with self.transaction() as connection:
+            if actor is not None:
+                require_run(connection, actor, run_id)
             payload = connection.execute("SELECT detail FROM runs WHERE id = ? AND status = 'analyzed'",
                                          (str(run_id),)).fetchone()
             if payload is None:
@@ -151,8 +164,10 @@ class SqliteRuns:
         record = {**json.loads(payload[0]), "audit": [{"status": status, "at": at} for status, at in audit]}
         return RunDetail.model_validate_json(json.dumps(record))
 
-    def evidence[T: Contract](self, run_id: UUID, kind: EvidenceKind, model: type[T], limit: int, offset: int) -> Page[T]:
+    def evidence[T: Contract](self, run_id: UUID, kind: EvidenceKind, model: type[T], limit: int, offset: int, *, actor: str | None = None) -> Page[T]:
         with self.transaction() as connection:
+            if actor is not None:
+                require_run(connection, actor, run_id)
             exists = connection.execute("SELECT 1 FROM runs WHERE id = ? AND status = 'analyzed'", (str(run_id),))
             if not exists.fetchone():
                 raise RunNotFound

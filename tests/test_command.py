@@ -54,6 +54,7 @@ def test_report_is_frozen_and_requires_full_authorized_scope(client_factory, tmp
         reviewer_secret = token_urlsafe(20)
         actor = check(admin.post("/v1/governance/users", json={
             "username": "exercise-reviewer", "role": "reviewer", "password": reviewer_secret}), 201)
+        check(admin.put(f"/v1/copilot/facilities/{actor['id']}", json={"facilities":["DEMO-A","DEMO-B"]}))
         sign_in(reviewer, "exercise-reviewer", reviewer_secret)
         check(admin.post(report + "/submit"))
         check(reviewer.post(report + "/review/approve", json={}))

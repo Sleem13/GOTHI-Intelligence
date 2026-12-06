@@ -77,9 +77,10 @@ def evaluate(repetitions: int) -> dict:
             sign_in(author, "demo-admin", names["demo-admin"])
             for client, role in ((reviewer, "reviewer"), (executive, "executive")):
                 username = "demo-" + role
-                check(author.post("/v1/governance/users", json={
+                account = check(author.post("/v1/governance/users", json={
                     "username": username, "password": names[username], "role": role,
                 }), 201)
+                check(author.put(f"/v1/copilot/facilities/{account['id']}", json={"facilities":["DEMO-A","DEMO-B","DEMO-C"]}))
                 sign_in(client, username, names[username])
             assert executive.get("/v1/runs").status_code == 403
 
