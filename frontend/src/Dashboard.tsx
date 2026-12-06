@@ -28,9 +28,10 @@ export function Dashboard({ run, openQuality }: { run: Run; openQuality: () => v
       </article>
       <article className="metric panel">
         <span className="icon-box gold"><Icon name="warning"/></span>
-        <h2>السجلات المعزولة</h2>
-        <p className="metric-value">{n(quality.quarantined_rows)}</p>
-        <p>{n(quality.issue_count)} مشكلة تحقق</p>
+        <h2>أيام الأسرة المتاحة</h2><p className="metric-value">{valueText(period.bed_days)}</p>
+      </article>
+      <article className="metric panel"><span className="icon-box"><Icon name="calendar"/></span>
+        <h2>أيام الأسرة المشغولة</h2><p className="metric-value">{valueText(period.occupied_bed_days)}</p>
       </article>
     </section>
 
@@ -42,7 +43,7 @@ export function Dashboard({ run, openQuality }: { run: Run; openQuality: () => v
           <div><dt>الإشغال التراكمي (أيام سرير)</dt><dd>{valueText(period.occupied_bed_days)}</dd></div>
           <div><dt>نسبة الإشغال المرجّح</dt><dd>{pct(period.occupancy_pct)}</dd></div>
         </dl>
-        <p className="muted">تُحسب المؤشرات من السجلات الصالحة ضمن النطاق المحدد.</p>
+        <p className="muted">{n(quality.quarantined_rows)} سجل معزول · {n(quality.issue_count)} مشكلة تحقق. تُحسب المؤشرات من السجلات الصالحة ضمن النطاق المحدد.</p>
       </section>
       <section className="panel detail-panel">
         <div className="panel-heading"><h2>آخر يوم في النطاق</h2><bdi className="small">{scope.end}</bdi></div>

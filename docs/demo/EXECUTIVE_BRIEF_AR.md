@@ -2,7 +2,9 @@
 
 **Governed Institutional Intelligence Platform**
 
-Institutional Analytics, Governed Copilot, Evidence-Based Decision Support.
+المنظومة الذكية للتحليل المؤسسي ودعم اتخاذ القرار
+
+Institutional Analytics • Governed Copilot • Evidence-Based Decision Support
 
 <div dir="rtl" lang="ar">
 
@@ -16,7 +18,7 @@ Institutional Analytics, Governed Copilot, Evidence-Based Decision Support.
 
 <p>يضم العرض المحلي الاستيراد والتحقق من الجودة، ولوحة تنفيذية، ودليل مؤشرات، وتقارير وتنبيهات وسجل تدقيق. يربط المساعد نتائج الأسئلة التشغيلية المدعومة بالأدلة. في السيناريو ارتفع الاكتمال من 75% إلى 100% بعد تصحيح بيانات اصطناعية، وبلغ الإشغال المرجّح 71.46% (343 ÷ 480). اعتمد الإصدار حساب مراجع منفصل عن حساب المؤلف.</p>
 
-<p><img src="SCREENSHOTS/executive.jpg" alt="اللوحة التنفيذية للتقرير الاصطناعي المعتمد" /></p>
+<p><img src="SCREENSHOTS/ENTERPRISE_UI/02_EXECUTIVE_DASHBOARD.png" alt="اللوحة التنفيذية للتقرير الاصطناعي المعتمد" /></p>
 
 <h2>البنية والتحقق</h2>
 

@@ -1,5 +1,9 @@
 # Architecture decisions
 
+## Executive presentation
+
+- ADR-019 — Render executive charts from existing approved-snapshot aggregates. Use native HTML controls and local chart drawing, and bundle Arabic typography with its license. Keep browser QA dependencies in development and exercise the built product against a disposable authenticated API on loopback. [Design and verification](reviews/EXECUTIVE_EXPERIENCE.md)
+
 ## Sprint 4 release decisions
 
 - **ADR-018 — Public source publication.** The owner intentionally publishes vetted synthetic source and evidence in the public GitHub repository. Public application hosting, institutional data access and stable release approval require separate authorization. This supersedes the private repository requirement in ADR-003. [Standing authorization](../AGENTS.md)

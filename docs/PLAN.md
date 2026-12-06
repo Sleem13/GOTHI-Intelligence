@@ -1,5 +1,9 @@
 # Incremental implementation plan
 
+## Executive presentation review
+
+The presentation branch builds on RC.2. Its acceptance gate covers the approved-snapshot dashboard, both synthetic imports, evidence-linked questions, separate review, both downloads, responsive layouts and targeted accessibility checks. Route the draft PR to develop after the pending baseline integration and owner review. [Evidence](reviews/EXECUTIVE_EXPERIENCE.md)
+
 ## Sprint 4 candidate
 
 The executive `v0.1.0-rc.2` candidate retains the Arabic workflow, native synthetic demo, backup and restore, and runnable paired study. Feature-freeze hardening corrects evaluation claims, disables the experimental classifier, and limits unsupported answers. Keep the facility and date intake limits. Stable release requires owner acceptance. Institutional security and operating design need separate authorization. [Release evidence](reviews/FINAL_RELEASE_REPORT.md) · [Pilot design](deployment/INSTITUTIONAL_PILOT_READINESS.md) · [Institutional data domains](deployment/INSTITUTIONAL_DATA_DOMAIN_MAPPING.md)

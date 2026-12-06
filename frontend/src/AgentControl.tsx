@@ -7,7 +7,7 @@ import { cancellableExecution, cancelExecution, getGrant, listAgents, listExecut
 import type { Role, User } from './governanceApi'
 import { getUsers } from './governanceApi'
 import { ToolTrace } from './Copilot'
-import { dateTime, Failure, Status, Table } from './ui'
+import { dateTime, Failure, Icon, n, Status, Table } from './ui'
 import { useResource } from './useResource'
 
 function GrantEditor({ id }: { id: string }) {
@@ -53,6 +53,15 @@ function FacilityGrants() {
   </section>
 }
 
+const capabilities: Record<string, string> = {
+  analytics: 'تحليل المؤشرات', data_quality: 'جودة البيانات', diagnostic: 'المتابعة التشغيلية',
+  reporting: 'التقارير', evidence_verification: 'التحقق من الأدلة',
+  runs: 'مجموعات البيانات', kpis: 'تعريفات المؤشرات', capacity: 'السعة والإشغال', compare: 'مقارنة المنشآت',
+  trend: 'الاتجاه اليومي', quality: 'نتائج التحقق', alerts: 'التنبيهات', diagnose: 'وصف التغير',
+  reports: 'التقارير المعتمدة', report_status: 'حالة التقارير', draft: 'إعداد مسودة', evidence: 'سطور المصدر',
+}
+const verification = { verified: 'تم التحقق', pending: 'قيد التحقق', rejected: 'تعذّر التحقق', not_applicable: 'لا ينطبق' }
+
 export function AgentControl({ role }: { role: Role }) {
   const known = useResource(listAgents)
   const [offset, setOffset] = useState(0)
@@ -68,14 +77,13 @@ export function AgentControl({ role }: { role: Role }) {
     finally { setBusy(undefined) }
   }
   return <div className="form-stack">
-    <section className="panel detail-panel form-stack"><h2>الوكلاء المتاحون</h2>
-      {known.loading && <Status>جارٍ تحميل الوكلاء…</Status>}
+    <section className="panel detail-panel form-stack"><h2>القدرات التحليلية المتاحة</h2>
+      {known.loading && <Status>جارٍ تحميل القدرات…</Status>}
       {known.error && <Failure retry={known.retry}>{known.error}</Failure>}
       {known.data && <>
-        <Table label="الوكلاء" headers={['الوكيل', 'الإصدار', 'القدرات']}>
-          {known.data.agents.map(agent => <tr key={agent.name}><td><bdi>{agent.name}</bdi></td>
-            <td><bdi>{agent.version}</bdi></td><td><bdi>{agent.capabilities.join(', ')}</bdi></td></tr>)}
-        </Table>
+        <ul className="capability-list">{known.data.agents.map(agent => <li key={agent.name}><Icon name="operations"/>
+          <div><strong>{capabilities[agent.name] ?? agent.name}</strong><p>{agent.capabilities.map(code => capabilities[code] ?? code).join('، ')}</p></div>
+          <small><bdi>v{agent.version}</bdi></small></li>)}</ul>
         <details className="copilot-evidence"><summary>الأدوات وحدود التنفيذ</summary>
           <Table label="الأدوات" headers={['الأداة', 'الإصدار', 'الوصول', 'المهلة بالثواني']}>
             {known.data.tools.map(tool => <tr key={tool.name}><td><bdi>{tool.name}</bdi></td>
@@ -91,10 +99,11 @@ export function AgentControl({ role }: { role: Role }) {
       {error && <Failure>{error}</Failure>}
       {notice && <p className="notice success" role="status">{notice}</p>}
       {history.data?.length === 0 && <Status>لا توجد تنفيذات في هذه الصفحة.</Status>}
-      {!!history.data?.length && <Table label="سجل التنفيذ" headers={['الوقت', 'الحالة', 'الموفر والمدة', 'التحقق والتفاصيل', 'الإجراء']}>
+      {!!history.data?.length && <Table label="سجل التنفيذ" headers={['وقت التنفيذ', 'الحالة', 'مدة التنفيذ', 'الأدلة والتفاصيل', 'الإجراء']}>
         {history.data.map(run => <tr key={run.id}><td>{dateTime(run.created_at)}<div><bdi>{run.id.slice(0, 8)}</bdi></div></td>
-          <td>{stateLabels[run.state][0]}</td><td><bdi>{run.provider} · {run.duration_ms ?? '—'} ms</bdi></td>
-          <td><bdi>{run.evidence} · {run.error ?? '—'}</bdi><ToolTrace run={run}/></td>
+          <td><span className="state-badge" data-state={run.state}>{stateLabels[run.state][0]}</span></td>
+          <td>{run.duration_ms === null ? '—' : n(run.duration_ms) + ' مللي ثانية'}</td>
+          <td>{verification[run.evidence]}{run.error && <div><bdi>{run.error}</bdi></div>}<ToolTrace run={run}/></td>
           <td>{cancellableExecution(run.state) && <button className="button secondary" disabled={busy !== undefined}
             onClick={() => void cancel(run.id)}>إلغاء</button>}</td></tr>)}
       </Table>}

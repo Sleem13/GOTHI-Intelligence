@@ -1,4 +1,5 @@
-import '@fontsource-variable/noto-sans-arabic'
+import '@fontsource/ibm-plex-sans-arabic/arabic-400.css'
+import '@fontsource/ibm-plex-sans-arabic/arabic-600.css'
 import './styles.css'
 import './governance.css'
 import './copilot.css'

@@ -7,7 +7,8 @@ import type { Role } from './governanceApi'
 import { activeExecution, cancelExecution, confirmDraft, executionPath, getCatalog, getExecution,
   stateLabels, submitQuestion } from './copilotApi'
 import type { Execution, Fact, Language, Reference, ScopeSelection } from './copilotApi'
-import { Failure, IssueTable, Status, Table } from './ui'
+import { EvidenceDrawer } from './EvidenceDrawer'
+import { Icon, Failure, IssueTable, Status, Table } from './ui'
 import { useResource } from './useResource'
 
 type Turn = { question: string; run: Execution }
@@ -81,27 +82,43 @@ function Evidence({ fact, execution, language }: { fact: Fact; execution: string
         {language === 'ar' ? definition.label_ar : definition.label_en} · <bdi>{definition.id} {definition.version}</bdi>
         <div lang="en" dir="ltr">{definition.description} {definition.missing} {definition.zero_denominator}</div>
       </li>)}</ul></details>}
-    {!!fact.references.length && <details className="copilot-evidence"><summary>{t('مرجع الأدلة', 'Evidence references')}</summary>
-      <ul>{fact.references.map(ref => <li key={refKey(ref)}>
-        <bdi>{ref.run_id} · {ref.facilities.join(', ')} · {ref.start} / {ref.end}</bdi>
-        <div><bdi>{ref.source.sha256 ?? ref.source.generator_version}</bdi></div>
-        {ref.report_id && <div><bdi>{ref.report_id} / v{ref.report_version} · {ref.snapshot_sha256}</bdi></div>}
-        {ref.report_status && <span>{language === 'ar' ? stateLabel[ref.report_status] : ref.report_status}</span>}
-      </li>)}</ul>
-      <a href={executionPath(execution)} target="_blank" rel="noreferrer">{t('فتح سجل الأدلة', 'Open evidence record')}</a>
-    </details>}
+    {!!fact.references.length && <EvidenceDrawer label={t('مرجع الأدلة', 'Evidence references')} close={t('إغلاق', 'Close')}
+      source={t('مصدر البيانات · مجموعة توضيحية لأغراض العرض', 'Data source · synthetic demonstration dataset')}>
+      {fact.references.map(ref => <dl className="source-details" key={refKey(ref)}>
+        <div><dt>{t('مجموعة البيانات', 'Dataset ID')}</dt><dd><bdi>{ref.run_id}</bdi></dd></div>
+        <div><dt>{t('الفترة', 'Reporting period')}</dt><dd><bdi>{ref.start} / {ref.end}</bdi></dd></div>
+        <div><dt>{t('المنشآت', 'Facilities')}</dt><dd><bdi>{ref.facilities.join(' · ')}</bdi></dd></div>
+        <div><dt>{t('نوع المصدر', 'Source type')}</dt><dd><bdi>{ref.source.kind.toUpperCase()}</bdi></dd></div>
+        <div><dt>{ref.source.sha256 ? t('بصمة الملف', 'File digest') : t('إصدار المولد', 'Generator version')}</dt>
+          <dd><bdi>{ref.source.sha256 ?? ref.source.generator_version}</bdi></dd></div>
+        {ref.report_id && <><div><dt>{t('إصدار التقرير', 'Report version')}</dt><dd><bdi>{ref.report_id} / v{ref.report_version}</bdi></dd></div>
+          <div><dt>{t('بصمة لقطة الأدلة', 'Snapshot digest')}</dt><dd><bdi>{ref.snapshot_sha256}</bdi></dd></div></>}
+        {ref.report_status && <div><dt>{t('حالة التقرير', 'Report status')}</dt><dd>{language === 'ar' ? stateLabel[ref.report_status] : ref.report_status}</dd></div>}
+      </dl>)}
+      <a href={executionPath(execution)} target="_blank" rel="noreferrer">{t('فتح سجل الأدلة التقني (JSON، نافذة جديدة)', 'Open technical evidence record (JSON, new window)')}</a>
+    </EvidenceDrawer>}
     {fact.draft && <p>{t('معرّف المسودة', 'Draft ID')} <bdi>{fact.draft.report_id} / v{fact.draft.version}</bdi></p>}
   </div>
 }
 
-export function Copilot({ role }: { role: Role }) {
+export function Copilot({ role, initialQuestion = '', initialRun }: { role: Role; initialQuestion?: string; initialRun?: string }) {
   const catalog = useResource(getCatalog)
+  if (catalog.loading) return <Status>جارٍ تحميل النطاق المصرح به…</Status>
+  if (catalog.error) return <Failure retry={catalog.retry}>{catalog.error}</Failure>
+  const runs = catalog.data?.runs ?? []
+  return <Conversation role={role} initialQuestion={initialQuestion} options={[...runs, ...(catalog.data?.reports ?? [])]}
+    initial={runs.find(run => run.run_id === initialRun)}/>
+}
+
+function Conversation({ role, initialQuestion, options, initial }: {
+  role: Role; initialQuestion: string; options: Reference[]; initial?: Reference
+}) {
   const [language, setLanguage] = useState<Language>('ar')
-  const [question, setQuestion] = useState('')
-  const [selected, setSelected] = useState('')
-  const [facilities, setFacilities] = useState<Unit[]>([])
-  const [start, setStart] = useState('')
-  const [end, setEnd] = useState('')
+  const [question, setQuestion] = useState(initialQuestion)
+  const [selected, setSelected] = useState(initial ? refKey(initial) : '')
+  const [facilities, setFacilities] = useState<Unit[]>(initial?.facilities ?? [])
+  const [start, setStart] = useState(initial?.start ?? '')
+  const [end, setEnd] = useState(initial?.end ?? '')
   const [turns, setTurns] = useState<Turn[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
@@ -109,7 +126,6 @@ export function Copilot({ role }: { role: Role }) {
   const action = useRef(false)
   const field = useRef<HTMLTextAreaElement>(null)
   const t = labels(language)
-  const options = [...(catalog.data?.runs ?? []), ...(catalog.data?.reports ?? [])]
   const source = options.find(item => refKey(item) === selected)
   const current = turns.at(-1)?.run
   const runningId = current && activeExecution(current.state) ? current.id : undefined
@@ -175,16 +191,21 @@ export function Copilot({ role }: { role: Role }) {
           onChange={event => setLanguage(event.target.value as Language)}>
           <option value="ar">العربية</option><option value="en">English</option>
         </select></label></div>
-      {catalog.loading && <Status>{t('جارٍ تحميل النطاق المصرح به…', 'Loading authorized scope…')}</Status>}
-      {catalog.error && <Failure retry={catalog.retry}>{catalog.error}</Failure>}
-      {catalog.data && <p className="muted">{t('موفر التصنيف', 'Classification provider')} · <bdi>{catalog.data.provider}
-        {catalog.data.model ? ' / ' + catalog.data.model : ''}</bdi></p>}
       <form onSubmit={submit} className="form-stack">
+        <p className="muted">{t('اختر سؤالاً مدعوماً ثم راجع نطاق الإجابة قبل الإرسال.', 'Choose a supported question and review its scope before sending.')}</p>
+        <div className="actions" id="copilot-suggestions" role="group" tabIndex={-1}
+          aria-label={t('أسئلة مقترحة', 'Suggested questions')}>
+          {suggestions.filter(([, , kind]) => role === 'executive' ? kind === 'status' || kind === 'approved'
+            : kind !== 'approved' && (kind !== 'draft' || role !== 'reviewer'))
+            .map(([ar, en]) => <button type="button" className="button secondary" key={en}
+              onClick={() => { setQuestion(t(ar, en)); field.current?.focus() }}><Icon name="copilot"/>{t(ar, en)}</button>)}
+        </div>
+
         <label className="field">{t('التشغيل أو إصدار التقرير', 'Saved run or report version')}
           <select value={selected} onChange={event => pick(event.target.value)}>
             <option value="">{t('بلا تحديد', 'None selected')}</option>
             {options.map(item => <option key={refKey(item)} value={refKey(item)}>
-              {item.report_id ? t('تقرير', 'Report') : t('تشغيل', 'Run')} · {item.start} / {item.end} · {refKey(item).slice(0, 8)}
+              {item.report_id ? t('تقرير', 'Report') : t('تشغيل', 'Run')} · {String.fromCodePoint(0x2066) + item.start + ' / ' + item.end + ' · ' + refKey(item).slice(0, 8) + String.fromCodePoint(0x2069)}
               {item.report_status ? ' · ' + (language === 'ar' ? stateLabel[item.report_status] : item.report_status) : ''}
             </option>)}</select></label>
         {source && !source.report_id && <fieldset><legend>{t('نطاق التشغيل', 'Run scope')}</legend>
@@ -198,13 +219,6 @@ export function Copilot({ role }: { role: Role }) {
             checked={facilities.includes(unit)} onChange={event => setFacilities(previous =>
               event.target.checked ? [...previous, unit] : previous.filter(item => item !== unit))}/><bdi>{unit}</bdi></label>)}</div>
         </fieldset>}
-        <div className="actions" id="copilot-suggestions" role="group" tabIndex={-1}
-          aria-label={t('أسئلة مقترحة', 'Suggested questions')}>
-          {suggestions.filter(([, , kind]) => role === 'executive' ? kind === 'status' || kind === 'approved'
-            : kind !== 'approved' && (kind !== 'draft' || role !== 'reviewer'))
-            .map(([ar, en]) => <button type="button" className="button secondary" key={en}
-              onClick={() => { setQuestion(t(ar, en)); field.current?.focus() }}>{t(ar, en)}</button>)}
-        </div>
         <label className="field">{t('السؤال', 'Question')}<textarea ref={field} dir="auto" rows={3} maxLength={480}
           value={question} onChange={event => setQuestion(event.target.value)} required/></label>
         <div className="actions"><button className="button primary" disabled={busy || Boolean(runningId) || !question.trim()
@@ -216,6 +230,9 @@ export function Copilot({ role }: { role: Role }) {
       {error && <Failure retry={runningId ? () => { setError(undefined); setPollRetry(value => value + 1) } : undefined}>{error}</Failure>}
     </section>
     <section className="copilot-history" aria-label={t('المحادثة', 'Conversation')} aria-live="polite" aria-relevant="additions text">
+      {!turns.length && <div className="conversation-start"><span className="icon-box"><Icon name="copilot"/></span>
+        <h2>{t('مساحة الإجابة', 'Answer workspace')}</h2>
+        <p>{t('تظهر هنا الإجابة ومراجع الأدلة بعد إرسال السؤال.', 'Send a question to see its answer and source evidence here.')}</p></div>}
       {turns.map(({ question: prompt, run }) => <article className="panel detail-panel form-stack conversation-turn" key={run.id}>
         <p className="copilot-question" dir="auto">{prompt}</p>
         <p className="answer-status">{t(...stateLabels[run.state])} · {run.provider === 'deterministic'
