@@ -39,3 +39,7 @@ Use one authenticated server projection for registry-driven analysis, profiles, 
 ## Operational readiness rehearsal
 
 Preserve SQLite serving behavior while validating a transactional PostgreSQL staging rehearsal. Fresh approvals bind the stored evidence snapshot to its digest. Previously approved snapshots record the more limited migration-baseline provenance. A separately retained audit receipt verifies the signed event prefix.
+
+## Scoped dashboards and capacity simulation · 2026-12-06
+
+Use the existing command projection for visual comparisons. Keep simulation inputs in the current component and source access on the server. Use a lazy local chart module with accessible text equivalents. Retain the approval workflow for official output. [Visual rationale](design/ADVANCED_VISUAL_INTELLIGENCE.md)

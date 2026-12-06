@@ -83,3 +83,7 @@ Review the six integrated synthetic workspaces on the dedicated branch. Keep sta
 ## Operational readiness rehearsal
 
 Operational rehearsal now covers shared facility authorization, migrated approval evidence, independent audit receipts and synthetic PostgreSQL staging. Institutional readiness depends on a serving database adapter, identity integration, protected external storage, approved recovery objectives and representative infrastructure trials.
+
+## Advanced visual milestone · 2026-12-06
+
+Review the specialized dashboards, simulation arithmetic, source scope, responsive and fullscreen behavior and nine synthetic browser captures on the advanced visual branch. Record institutional readiness separately. [Implementation and measurements](design/ADVANCED_VISUAL_INTELLIGENCE.md)

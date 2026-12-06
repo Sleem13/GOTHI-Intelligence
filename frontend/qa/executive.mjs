@@ -9,10 +9,11 @@ import { chromium } from 'playwright-core'
 
 const require = createRequire(import.meta.url)
 const url = process.env.QA_URL
-assert.equal(url, 'http://127.0.0.1:5173')
+assert.ok(['http://127.0.0.1:5173','http://127.0.0.1:4173'].includes(url))
 const fixture = process.env.QA_FIXTURE
 const scope = JSON.parse(await readFile(path.join(fixture, 'A_scope.json'), 'utf8'))
 assert.equal(scope.synthetic_only, true)
+const visual = process.env.QA_VISUAL === '1'
 const nextGeneration = process.env.QA_NEXT_GENERATION === '1'
 const galleryNames = {
   '01_LOGIN': '01_SIGNATURE_LOGIN',
@@ -55,7 +56,8 @@ async function inspect(name, capture = true) {
     const box = await note.boundingBox()
     assert.ok(box && box.y >= 0 && box.y + box.height <= page.viewportSize().height, 'visible provenance: ' + name)
   }
-  const filename = nextGeneration ? (galleryNames[name] ?? (name.startsWith('NG-') ? name.slice(3) : undefined)) : name
+  const visualNames = {'01_LOGIN':'00_LOGIN','NG-02_COMMAND_CENTER':'01_EXECUTIVE','NG-05_GEOGRAPHIC_INTELLIGENCE':'04_GEOGRAPHY','09_APPROVAL_WORKFLOW':'06_APPROVAL','10_INTELLIGENT_OPERATIONS':'07_OPERATIONS'}
+  const filename = visual ? (name.startsWith('VIS-')?name.slice(4):visualNames[name]) : nextGeneration ? (galleryNames[name] ?? (name.startsWith('NG-') ? name.slice(3) : undefined)) : name
   if (output && capture && filename) {
     await page.screenshot({ path: path.join(output, filename + '.png'), animations: 'disabled' })
   }
@@ -145,6 +147,7 @@ async function verifyStaffControls() {
   await navigate('التحليلات والمؤشرات')
   await page.locator('.definition-row summary').first().click()
   await visible(page.locator('.definition-row[open] dl'))
+  await page.locator('.brand .gothi-emblem').evaluate(image=>image.decode())
   await navigate('الرئيسية')
   await button('تحميل مجموعة العرض').click()
   await visible(page.getByText('seed-v1', { exact: true }))
@@ -175,6 +178,7 @@ async function verifyStaffControls() {
 try {
   await page.goto(url)
   await visible(heading('تسجيل الدخول'))
+  await page.locator('.signature .gothi-emblem').evaluate(image=>image.decode())
   await inspect('01_LOGIN')
   await button('إظهار كلمة المرور').click()
   assert.equal(await page.getByLabel('كلمة المرور',{exact:true}).getAttribute('type'),'text')
@@ -313,6 +317,10 @@ try {
   if (nextGeneration) {
     const { commandJourney } = await import('./command-center.mjs')
     await commandJourney({ page, login, logout, navigate, inspect, button, visible, sizes, desktop })
+  }
+  if (visual) {
+    const { visualJourney } = await import('./visual.mjs')
+    await visualJourney({page,login,logout,navigate,inspect,button,visible})
   }
   assert.deepEqual(externalRequests,[])
   assert.deepEqual(pageErrors,[])

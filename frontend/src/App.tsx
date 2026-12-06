@@ -21,6 +21,8 @@ import type { CommandContext } from './commandContext'
 import './command.css'
 
 const views = {
+  capacity:{label:'تحليل السعة',icon:'activity',description:'استخدام أيام الأسرة، ومقارنة الفترات، ومحاكاة التغير في السعة.'},
+  coverage:{label:'جودة التغطية',icon:'quality',description:'الأيام المتوقعة والصالحة والفجوات ضمن النطاق المصرّح به.'},
   command:{label:'مركز القيادة',icon:'overview',description:'السعة والتغطية والمقارنة في الفترة المختارة.'},
   directory:{label:'دليل المنشآت',icon:'storage',description:'ملفات المنشآت المتاحة ضمن نطاق التحليل.'},
   profile:{label:'ملف المنشأة',icon:'activity',description:'المؤشرات والأدلة المرتبطة بالمنشأة.'},
@@ -45,12 +47,12 @@ const all: Role[] = ['admin', 'analyst', 'reviewer', 'executive']
 const staff: Role[] = ['admin', 'analyst', 'reviewer']
 const editors: Role[] = ['admin', 'analyst']
 const access: Record<View, Role[]> = {
-  command:all, directory:all, profile:all, map:all, brief:all, overview: all, data: editors, import: editors, quality: staff, registry: all, reports: all,
+  capacity:all, coverage:all, command:all, directory:all, profile:all, map:all, brief:all, overview: all, data: editors, import: editors, quality: staff, registry: all, reports: all,
   queue: ['admin', 'reviewer'], alerts: staff, audit: ['admin'], admin: ['admin'],
   copilot: all, agentControl: staff, about: all,
 }
 const navigationGroups: { label: string; views: View[] }[] = [
-  {label:'غرفة القيادة',views:['command','directory','map','brief']},
+  {label:'غرفة القيادة',views:['command','capacity','directory','coverage','map','brief']},
   { label: 'مساحة العمل', views: ['overview', 'registry', 'copilot'] },
   { label: 'البيانات', views: ['data', 'quality'] },
   { label: 'التقارير والمتابعة', views: ['reports', 'queue', 'alerts'] },
@@ -80,7 +82,7 @@ export function Workspace({ session, signOut }: { session: Session; signOut: () 
   const [signOutError, setSignOutError] = useState<string>()
   const [signingOut, setSigningOut] = useState(false)
   const loadHistory = useCallback((signal: AbortSignal) => listRuns(offset, signal), [offset])
-  const commandPage = ['command', 'directory', 'profile', 'map', 'brief'].includes(view)
+  const commandPage = ['command', 'capacity', 'coverage', 'directory', 'profile', 'map', 'brief'].includes(view)
   const history = useResource(user.role === 'executive' || commandPage ? null : loadHistory)
   const id = selection ?? history.data?.items[0]?.id
   const loadRun = useCallback((signal: AbortSignal) => getRun(id ?? '', signal), [id])

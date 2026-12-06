@@ -83,7 +83,10 @@ def main() -> None:
     parser.add_argument("--screenshots", type=Path, help="Save validated synthetic screen captures to this directory.")
     parser.add_argument("--next-generation", action="store_true",
                         help="Also exercise the command center and capture its twelve-screen gallery.")
+    parser.add_argument("--ui-port", type=int, choices=(4173,5173), default=5173)
+    parser.add_argument("--visual", action="store_true", help="Exercise the specialized analytical dashboards and presentation controls.")
     args = parser.parse_args()
+    ui_url = f"http://127.0.0.1:{args.ui_port}"
     node = shutil.which("node")
     if not args.browser or not Path(args.browser).is_file() or not node:
         parser.error("Supply --browser with a local browser executable and install Node.js.")
@@ -91,7 +94,7 @@ def main() -> None:
         parser.error("Build the frontend first using npm run build.")
     # Refuse occupied ports before submitting any generated credentials.
     with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 5173))
+        sock.bind(("127.0.0.1", args.ui_port))
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         api_port = str(sock.getsockname()[1])
@@ -105,10 +108,11 @@ def main() -> None:
         site = Path(tmp) / "site"
         shutil.copytree(ROOT / "frontend/dist", site / "dist")
         serve(stack, [node, "frontend/node_modules/vite/bin/vite.js", "preview", str(site), "--config",
-                      "frontend/vite.config.ts", "--port", "5173", "--strictPort"], env, "http://127.0.0.1:5173")
-        browser_env = {**env, **{"QA_" + k: v for k, v in accounts.items()}, "QA_URL": "http://127.0.0.1:5173",
+                      "frontend/vite.config.ts", "--port", str(args.ui_port), "--strictPort"], env, ui_url)
+        browser_env = {**env, **{"QA_" + k: v for k, v in accounts.items()}, "QA_URL": ui_url,
                        "QA_FIXTURE": str(root), "QA_BROWSER": str(Path(args.browser).resolve())}
-        browser_env["QA_NEXT_GENERATION"] = "1" if args.next_generation else "0"
+        browser_env["QA_NEXT_GENERATION"] = "1" if args.next_generation or args.visual else "0"
+        browser_env["QA_VISUAL"] = "1" if args.visual else "0"
         if args.screenshots:
             browser_env["QA_SCREENSHOTS"] = str(args.screenshots.resolve())
         subprocess.run([node, "frontend/qa/executive.mjs"], cwd=ROOT, env=browser_env, check=True, timeout=600)
