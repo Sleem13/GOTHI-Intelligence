@@ -96,9 +96,10 @@ def evaluate():
         app = create_app(Path(root) / "gold.sqlite3", provider=DeterministicProvider())
         with TestClient(app) as author, TestClient(app) as reviewer:
             sign_in(author, "demo-admin", names["demo-admin"])
-            check(author.post("/v1/governance/users", json={
+            account = check(author.post("/v1/governance/users", json={
                 "username": "demo-reviewer", "password": names["demo-reviewer"], "role": "reviewer",
             }), 201)
+            check(author.put(f"/v1/copilot/facilities/{account['id']}", json={"facilities":["DEMO-A","DEMO-B","DEMO-C"]}))
             sign_in(reviewer, "demo-reviewer", names["demo-reviewer"])
             runs, report = prepare(author, reviewer)
             for index, case in enumerate(corpus["cases"], 1):

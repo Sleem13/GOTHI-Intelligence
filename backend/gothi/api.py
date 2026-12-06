@@ -28,6 +28,8 @@ from .audit import record
 from .governance_api import Staff, Writer, router
 from .identity import AccessError, Identity
 from .intake import MAX_BYTES, IntakeError, file_too_large
+from .contracts import DEMO_UNITS
+from .facility_access import require_units
 from .storage import RunNotFound, SqliteRuns, local_database_path
 from .workflow import Workflow, demo_workflow, import_workflow
 
@@ -56,7 +58,7 @@ def error_response(status: int, code: str, message: str, headers: dict[str, str]
     return JSONResponse(status_code=status, content=body.model_dump(), headers=headers)
 
 
-async def read_import(request: Request, _: Writer) -> Workflow:
+async def read_import(request: Request, user: Writer) -> Workflow:
     kind = MIME_TYPES.get(request.headers.get("content-type", "").split(";", 1)[0].strip().lower())
     if kind is None or request.headers.get("content-encoding", "identity").lower() != "identity":
         raise IntakeError("unsupported_file_type", "Send an unencoded CSV or XLSX file.", 415)
@@ -68,6 +70,7 @@ async def read_import(request: Request, _: Writer) -> Workflow:
     except (ValidationError, ValueError):
         raise IntakeError("invalid_metadata", "Provide an explicit mapping, synthetic attestation, and valid demo scope.") from None
 
+    await run_in_threadpool(request.app.state.run_store.require_scope, user.id, metadata.scope.expected_units)
     length = request.headers.get("content-length")
     if length is not None:
         if not length.isascii() or not length.isdecimal() or len(length) > 10:
@@ -104,6 +107,8 @@ def create_app(db_path: Path | None = None, *, provider: Provider | None = None)
 
     application = FastAPI(title="GOTHI Intelligence | Synthetic PoV", version="2.0.0", lifespan=lifespan,
                           docs_url=None, redoc_url=None)
+
+    application.state.run_store = runs
 
     @application.middleware("http")
     async def local_requests(request: Request, call_next) -> Response:
@@ -176,23 +181,37 @@ def create_app(db_path: Path | None = None, *, provider: Provider | None = None)
             <p><a href="/openapi.json">OpenAPI contract</a></p>
             <p>Run the interactive workflow from the local Arabic dashboard. See README.md for API examples.</p></html>"""
 
+    @application.get("/ready")
+    def ready():
+        try:
+            with runs.transaction() as db:
+                if db.execute("PRAGMA user_version").fetchone() == (4,):
+                    db.execute("SELECT digest FROM approval_seals LIMIT 1").fetchone()
+                    return {"status":"ready", "mode":"synthetic_only", "schema":4}
+        except sqlite3.Error:
+            pass
+        return error_response(503, "storage_unavailable", "Storage readiness check failed.")
+
     @application.get("/health")
     def health():
         return {"status": "ok", "mode": "synthetic_only"}
 
     @application.post("/v1/demo/run")
-    def demo_run(_: Staff):
+    def demo_run(user: Staff):
+        runs.require_scope(user.id, DEMO_UNITS)
         rows, units, start, end = synthetic_rows()
         return analyze(rows, expected_units=units, start=start, end=end)
 
     @application.post("/v1/runs/demo", status_code=201, responses=STORAGE_ERROR)
     def create_demo(request: Request, user: Writer) -> RunDetail:
+        runs.require_scope(user.id, DEMO_UNITS)
         return runs.create(demo_workflow(), user.id, request.state.correlation)
 
     @application.post("/v1/imports/preview", openapi_extra=UPLOAD_DESCRIPTION, responses=UPLOAD_ERRORS)
     def preview(request: Request, user: Writer, workflow: Import) -> Preview:
-        result = workflow.preview()
         with runs.transaction(write=True) as db:
+            require_units(db, user.id, workflow.scope.expected_units)
+            result = workflow.preview()
             record(db, user.id, request.state.correlation, "data.previewed",
                    source=result.source.kind, valid=result.quality.valid_rows, quarantined=result.quality.quarantined_rows)
         return result
@@ -203,24 +222,24 @@ def create_app(db_path: Path | None = None, *, provider: Provider | None = None)
         return runs.create(workflow, user.id, request.state.correlation)
 
     @application.get("/v1/runs", responses={422: {"model": ErrorBody}} | STORAGE_ERROR)
-    def list_runs(_: Staff, limit: Limit = 20, offset: Offset = 0) -> Page[RunSummary]:
-        return runs.list(limit, offset)
+    def list_runs(user: Staff, limit: Limit = 20, offset: Offset = 0) -> Page[RunSummary]:
+        return runs.list(limit, offset, actor=user.id)
 
     @application.get("/v1/runs/{run_id}", responses=RUN_ERRORS)
-    def get_run(run_id: UUID, _: Staff) -> RunDetail:
-        return runs.get(run_id)
+    def get_run(run_id: UUID, user: Staff) -> RunDetail:
+        return runs.get(run_id, actor=user.id)
 
     @application.get("/v1/runs/{run_id}/rows", responses=RUN_ERRORS)
-    def list_rows(run_id: UUID, _: Staff, limit: Limit = 20, offset: Offset = 0) -> Page[RowEvidence]:
-        return runs.evidence(run_id, "row", RowEvidence, limit, offset)
+    def list_rows(run_id: UUID, user: Staff, limit: Limit = 20, offset: Offset = 0) -> Page[RowEvidence]:
+        return runs.evidence(run_id, "row", RowEvidence, limit, offset, actor=user.id)
 
     @application.get("/v1/runs/{run_id}/issues", responses=RUN_ERRORS)
-    def list_issues(run_id: UUID, _: Staff, limit: Limit = 20, offset: Offset = 0) -> Page[QualityIssue]:
-        return runs.evidence(run_id, "issue", QualityIssue, limit, offset)
+    def list_issues(run_id: UUID, user: Staff, limit: Limit = 20, offset: Offset = 0) -> Page[QualityIssue]:
+        return runs.evidence(run_id, "issue", QualityIssue, limit, offset, actor=user.id)
 
     @application.get("/v1/runs/{run_id}/gaps", responses=RUN_ERRORS)
-    def list_gaps(run_id: UUID, _: Staff, limit: Limit = 20, offset: Offset = 0) -> Page[UnitDayGap]:
-        return runs.evidence(run_id, "gap", UnitDayGap, limit, offset)
+    def list_gaps(run_id: UUID, user: Staff, limit: Limit = 20, offset: Offset = 0) -> Page[UnitDayGap]:
+        return runs.evidence(run_id, "gap", UnitDayGap, limit, offset, actor=user.id)
 
     application.include_router(command_router(runs))
     application.include_router(router(runs, identity))

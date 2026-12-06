@@ -171,9 +171,9 @@ def router(store: SqliteRuns, identity: Identity) -> APIRouter:
         })
 
     @routes.get("/alerts")
-    def alerts(_: Staff, limit: Limit = 30, offset: Offset = 0) -> list[dict]:
+    def alerts(user: Staff, limit: Limit = 30, offset: Offset = 0) -> list[dict]:
         with store.transaction() as db:
-            return alert_list(db, limit=limit, offset=offset)
+            return alert_list(db, limit=limit, offset=offset, actor=user.id)
 
     @routes.post("/alerts/{alert_id}/acknowledge", status_code=204)
     def ack(request: Request, alert_id: UUID, user: Staff) -> None:

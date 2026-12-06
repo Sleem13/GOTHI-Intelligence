@@ -73,9 +73,9 @@ def test_backup_restore_preserves_existing_data(tmp_path, client_factory):
     with client_factory(source) as client:
         saved = client.post("/v1/runs/demo")
         assert saved.status_code == 201
-        assert snapshot(source, backup) == 3
+        assert snapshot(source, backup) == 4
         prior_cookie = dict(client.cookies)
-    assert snapshot(backup, restored, restore=True) == 3
+    assert snapshot(backup, restored, restore=True) == 4
     with client_factory(restored, authenticate=False) as client:
         client.cookies.update(prior_cookie)
         assert client.get("/v1/runs/" + saved.json()["id"]).status_code == 401

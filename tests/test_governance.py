@@ -26,6 +26,7 @@ def account(admin, username, role):
     credentials = {"username": username, "password": token_urlsafe(20)}
     response = admin.post("/v1/governance/users", json=dict(credentials, role=role))
     assert response.status_code == 201
+    assert admin.put(f"/v1/copilot/facilities/{response.json()['id']}", json={"facilities":["DEMO-A","DEMO-B","DEMO-C"]}).status_code == 200
     return credentials, response.json()["id"]
 
 
@@ -212,5 +213,5 @@ def test_migration_preserves_version_one_run_and_evidence(tmp_path, client_facto
         assert rows["total"] == 267 and rows["items"][0]["unit"] == "DEMO-A"
         assert admin.post("/v1/reports", json={"run_id": run_id}).status_code == 201
     with sqlite3.connect(db) as sql:
-        assert sql.execute("PRAGMA user_version").fetchone() == (3,)
+        assert sql.execute("PRAGMA user_version").fetchone() == (4,)
         assert sql.execute("SELECT summary FROM runs WHERE id=?", (run_id,)).fetchone() == (dumps(summary),)

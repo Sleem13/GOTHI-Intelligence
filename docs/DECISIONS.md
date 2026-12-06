@@ -34,3 +34,8 @@
 ## Command workspace projection
 
 Use one authenticated server projection for registry-driven analysis, profiles, map indicators, comparisons and briefing. Store optional observations in new report snapshots to support immutable filtered views. Preserve older versions and withhold unavailable intersections. Bundle the map outline locally.
+
+
+## Operational readiness rehearsal
+
+Preserve SQLite serving behavior while validating a transactional PostgreSQL staging rehearsal. Fresh approvals bind the stored evidence snapshot to its digest. Previously approved snapshots record the more limited migration-baseline provenance. A separately retained audit receipt verifies the signed event prefix.

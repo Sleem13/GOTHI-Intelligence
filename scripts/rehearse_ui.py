@@ -39,10 +39,9 @@ def prepare(root: Path, accounts: dict[str, str]) -> None:
                 account = check(author.post("/v1/governance/users", json={
                     "username": "demo-" + role, "password": accounts[role], "role": role,
                 }), 201)
-                if role == "executive":
-                    check(author.put(f"/v1/copilot/facilities/{account['id']}", json={
-                        "facilities": ["DEMO-A", "DEMO-B", "DEMO-C"],
-                    }))
+                check(author.put(f"/v1/copilot/facilities/{account['id']}", json={
+                    "facilities": ["DEMO-A", "DEMO-B", "DEMO-C"],
+                }))
             run = check(author.post("/v1/runs/import", content=fixture.csv_bytes(corrected=True),
                                     headers={"content-type": "text/csv", "x-gothi-import": json.dumps(fixture.metadata)}), 201)
             report = check(author.post("/v1/reports", json={"run_id": run["id"]}), 201)

@@ -57,3 +57,28 @@ jobs:
         run: |
           python -m pip install -r requirements-dev.txt
           python -m scripts.rehearse_ui --next-generation --browser "$(command -v google-chrome)"
+
+  postgres-migration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-dev.txt -r requirements-postgres.txt
+      - name: Exercise migration, recovery and rejection on an isolated PostgreSQL server
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$(pg_config --bindir):$PATH"
+          pgdir="$(mktemp -d)"
+          export PGHOST="$pgdir/socket" PGPORT=5433 PGUSER="$(id -un)"
+          mkdir -m 700 "$PGHOST"
+          initdb -D "$pgdir/data" --auth-local=peer --auth-host=scram-sha-256 --no-locale --encoding=UTF8
+          pg_ctl -D "$pgdir/data" -l "$pgdir/server.log" -o "-k '$PGHOST' -p $PGPORT -c listen_addresses=''" -w start
+          trap 'pg_ctl -D "$pgdir/data" -m fast -w stop' EXIT
+          for db in gothi_rehearsal gothi_restored gothi_rollback; do createdb "$db"; done
+          python -m scripts.verify_postgres_migration

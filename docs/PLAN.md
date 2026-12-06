@@ -78,3 +78,8 @@ Confirm real KPI dictionary, permissions, infrastructure, ownership, security an
 ## Command Center feature branch
 
 Review the six integrated synthetic workspaces on the dedicated branch. Keep stable v0.1.0 intact. Obtain independent final review and owner acceptance before integration.
+
+
+## Operational readiness rehearsal
+
+Operational rehearsal now covers shared facility authorization, migrated approval evidence, independent audit receipts and synthetic PostgreSQL staging. Institutional readiness depends on a serving database adapter, identity integration, protected external storage, approved recovery objectives and representative infrastructure trials.

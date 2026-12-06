@@ -54,6 +54,7 @@ def test_report_is_frozen_and_requires_full_authorized_scope(client_factory, tmp
         reviewer_secret = token_urlsafe(20)
         actor = check(admin.post("/v1/governance/users", json={
             "username": "exercise-reviewer", "role": "reviewer", "password": reviewer_secret}), 201)
+        check(admin.put(f"/v1/copilot/facilities/{actor['id']}", json={"facilities":["DEMO-A","DEMO-B"]}))
         sign_in(reviewer, "exercise-reviewer", reviewer_secret)
         check(admin.post(report + "/submit"))
         check(reviewer.post(report + "/review/approve", json={}))
@@ -75,6 +76,19 @@ def test_report_is_frozen_and_requires_full_authorized_scope(client_factory, tmp
         assert admin.get(uri, params={**params, "start": "2026-01-30"}).status_code == 422
         with sqlite3.connect(path) as db:
             db.execute("UPDATE report_versions SET snapshot=json_remove(snapshot,'$.observations')")
+        assert admin.get(uri, params=params).status_code == 409
+        assert admin.get(report).status_code == 409
+        assert admin.get(report + "/export/pdf").status_code == 409
+        # Recreate an authentic v3 layout, then upgrade the historical snapshot.
+        with sqlite3.connect(path) as db:
+            for statement in ("DROP TABLE approval_seals","DROP TRIGGER governance_audit_no_update",
+                              "DROP TRIGGER governance_audit_no_delete","DROP INDEX report_version_run",
+                              "DROP INDEX alert_run","PRAGMA user_version=3"):
+                db.execute(statement)
+        from backend.gothi.storage import SqliteRuns
+        SqliteRuns(path).migrate()
+        with sqlite3.connect(path) as db:
+            assert db.execute("SELECT origin FROM approval_seals").fetchone() == ("migration_baseline",)
         legacy = check(admin.get(uri, params=params))
         assert legacy["metrics"] is None and legacy["trend"] == []
         historical = check(admin.get(uri, params={"report_id": info["report_id"], "version": 1}))
