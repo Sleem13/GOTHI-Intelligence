@@ -34,7 +34,7 @@ it('submits a scoped English question and loads verified evidence through pollin
   vi.stubGlobal('fetch', fetchMock)
   const user = userEvent.setup()
   render(<Copilot role="analyst"/>)
-  await user.selectOptions(screen.getByRole('combobox', { name: 'اللغة' }), 'en')
+  await user.selectOptions(await screen.findByRole('combobox', { name: 'اللغة' }), 'en')
   await screen.findByRole('option', { name: /2026-02-01/ })
   await user.selectOptions(screen.getByRole('combobox', { name: 'Saved run or report version' }), 'synthetic-run')
   await user.click(screen.getByRole('checkbox', { name: 'DEMO-B' }))
@@ -42,8 +42,12 @@ it('submits a scoped English question and loads verified evidence through pollin
   await user.click(screen.getByRole('button', { name: 'Send question' }))
   expect(await screen.findByText('Capacity and coverage from validated unit-days.')).toBeVisible()
   const result = within(screen.getByRole('region', { name: 'Conversation' }))
-  await user.click(result.getByText('Evidence references'))
-  expect(result.getByRole('link', { name: 'Open evidence record' })).toHaveAttribute('href', '/v1/copilot/runs/synthetic-execution')
+  const opener = result.getByRole('button', { name: 'Evidence references' })
+  await user.click(opener)
+  expect(result.getByRole('dialog', { name: 'Evidence references' })).toBeVisible()
+  expect(result.getByRole('link', { name: 'Open technical evidence record (JSON, new window)' })).toHaveAttribute('href', '/v1/copilot/runs/synthetic-execution')
+  await user.click(result.getByRole('button', { name: 'Close' }))
+  expect(result.queryByRole('dialog')).toBeNull()
   const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')?.[1]
   expect(JSON.parse(String(post?.body))).toMatchObject({
     language: 'en', selection: { run_id: 'synthetic-run', facilities: ['DEMO-A'], start: '2026-02-01', end: '2026-02-04' },
@@ -88,7 +92,7 @@ it('links an abstention to supported questions for the current role', async () =
   }))
   const user = userEvent.setup()
   render(<Copilot role="reviewer"/>)
-  await user.selectOptions(screen.getByRole('combobox', { name: 'اللغة' }), 'en')
+  await user.selectOptions(await screen.findByRole('combobox', { name: 'اللغة' }), 'en')
   const suggestions = screen.getByRole('group', { name: 'Suggested questions' })
   expect(within(suggestions).getByRole('button', { name: 'What is the data completeness?' })).toBeVisible()
   expect(within(suggestions).queryByRole('button', { name: 'Prepare a report draft' })).not.toBeInTheDocument()

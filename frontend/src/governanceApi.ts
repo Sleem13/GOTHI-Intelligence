@@ -36,7 +36,7 @@ export const roleLabel: Record<Role, string> = {
 }
 export const stateLabel: Record<ReportState, string> = {
   DRAFT: 'مسودة', SUBMITTED: 'قيد المراجعة', CHANGES_REQUESTED: 'تعديلات مطلوبة',
-  APPROVED: 'معتمد تجريبياً', SUPERSEDED: 'نسخة مستبدلة',
+  APPROVED: 'معتمد للعرض', SUPERSEDED: 'نسخة مستبدلة',
 }
 export const alertLabel: Record<Alert['code'], string> = {
   missing_submission: 'تسليم الوحدة مفقود', invalid_records: 'سجلات غير صالحة',
