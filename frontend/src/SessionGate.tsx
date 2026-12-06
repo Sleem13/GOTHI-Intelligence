@@ -66,7 +66,7 @@ export function SessionGate({ children }: { children: (session: Session, signOut
         <button className="button primary" disabled={busy}>{busy ? 'جارٍ تسجيل الدخول…' : 'دخول'}</button>
       </form>
     </section><section className="login-brand">
-      <div className="login-emblem" aria-hidden="true"><i/><i/><i/></div><div className="signature"><Icon name="brand"/><bdi>GOTHI Intelligence</bdi></div>
+      <div className="login-emblem" aria-hidden="true"><i/><i/><i/></div><div className="signature"><img className="gothi-emblem" src="/gothi-emblem.png" alt="شعار الهيئة العامة للمستشفيات والمعاهد التعليمية" width="48" height="48"/><bdi>GOTHI Intelligence</bdi></div>
       <div><h2>المنظومة الذكية للتحليل المؤسسي ودعم اتخاذ القرار</h2>
         <p lang="en" dir="ltr">Governed Institutional Intelligence Platform</p></div>
       <p className="login-foot" lang="en" dir="ltr">Institutional Analytics • Governed Copilot • Evidence-Based Decision Support</p>

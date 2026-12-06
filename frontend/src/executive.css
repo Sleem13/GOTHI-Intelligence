@@ -285,3 +285,7 @@ main :where(button,summary,select,input,textarea,a,[tabindex]) {scroll-margin-bl
   .note-long {display: none}
   .topline .breadcrumb>span,.topline .breadcrumb>svg {display: none}
 }
+
+.gothi-emblem {display:block;width:100%;height:100%;border-radius:50%;object-fit:contain}
+
+.signature .gothi-emblem {width:clamp(2.6rem,4vw,3.5rem);height:auto;aspect-ratio:1}

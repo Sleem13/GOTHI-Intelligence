@@ -1,3 +1,4 @@
+import { ReportingStudio } from './ReportingStudio'
 import type { ReactNode } from 'react'
 import { useCallback, useState } from 'react'
 import { explainError } from './api'
@@ -43,7 +44,7 @@ function ReportHeader({ report, selector }: { report?: Report; selector?: ReactN
         <p><Dates scope={report.snapshot.run.scope}/></p></div>
         <span className="state-badge" data-state={report.status}>{stateLabel[report.status]} · الإصدار {n(report.version)}</span></>}</div>
       {report && <><p>{report.snapshot.run.scope.expected_units.map(unit => <bdi key={unit} className="unit-chip">{unit}</bdi>)}</p>
-      <div className="actions"><a className="button secondary" href={reportPath(report) + '/export/pdf'} download>تنزيل PDF</a>
+      <div className="actions">{report.status==="APPROVED"&&<ReportingStudio report={report}/>}<a className="button secondary" href={reportPath(report) + '/export/pdf'} download>تنزيل PDF</a>
         <a className="button secondary" href={reportPath(report) + '/export/xlsx'} download>تنزيل Excel</a></div>
       <details className="report-source"><summary>مرجع التقرير والتشغيل</summary>
         <div className="provenance muted"><span>المؤلف <bdi>{report.author_id}</bdi></span><span>التقرير <bdi>{report.report_id}</bdi></span>
