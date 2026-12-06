@@ -1,5 +1,9 @@
 # GOTHI Intelligence handover
 
+## Executive experience redesign
+
+The presentation branch starts from RC.2. It uses the same database, release settings and API. Run the built-app rehearsal against a fresh local workspace using `python -m scripts.rehearse_ui --browser <browser-executable>` after the frontend build. The rehearsal provisions scoped synthetic actors and a previously approved Exercise A report so that the executive landing page has real evidence from the first sign-in. [Verification and startup](reviews/EXECUTIVE_EXPERIENCE.md) · [Executive screenshots](demo/SCREENSHOTS/ENTERPRISE_UI/README.md)
+
 ## Sprint 4 feature-freeze hardening
 
 The `develop` baseline is the owner-approved Sprint 3 integration at `9c444e96e57808846f53067cf159ff0ebb36e622`. Review proposed `v0.1.0-rc.2` in draft PR #3. The local application uses the deterministic router, and the human study is pending. Verify the exact candidate head before stable release acceptance. [Draft PR](https://github.com/Sleem13/GOTHI-Intelligence/pull/3) · [Audit response](reviews/FINAL_AUDIT_RESPONSE.md) · [Final release evidence](reviews/FINAL_RELEASE_REPORT.md) · [Owner policy](../AGENTS.md)

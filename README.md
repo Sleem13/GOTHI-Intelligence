@@ -2,9 +2,13 @@
 
 **Governed Institutional Intelligence Platform**
 
-Institutional Analytics, Governed Copilot, Evidence-Based Decision Support.
+المنظومة الذكية للتحليل المؤسسي ودعم اتخاذ القرار
+
+Institutional Analytics • Governed Copilot • Evidence-Based Decision Support
 
 The local synthetic PoV includes Arabic capacity analytics, a versioned KPI registry, deterministic intent routing, typed tool execution, a bounded runtime, evidence verification, Human-in-the-Loop reporting and role-based governance. Facility grants govern the **Copilot only**. Other REST modules apply role controls and lack comprehensive facility isolation. SQLite files and local audit records remain editable by a privileged database operator.
+
+[Executive UI gallery](docs/demo/SCREENSHOTS/ENTERPRISE_UI/README.md) · [Real-browser verification](docs/reviews/EXECUTIVE_EXPERIENCE.md)
 
 ## Run locally
 
@@ -31,11 +35,11 @@ npm --prefix frontend ci
 npm --prefix frontend run dev
 ```
 
-Sign in to the [local dashboard](http://127.0.0.1:5173/) with the bootstrap account. Choose **تشغيل العرض الاصطناعي** to generate and store the 90-day demo. Open **جودة البيانات** to see quarantine issues, missing or invalid unit-days, and valid source rows. SQLite migrates existing data to v3 on startup and stores it under `%LOCALAPPDATA%/GOTHI-Intelligence/synthetic-runs.sqlite3` on Windows or `$XDG_DATA_HOME/GOTHI-Intelligence/synthetic-runs.sqlite3` (default `~/.local/share`) on Linux and macOS. Keep both processes on loopback. The built UI can also be served by `npm --prefix frontend run preview` on port 4173.
+Sign in to the [local dashboard](http://127.0.0.1:5173/) with the bootstrap account. Choose **تحميل مجموعة العرض** to generate and store the 90-day demo. Open **جودة البيانات** to see quarantine issues, missing or invalid unit-days, and valid source rows. SQLite migrates existing data to v3 on startup and stores it under `%LOCALAPPDATA%/GOTHI-Intelligence/synthetic-runs.sqlite3` on Windows or `$XDG_DATA_HOME/GOTHI-Intelligence/synthetic-runs.sqlite3` (default `~/.local/share`) on Linux and macOS. Keep both processes on loopback. The built UI can also be served by `npm --prefix frontend run preview` on port 4173.
 
 ## Try a synthetic import
 
-Save this text as a local UTF-8 CSV outside the repository. Open **استيراد البيانات**, select the file, enter January 1–2, 2026 and select `DEMO-A` and `DEMO-B`. Keep the four default column names and confirm the synthetic-only attestation. Preview, then save and analyze.
+Save this text as a local UTF-8 CSV outside the repository. Open **إدارة البيانات** and choose **استيراد البيانات**, select the file, enter January 1–2, 2026 and select `DEMO-A` and `DEMO-B`. Keep the four default column names and confirm the synthetic-only attestation. Preview, then save and analyze.
 
 ```csv
 unit,day,beds,occupied
@@ -52,7 +56,7 @@ The sample yields 3 valid unit-days out of 4, 60 occupied bed-days out of 110, a
 1. In **الإدارة**, use the bootstrap admin to create a separate reviewer account with a unique local password. You may also create an executive viewer.
 2. For an approval-ready run, use the CSV scenario above and correct the final row’s occupied count from 8 to 7 before preview and import. The original sample intentionally demonstrates a default blocking quality rule.
 3. Open **مركز التقارير**, select the clean run, choose **إنشاء مسودة**, then choose **إرسال للمراجعة**.
-4. Sign out and sign in as the reviewer. Open **قائمة المراجعة**, select **عرض الأدلة** and choose **اعتماد تجريبي**. The executive viewer can now see the approved result. Download the snapshot via **تنزيل PDF** or **تنزيل Excel**.
+4. Sign out and sign in as the reviewer. Open **المراجعة والاعتماد**, select **عرض الأدلة** and choose **اعتماد التقرير**. The executive viewer can now see the approved result. Download the snapshot via **تنزيل PDF** or **تنزيل Excel**.
 
 See the [approval workflow](docs/workflows/REPORT_APPROVAL.md), [role matrix](docs/security/RBAC_MATRIX.md) and [synthetic benchmark](docs/evaluation/POV_BENCHMARK.md).
 
@@ -60,10 +64,10 @@ The upload contract accepts UTF-8 comma-separated CSV or a plain XLSX file with 
 
 ## Try the Copilot
 
-1. Use **تشغيل العرض الاصطناعي** to save the seeded run, then open **المساعد الذكي**.
+1. Use **تحميل مجموعة العرض** to save the seeded run, then open **المساعد الذكي**.
 2. Select a saved run, its period and authorized facilities. Choose **ما نسبة الإشغال المرجّح؟**, then **إرسال السؤال**. The full seeded period yields 74.63% weighted occupancy and 98.89% completeness. Open **مرجع الأدلة** and **ملخص التنفيذ والتحقق** to see the source and tool trace.
 3. Use the language selector for English. Try a facility comparison, a data quality question or the status of a visible report version. To generate a draft, ask for it and use the separate confirmation button. The existing human review workflow applies.
-4. Staff can open **مركز الوكلاء** to view versioned capabilities and execution history. Admins use the same screen to grant synthetic facilities to other accounts before they query scoped data.
+4. Staff can open **مركز العمليات الذكية** to view versioned capabilities and execution history. Admins use the same screen to grant synthetic facilities to other accounts before they query scoped data.
 
 The release uses deterministic routing. The experimental classifier is disabled in release configuration because its input includes only candidate codes and language. The historical Gemma transport exercise did not measure model language classification quality. The versioned corpus checks registered-phrase behavior and exact synthetic KPIs. The independent rc.1 holdout found 21/36 strict successes, including 7/16 in-scope questions and 1/6 answerable Egyptian Arabic questions. [Evaluation limits](docs/evaluation/EVALUATION_LIMITATIONS.md) · [Runtime](docs/architecture/AGENT_RUNTIME.md) · [Tool permissions](docs/security/TOOL_AUTHORIZATION_MATRIX.md)
 

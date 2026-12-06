@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased executive experience
+
+- Redesign Arabic sign-in, role-based navigation, dashboard charts, data intake, Copilot evidence, report review and operations history.
+- Add production-build browser rehearsal, six responsive sizes and automated accessibility checks. [Review and images](docs/reviews/EXECUTIVE_EXPERIENCE.md)
+
 ## v0.1.0-rc.2 (proposed)
 
 - Document registered-phrase, numeric, and independent holdout results separately. Reframe the historical model runs as transport diagnostics.
