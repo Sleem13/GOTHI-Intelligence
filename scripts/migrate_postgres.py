@@ -44,7 +44,7 @@ def target_schema():
         if ddl.startswith(("CREATE TABLE", "CREATE INDEX")):
             yield ddl.replace("expires REAL", "expires DOUBLE PRECISION")
     yield """CREATE FUNCTION reject_audit_change() RETURNS trigger LANGUAGE plpgsql AS $$
-           BEGIN RAISE EXCEPTION 'audit records are append only'; END $$"""
+           BEGIN RAISE EXCEPTION 'audit records are append only'; END; $$"""
     yield """CREATE TRIGGER audit_append_only BEFORE UPDATE OR DELETE OR TRUNCATE ON governance_audit
              FOR EACH STATEMENT EXECUTE FUNCTION reject_audit_change()"""
     yield "CREATE TABLE migration_version(version integer PRIMARY KEY, source_schema integer NOT NULL)"

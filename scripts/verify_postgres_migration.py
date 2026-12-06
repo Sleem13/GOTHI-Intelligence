@@ -1,4 +1,4 @@
-"""CI acceptance on a disposable local PostgreSQL server (two fresh databases)."""
+"""CI acceptance on a disposable local PostgreSQL server (three fresh databases)."""
 import os
 import sqlite3
 import subprocess
@@ -69,17 +69,16 @@ def verify():
                     pass
                 else:
                     raise AssertionError("Target audit accepted mutation.")
-        # Force a target constraint violation late in import. The new schema
-        # must be entirely rolled back, even after successful COPY operations.
+        # SQLite accepts a zero byte in TEXT. PostgreSQL rejects this value
+        # after earlier COPY statements have populated the fresh schema.
         with sqlite3.connect(source) as db:
-            db.execute("PRAGMA ignore_check_constraints=ON")
-            db.execute("INSERT INTO agent_facility_grants VALUES(?,?)",(user["id"],"INVALID"))
+            db.execute("UPDATE review_decisions SET comment=?", ("test" + chr(0) + "fixture",))
         try:
             transfer(source,"gothi_rollback",host=host,port=port)
-        except psycopg.errors.CheckViolation:
+        except psycopg.DataError:
             pass
         else:
-            raise AssertionError("Invalid scope reached target.")
+            raise AssertionError("Invalid target text encoding was accepted.")
         with psycopg.connect(dbname="gothi_rollback") as conn:
             assert conn.execute("SELECT to_regnamespace('gothi_rehearsal_v1')").fetchone() == (None,)
     print("PASS: transactional migration, exact counts, independently expected occupancy 75.68%, approval digest,"
