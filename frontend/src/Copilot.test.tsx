@@ -76,3 +76,24 @@ it('keeps the draft creation action behind an explicit confirmation', async () =
   const call = fetchMock.mock.calls.find(([path]) => path.endsWith('/confirm'))
   expect(JSON.parse(String(call?.[1]?.body))).toEqual({ confirmed: true })
 })
+
+it('links an abstention to supported questions for the current role', async () => {
+  const abstained = { ...queued, state: 'ABSTAINED', evidence: 'not_applicable', error: 'forecast_unsupported',
+    answer: { message: 'Forecasts are unavailable.', facts: [] } }
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+    if (path.endsWith('/catalog')) return Response.json({ runs: [], reports: [], provider: 'deterministic' })
+    if (path.endsWith('/runs') && init?.method === 'POST') return Response.json(queued, { status: 202 })
+    if (path.endsWith('/synthetic-execution')) return Response.json(abstained)
+    throw Error('Unexpected request')
+  }))
+  const user = userEvent.setup()
+  render(<Copilot role="reviewer"/>)
+  await user.selectOptions(screen.getByRole('combobox', { name: 'اللغة' }), 'en')
+  const suggestions = screen.getByRole('group', { name: 'Suggested questions' })
+  expect(within(suggestions).getByRole('button', { name: 'What is the data completeness?' })).toBeVisible()
+  expect(within(suggestions).queryByRole('button', { name: 'Prepare a report draft' })).not.toBeInTheDocument()
+  await user.type(screen.getByRole('textbox', { name: 'Question' }), 'Forecast capacity')
+  await user.click(screen.getByRole('button', { name: 'Send question' }))
+  expect(await screen.findByText('Forecasts are unavailable.')).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Choose a suggested question' })).toHaveAttribute('href', '#copilot-suggestions')
+})

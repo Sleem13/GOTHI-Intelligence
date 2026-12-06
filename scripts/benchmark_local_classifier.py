@@ -129,7 +129,9 @@ def evaluate(endpoint: str, model: str, diagnostic_timeout: float, limit: int) -
     with socket() as reserved:
         reserved.bind(("127.0.0.1", 0))
         missing = CompatibleProvider.configured("local", f"http://127.0.0.1:{reserved.getsockname()[1]}", model)
-        failure = outcome(*CASES[0], provider=missing)
+        # Use an unresolved single request. Explicit compound requests now
+        # abstain at the router and never reach even an injected adapter.
+        failure = outcome("en", "Compare the trend", "compare", "ambiguous", provider=missing)
     assert failure["error"] == "provider_unavailable" and failure["actual"] is None
     return {"model": model, "deterministic": baseline, "diagnostic": diagnostic, "current_budget": default,
             "local_runtime_memory": memory, "closed_endpoint": failure}

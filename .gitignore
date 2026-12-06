@@ -36,3 +36,5 @@ reports/generated/
 *.safetensors
 *.onnx
 models/local/
+# Owner-provided independent audit and local reference bundle.
+/files/

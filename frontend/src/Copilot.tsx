@@ -14,13 +14,13 @@ type Turn = { question: string; run: Execution }
 const labels = (language: Language) => (ar: string, en: string) => language === 'ar' ? ar : en
 const refKey = (ref: Reference) => ref.report_id ? ref.report_id + '/' + ref.report_version : ref.run_id
 const suggestions = [
-  ['ما نسبة الإشغال المرجّح؟', 'What is the weighted occupancy?'],
-  ['قارن الوحدات', 'Compare facilities'],
-  ['اعرض الاتجاه اليومي', 'Show the daily trend'],
-  ['اعرض مشاكل جودة البيانات', 'Show data quality issues'],
-  ['اعرض التقارير المعتمدة', 'Show released reports'],
-  ['جهّز مسودة تقرير', 'Prepare a report draft'],
-  ['اعرض حالة التقرير', 'Show report status'],
+  ['ما نسبة الإشغال المرجّح؟', 'What is the weighted occupancy?', 'run'],
+  ['ما نسبة اكتمال البيانات؟', 'What is the data completeness?', 'run'],
+  ['قارن الوحدات', 'Compare facilities', 'run'],
+  ['اعرض مشاكل جودة البيانات', 'Show data quality issues', 'run'],
+  ['اعرض حالة التقرير', 'Show report status', 'status'],
+  ['جهّز مسودة تقرير', 'Prepare a report draft', 'draft'],
+  ['اعرض التقارير المعتمدة', 'Show released reports', 'approved'],
 ] as const
 
 export function ToolTrace({ run, language = 'ar' }: { run: Execution; language?: Language }) {
@@ -198,8 +198,10 @@ export function Copilot({ role }: { role: Role }) {
             checked={facilities.includes(unit)} onChange={event => setFacilities(previous =>
               event.target.checked ? [...previous, unit] : previous.filter(item => item !== unit))}/><bdi>{unit}</bdi></label>)}</div>
         </fieldset>}
-        <div className="actions" aria-label={t('أسئلة مقترحة', 'Suggested questions')}>
-          {suggestions.filter((_, i) => role === 'executive' ? i === 4 || i === 6 : i !== 5 || role !== 'reviewer')
+        <div className="actions" id="copilot-suggestions" role="group" tabIndex={-1}
+          aria-label={t('أسئلة مقترحة', 'Suggested questions')}>
+          {suggestions.filter(([, , kind]) => role === 'executive' ? kind === 'status' || kind === 'approved'
+            : kind !== 'approved' && (kind !== 'draft' || role !== 'reviewer'))
             .map(([ar, en]) => <button type="button" className="button secondary" key={en}
               onClick={() => { setQuestion(t(ar, en)); field.current?.focus() }}>{t(ar, en)}</button>)}
         </div>
@@ -222,6 +224,9 @@ export function Copilot({ role }: { role: Role }) {
           'Model routing was unavailable. Deterministic fallback applied.')}</p>}
         {run.answer && <div lang={run.language} dir={run.language === 'ar' ? 'rtl' : 'ltr'}>
           <p>{run.answer.message}</p>
+          {run.state === 'ABSTAINED' && <a href="#copilot-suggestions">
+            {labels(run.language)('اختر سؤالاً مقترحاً', 'Choose a suggested question')}
+          </a>}
           {run.answer.facts.map(fact => <Evidence key={fact.tool} fact={fact} execution={run.id} language={run.language}/>)}
         </div>}
         <ToolTrace run={run} language={language}/>
