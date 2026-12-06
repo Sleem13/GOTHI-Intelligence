@@ -4,7 +4,7 @@ import { n, pct } from './ui'
 
 interface Point { day: string; rate: number | null }
 
-export function OccupancyTrend({ points }: { points: Point[] }) {
+export function OccupancyTrend({ points,onInspect }: { points: Point[]; onInspect?:(day:string)=>void }) {
   const [active, setActive] = useState<string>()
   const shown = points.slice(-14)
   const selected = shown.find(point => point.day === active) ?? shown.at(-1)
@@ -28,7 +28,7 @@ export function OccupancyTrend({ points }: { points: Point[] }) {
           </svg>
           {shown.map(({ day, rate }, index) => <button type="button" className="point" key={day}
             style={{ left: x(index) + '%', top: (100 - (rate ?? 0)) + '%' }} data-missing={rate === null}
-            onFocus={() => setActive(day)} onPointerEnter={() => setActive(day)} onClick={() => setActive(day)}
+            onFocus={() => setActive(day)} onPointerEnter={() => setActive(day)} onClick={() => {setActive(day);onInspect?.(day)}}
             aria-label={day + ' · ' + pct(rate)} aria-pressed={day === selected.day} title={day + ' · ' + pct(rate)}/>)}
         </div>
         <div className="plot-dates"><bdi>{shown[0].day}</bdi>{shown.length > 1 && <bdi>{shown.at(-1)?.day}</bdi>}</div>

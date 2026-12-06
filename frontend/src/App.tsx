@@ -14,7 +14,18 @@ import type { Role, Session } from './governanceApi'
 import { Dates, Failure, Icon, Pagination, Status, Table, n } from './ui'
 import { useResource } from './useResource'
 
+import { CommandWorkspace } from './CommandWorkspace'
+import type { CommandPage } from './CommandWorkspace'
+import { emptyContext } from './commandContext'
+import type { CommandContext } from './commandContext'
+import './command.css'
+
 const views = {
+  command:{label:'مركز القيادة',icon:'overview',description:'السعة والتغطية والمقارنة في الفترة المختارة.'},
+  directory:{label:'دليل المنشآت',icon:'storage',description:'ملفات المنشآت المتاحة ضمن نطاق التحليل.'},
+  profile:{label:'ملف المنشأة',icon:'activity',description:'المؤشرات والأدلة المرتبطة بالمنشأة.'},
+  map:{label:'الذكاء الجغرافي',icon:'source',description:'التوزيع الجغرافي لمنشآت العرض.'},
+  brief:{label:'الموجز التنفيذي',icon:'report',description:'ملخص إداري مستمد من أدلة الفترة المحددة.'},
   overview: { label: 'الرئيسية', icon: 'overview', description: 'مؤشرات الأسرة والإشغال واكتمال البيانات ضمن النطاق المحدد.' },
   data: { label: 'إدارة البيانات', icon: 'storage', description: 'مجموعات البيانات المحفوظة ونطاق كل مجموعة ونتيجة التحقق منها.' },
   import: { label: 'استيراد البيانات', title: 'استيراد البيانات', icon: 'import', description: 'حدد النطاق وطابق الأعمدة لمعاينة ملف اصطناعي قبل تحليله.' },
@@ -34,11 +45,12 @@ const all: Role[] = ['admin', 'analyst', 'reviewer', 'executive']
 const staff: Role[] = ['admin', 'analyst', 'reviewer']
 const editors: Role[] = ['admin', 'analyst']
 const access: Record<View, Role[]> = {
-  overview: all, data: editors, import: editors, quality: staff, registry: all, reports: all,
+  command:all, directory:all, profile:all, map:all, brief:all, overview: all, data: editors, import: editors, quality: staff, registry: all, reports: all,
   queue: ['admin', 'reviewer'], alerts: staff, audit: ['admin'], admin: ['admin'],
   copilot: all, agentControl: staff, about: all,
 }
 const navigationGroups: { label: string; views: View[] }[] = [
+  {label:'غرفة القيادة',views:['command','directory','map','brief']},
   { label: 'مساحة العمل', views: ['overview', 'registry', 'copilot'] },
   { label: 'البيانات', views: ['data', 'quality'] },
   { label: 'التقارير والمتابعة', views: ['reports', 'queue', 'alerts'] },
@@ -53,7 +65,10 @@ export function Workspace({ session, signOut }: { session: Session; signOut: () 
   const { user } = session
   const content = useRef<HTMLElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
-  const [view, setView] = useState<View>('overview')
+  const [view, setView] = useState<View>(user.role==='executive'?'command':'overview')
+  const [ctx,setCtx]=useState<CommandContext>(emptyContext)
+  const [copilotCtx,setCopilotCtx]=useState<CommandContext>()
+  const [reportLink,setReportLink]=useState<{report_id:string;version:number}>()
   const [compact, setCompact] = useState(false)
   const [prompt, setPrompt] = useState('')
   const [navOpen, setNavOpen] = useState(false)
@@ -65,7 +80,8 @@ export function Workspace({ session, signOut }: { session: Session; signOut: () 
   const [signOutError, setSignOutError] = useState<string>()
   const [signingOut, setSigningOut] = useState(false)
   const loadHistory = useCallback((signal: AbortSignal) => listRuns(offset, signal), [offset])
-  const history = useResource(user.role === 'executive' ? null : loadHistory)
+  const commandPage = ['command', 'directory', 'profile', 'map', 'brief'].includes(view)
+  const history = useResource(user.role === 'executive' || commandPage ? null : loadHistory)
   const id = selection ?? history.data?.items[0]?.id
   const loadRun = useCallback((signal: AbortSignal) => getRun(id ?? '', signal), [id])
   const details = useResource(id && (view === 'overview' || view === 'quality') ? loadRun : null)
@@ -81,6 +97,8 @@ export function Workspace({ session, signOut }: { session: Session; signOut: () 
   }, [view])
 
   function navigate(next: View) {
+    setReportLink(undefined)
+    setCopilotCtx(undefined)
     setActionError(undefined)
     setPrompt('')
     setView(next)
@@ -153,6 +171,10 @@ export function Workspace({ session, signOut }: { session: Session; signOut: () 
             <Icon name="plus"/> تحميل مجموعة العرض
           </button>}
         </header>
+        {view==='overview'&&<button className="cmd-launch" onClick={()=>navigate('command')}><Icon name="overview"/> مركز القيادة <Icon name="left"/></button>}
+        {commandPage&&<CommandWorkspace page={view as CommandPage} context={ctx} update={setCtx} go={navigate}
+          ask={c=>{navigate('copilot');setCopilotCtx(c);setPrompt(c.source.startsWith('report:')?'اعرض حالة التقرير':'ما نسبة الإشغال المرجّح؟')}}
+          report={(report_id,version)=>{navigate('reports');setReportLink({report_id,version})}}/>}
         {signOutError && <Failure>{signOutError}</Failure>}
         {view === 'data' && <section className="panel detail-panel form-stack"><h2>مجموعات البيانات</h2>
           {history.loading && <Status>جارٍ تحميل المجموعات…</Status>}
@@ -167,11 +189,11 @@ export function Workspace({ session, signOut }: { session: Session; signOut: () 
         {view === 'import' && <ImportView onRun={onRun}/>}
         {view === 'registry' && <RegistryView/>}
         {(view === 'reports' || view === 'queue') && <Reporting key={view} user={user} queue={view === 'queue'}
-          runs={page?.items ?? []} currentRun={id}/>}
+          runs={page?.items ?? []} currentRun={id} initialVersion={reportLink}/>}
         {view === 'alerts' && <AlertsView/>}
         {view === 'audit' && <AuditView/>}
         {view === 'admin' && <Administration user={user}/>}
-        {view === 'copilot' && <Copilot role={user.role} initialQuestion={prompt} initialRun={id}/>}
+        {view === 'copilot' && <Copilot role={user.role} initialQuestion={prompt} initialRun={id} context={copilotCtx}/>}
         {view === 'agentControl' && <AgentControl role={user.role}/>}
         {view === 'about' && <section className="panel detail-panel form-stack">
           <h2>المنظومة الذكية للتحليل المؤسسي ودعم اتخاذ القرار</h2><p lang="en" dir="ltr">Governed Institutional Intelligence Platform</p>
