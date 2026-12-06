@@ -1,8 +1,7 @@
-"""Optional OpenAI-compatible intent classification over allowlisted signals."""
+"""Deterministic release provider and an experimental diagnostic adapter."""
 
 import asyncio
 import json
-import os
 import re
 from dataclasses import dataclass, field
 from typing import Protocol
@@ -106,12 +105,6 @@ class CompatibleProvider:
 
 
 def configured_provider() -> Provider:
-    mode = os.getenv("GOTHI_COPILOT_PROVIDER", "deterministic")
-    if mode == "deterministic":
-        return DeterministicProvider()
-    if mode == "external" and os.getenv("GOTHI_COPILOT_ALLOW_EXTERNAL") != "1":
-        raise ValueError("External Copilot provider opt-in is required.")
-    return CompatibleProvider.configured(
-        mode, os.getenv("GOTHI_COPILOT_ENDPOINT", ""), os.getenv("GOTHI_COPILOT_MODEL", ""),
-        os.getenv("GOTHI_COPILOT_API_KEY"),
-    )
+    # The diagnostic adapter has no question context. Keep it out of release
+    # configuration; explicit injection is reserved for tests and diagnostics.
+    return DeterministicProvider()

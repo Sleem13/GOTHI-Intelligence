@@ -1,5 +1,9 @@
 # Incremental implementation plan
 
+## Sprint 4 candidate
+
+The executive `v0.1.0-rc.2` candidate retains the Arabic workflow, native synthetic demo, backup and restore, and runnable paired study. Feature-freeze hardening corrects evaluation claims, disables the experimental classifier, and limits unsupported answers. Keep the facility and date intake limits. Stable release requires owner acceptance. Institutional security and operating design need separate authorization. [Release evidence](reviews/FINAL_RELEASE_REPORT.md) · [Pilot design](deployment/INSTITUTIONAL_PILOT_READINESS.md) · [Institutional data domains](deployment/INSTITUTIONAL_DATA_DOMAIN_MAPPING.md)
+
 ## Seed (implemented)
 - [x] deterministic synthetic demo (3 fictional units × 90 days)
 - [x] validation, quarantine, weighted KPIs, completeness, health and demo endpoint
@@ -57,11 +61,12 @@ The initial [Sprint 1 release gate](reviews/SPRINT_01_RELEASE_REPORT.md) assigne
 - [x] Execute the bilingual gold corpus, provider-failure and authorization tests, and internal and supported-upload benchmarks. [Evaluation](evaluation/AGENT_EVALUATION.md) · [Benchmark](evaluation/CPU_BENCHMARK.md)
 - [x] Prepare the counterbalanced manual-versus-assisted experiment. [Protocol](evaluation/PAIRED_POV_PROTOCOL.md)
 
-## Sprint 4 — proposed
+## Sprint 4 — release candidate
 
-- [ ] Run the paired synthetic experiment and expand accessibility and sustained concurrent-use checks.
-- [ ] Evaluate an authorized local classifier's quality and CPU cost independently of deterministic release checks.
-- [ ] Design institution-wide facility authorization, identity integration, protected audit, recovery and retention for a separately authorized pilot.
+- [x] Package the paired study and validate the blank capture and analysis.
+- [x] Measure the local classifier, executive workflow and limited concurrent behavior.
+- [x] Document institutional facility authorization, identity integration, audit, recovery and retention gaps.
+- [ ] Run the human study and complete stable release acceptance.
 
 ## Institutional pilot (not authorized by this repository)
 Confirm real KPI dictionary, permissions, infrastructure, ownership, security and approved data sample. Compare manual and new process in shadow mode. No production or public hosting until authorized.

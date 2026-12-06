@@ -29,6 +29,23 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 afterEach(() => vi.unstubAllGlobals())
 
 describe('synthetic capacity workflow', () => {
+  it('closes compact navigation and focuses the destination heading', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(page([]))))
+    const user = userEvent.setup()
+    render(<Workspace session={session} signOut={signOut}/>)
+    const navigation = screen.getByRole('button', { name: /^التنقل$/ })
+    expect(navigation).toHaveAttribute('aria-expanded', 'false')
+    await user.click(navigation)
+    expect(navigation).toHaveAttribute('aria-expanded', 'true')
+    await user.click(screen.getByRole('button', { name: 'استيراد البيانات' }))
+    expect(navigation).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('heading', { name: 'مركز إدارة البيانات' })).toHaveFocus()
+    await user.click(navigation)
+    await user.click(screen.getByRole('button', { name: 'استيراد البيانات' }))
+    expect(navigation).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('heading', { name: 'مركز إدارة البيانات' })).toHaveFocus()
+  })
+
   it('creates a real API-backed dashboard and shows issue and gap evidence', async () => {
     let created = false
     const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createDemo, explainError, getRun, listRuns } from './api'
 import type { Run } from './api'
 import { Dashboard } from './Dashboard'
@@ -37,6 +37,11 @@ const access: Record<View, Role[]> = {
   queue: ['admin', 'reviewer'], alerts: staff, audit: ['admin'], admin: ['admin'],
   copilot: all, agentControl: staff, about: all,
 }
+const navigationGroups: { label: string; views: View[] }[] = [
+  { label: 'البيانات والمؤشرات', views: ['overview', 'import', 'quality', 'registry'] },
+  { label: 'التقارير والمتابعة', views: ['reports', 'queue', 'alerts'] },
+  { label: 'الذكاء والتحكم', views: ['copilot', 'agentControl', 'audit', 'admin', 'about'] },
+]
 
 export function App() {
   return <SessionGate>{(session, signOut) => <Workspace session={session} signOut={signOut}/>}</SessionGate>
@@ -45,7 +50,10 @@ export function App() {
 export function Workspace({ session, signOut }: { session: Session; signOut: () => Promise<void> }) {
   const { user } = session
   const content = useRef<HTMLElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   const [view, setView] = useState<View>('overview')
+  const [navOpen, setNavOpen] = useState(false)
+  const currentView = useRef(view)
   const [selection, setSelection] = useState<string>()
   const [offset, setOffset] = useState(0)
   const [creating, setCreating] = useState(false)
@@ -58,14 +66,21 @@ export function Workspace({ session, signOut }: { session: Session; signOut: () 
   const loadRun = useCallback((signal: AbortSignal) => getRun(id ?? '', signal), [id])
   const details = useResource(id && (view === 'overview' || view === 'quality') ? loadRun : null)
   const page = history.data
-  const navigation = (Object.keys(views) as View[]).filter(item => access[item].includes(user.role))
   const title = view === 'import' ? views.import.title : view === 'overview' && user.role === 'executive'
     ? 'اللوحة التنفيذية' : views[view].label
+
+  useEffect(() => {
+    if (currentView.current === view) return
+    currentView.current = view
+    heading.current?.focus({ preventScroll: true })
+    content.current?.scrollIntoView?.({ block: 'start' })
+  }, [view])
 
   function navigate(next: View) {
     setActionError(undefined)
     setView(next)
-    content.current?.scrollIntoView?.({ block: 'start' })
+    setNavOpen(false)
+    if (next === view && navOpen) heading.current?.focus()
   }
 
   function onRun(run: Run) {
@@ -94,15 +109,22 @@ export function Workspace({ session, signOut }: { session: Session; signOut: () 
 
   return <div className="shell">
     <a href="#content" className="skip">انتقل إلى المحتوى</a>
-    <aside className="sidebar">
-      <div className="brand">
-        <span className="brand-icon"><Icon name="brand"/></span>
-        <div><strong lang="en" dir="ltr">GOTHI Intelligence</strong><span>تحليل السعة والإشغال</span></div>
+    <aside className="sidebar" data-expanded={navOpen}>
+      <div className="sidebar-header">
+        <div className="brand">
+          <span className="brand-icon"><Icon name="brand"/></span>
+          <div><strong lang="en" dir="ltr">GOTHI Intelligence</strong><span>تحليل السعة والإشغال</span></div>
+        </div>
+        <button type="button" className="nav-toggle" aria-controls="workspace-nav" aria-expanded={navOpen}
+          onClick={() => setNavOpen(open => !open)}><Icon name="menu"/> التنقل</button>
       </div>
-      <nav aria-label="التنقل الرئيسي">
-        {navigation.map(key => <button key={key} onClick={() => navigate(key)}
-          aria-current={view === key ? 'page' : undefined}><Icon name={views[key].icon}/>
-          {key === 'overview' && user.role === 'executive' ? 'اللوحة التنفيذية' : views[key].label}</button>)}
+      <nav aria-label="التنقل الرئيسي" id="workspace-nav">
+        {navigationGroups.map(({ label, views: items }) => <div className="nav-section" key={label}>
+          <span className="nav-label">{label}</span>
+          {items.filter(key => access[key].includes(user.role)).map(key => <button key={key} onClick={() => navigate(key)}
+            aria-current={view === key ? 'page' : undefined}><Icon name={views[key].icon}/>
+            {key === 'overview' && user.role === 'executive' ? 'اللوحة التنفيذية' : views[key].label}</button>)}
+        </div>)}
       </nav>
       <div className="sidebar-footer"><Icon name="flask"/> إثبات قيمة محلي</div>
     </aside>
@@ -115,7 +137,7 @@ export function Workspace({ session, signOut }: { session: Session; signOut: () 
       </div>
       <div className="main-content">
         <header className="intro">
-          <div><h1>{title}</h1><p>{views[view].description}</p></div>
+          <div><h1 ref={heading} tabIndex={-1}>{title}</h1><p>{views[view].description}</p></div>
           {view === 'overview' && editors.includes(user.role) && <button className="button primary" onClick={() => void demo()} disabled={creating}>
             <Icon name="plus"/> تشغيل العرض الاصطناعي
           </button>}

@@ -3,7 +3,7 @@ import { explainError } from './api'
 import type { RunSummary } from './api'
 import { alertLabel, createReport, getReport, listReports, reportPath, reviewReport, stateLabel, submitReport } from './governanceApi'
 import type { Group, Report, User, Version } from './governanceApi'
-import { dateTime, Dates, Failure, IssueTable, n, pct, Status, Table, valueText } from './ui'
+import { dateTime, Dates, Failure, Icon, IssueTable, n, pct, Status, Table, valueText } from './ui'
 import { useResource } from './useResource'
 
 const versionKey = (version: Version) => `${version.report_id}/${version.version}`
@@ -11,11 +11,14 @@ const versionKey = (version: Version) => `${version.report_id}/${version.version
 export function SummaryCards({ group }: { group: Group }) {
   const { metrics } = group
   return <section className="metrics" aria-label="مؤشرات لقطة الأدلة">
-    <article className="metric panel"><h2>الإشغال المرجّح</h2><p className="metric-value">{pct(metrics.period.occupancy_pct)}</p>
+    <article className="metric panel"><span className="icon-box"><Icon name="activity"/></span>
+      <h2>الإشغال المرجّح</h2><p className="metric-value">{pct(metrics.period.occupancy_pct)}</p>
       <p>{valueText(metrics.period.occupied_bed_days)} من {valueText(metrics.period.bed_days)} يوم سرير</p></article>
-    <article className="metric panel"><h2>اكتمال البيانات</h2><p className="metric-value">{pct(metrics.completeness_pct)}</p>
+    <article className="metric panel"><span className="icon-box"><Icon name="check"/></span>
+      <h2>اكتمال البيانات</h2><p className="metric-value">{pct(metrics.completeness_pct)}</p>
       <p>{n(metrics.valid_unit_days)} من {n(metrics.expected_unit_days)} يوم وحدة</p></article>
-    <article className="metric panel"><h2>أيام الأسرة المتاحة</h2><p className="metric-value">{valueText(metrics.period.bed_days)}</p></article>
+    <article className="metric panel"><span className="icon-box gold"><Icon name="overview"/></span>
+      <h2>أيام الأسرة المتاحة</h2><p className="metric-value">{valueText(metrics.period.bed_days)}</p></article>
   </section>
 }
 
@@ -30,25 +33,48 @@ function EvidenceRow({ group }: { group: Group }) {
     <td><details><summary>{n(group.source_lines.length)} سطر</summary><bdi>{group.source_lines.join(', ') || '—'}</bdi></details></td></tr>
 }
 
-export function ReportEvidence({ report }: { report: Report }) {
+function OccupancyTrend({ groups }: { groups: Group[] }) {
+  const recent = groups.slice(-14)
+  if (!recent.length) return null
+  return <figure className="occupancy-trend">
+    <figcaption>الإشغال اليومي · آخر {n(recent.length)} أيام في اللقطة</figcaption>
+    <div className="trend-chart" role="list" aria-label="الإشغال اليومي من صفر إلى مئة بالمئة">
+      {recent.map(group => {
+        const rate = group.metrics.period.occupancy_pct
+        const label = `${group.start} · ${pct(rate)}`
+        return <div key={group.key} role="listitem" aria-label={label} title={label} className="trend-column">
+          <span className="trend-track"><span className={rate === null ? 'trend-missing' : 'trend-bar'}
+            style={rate === null ? undefined : { height: rate + '%' }}/></span>
+          <bdi>{group.start.slice(5)}</bdi>
+        </div>
+      })}
+    </div>
+  </figure>
+}
+
+export function ReportEvidence({ report, executive = false }: { report: Report; executive?: boolean }) {
   const snapshot = report.snapshot
   const headers = ['المجموعة', 'أيام الأسرة', 'أيام الأسرة المشغولة', 'الإشغال', 'الاكتمال', 'الدليل']
   return <>
-    <section className="panel detail-panel form-stack">
+    <section className="panel detail-panel form-stack executive-hero">
       <div className="report-heading"><div><h2>تقرير السعة والإشغال التنفيذي</h2>
         <p><Dates scope={snapshot.run.scope}/></p></div>
         <span className="watermark">{stateLabel[report.status]} · الإصدار {n(report.version)}</span></div>
-      <div className="provenance muted"><span>التقرير <bdi>{report.report_id}</bdi></span>
-        <span>التشغيل <bdi>{report.run_id}</bdi></span><span>{dateTime(report.created_at)}</span></div>
       <p>{snapshot.run.scope.expected_units.map(unit => <bdi key={unit} className="unit-chip">{unit}</bdi>)}</p>
       <div className="actions"><a className="button secondary" href={reportPath(report) + '/export/pdf'} download>تنزيل PDF</a>
         <a className="button secondary" href={reportPath(report) + '/export/xlsx'} download>تنزيل Excel</a></div>
+      <details className="report-source"><summary>مرجع التقرير والتشغيل</summary>
+        <div className="provenance muted"><span>التقرير <bdi>{report.report_id}</bdi></span>
+          <span>التشغيل <bdi>{report.run_id}</bdi></span><span>{dateTime(report.created_at)}</span></div>
+      </details>
     </section>
     <SummaryCards group={snapshot.period}/>
     <section className="panel detail-panel"><h2>مقارنة الوحدات</h2>
       <Table label="مقارنة الوحدات" headers={headers}>{snapshot.facilities.map(group => <EvidenceRow group={group} key={group.key}/>)}</Table>
     </section>
-    <section className="panel detail-panel"><details open={snapshot.trend.length < 10}><summary>الاتجاه اليومي</summary>
+    <section className="panel detail-panel form-stack">
+      {executive && <OccupancyTrend groups={snapshot.trend}/>}
+      <details open={!executive && snapshot.trend.length < 10}><summary>جدول الاتجاه اليومي</summary>
       <Table label="الاتجاه اليومي" headers={headers}>{snapshot.trend.map(group => <EvidenceRow group={group} key={group.key}/>)}</Table>
     </details></section>
     <section className="panel detail-panel form-stack"><h2>الجودة والتنبيهات عند إنشاء النسخة</h2>
@@ -81,6 +107,7 @@ export function Reporting({ user, queue, runs, currentRun }: {
   const [comment, setComment] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
+  const [notice, setNotice] = useState<string>()
   const list = useCallback((signal: AbortSignal) => listReports(signal, queue ? 'SUBMITTED' : undefined, offset), [queue, offset])
   const versions = useResource(list)
   const load = useCallback((signal: AbortSignal) => {
@@ -96,13 +123,15 @@ export function Reporting({ user, queue, runs, currentRun }: {
   const blocked = Object.keys(report?.blocking ?? {}).length > 0
 
   function pick(version: Version) {
-    setSelected(version); setError(undefined); setComment('')
+    setSelected(version); setError(undefined); setNotice(undefined); setComment('')
   }
 
   async function change(operation: () => Promise<Version>) {
-    setBusy(true); setError(undefined)
+    setBusy(true); setError(undefined); setNotice(undefined)
     try {
-      pick(await operation()); versions.retry()
+      const updated = await operation()
+      pick(updated); versions.retry()
+      setNotice(`حُفظ الإجراء · ${stateLabel[updated.status]}`)
     } catch (failure) {
       setError(explainError(failure))
     } finally {
@@ -125,6 +154,7 @@ export function Reporting({ user, queue, runs, currentRun }: {
           onClick={() => void change(() => createReport(runId, report))}>إنشاء إصدار جديد</button>}</div>
     </section>}
     {error && <Failure>{error}</Failure>}
+    {notice && <p className="notice success" role="status">{notice}</p>}
     {busy && <Status>جارٍ حفظ الإجراء…</Status>}
     {versions.loading && <Status>جارٍ تحميل التقارير…</Status>}
     {versions.error && <Failure retry={versions.retry}>{versions.error}</Failure>}
@@ -174,5 +204,5 @@ export function ExecutiveDashboard() {
   if (versions.error || report.error) return <Failure retry={versions.error ? versions.retry : report.retry}>
     {versions.error ?? report.error}</Failure>
   if (!report.data) return <Status>لا توجد تقارير معتمدة تجريبياً.</Status>
-  return <ReportEvidence report={report.data}/>
+  return <ReportEvidence report={report.data} executive/>
 }

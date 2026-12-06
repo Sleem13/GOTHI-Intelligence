@@ -31,3 +31,10 @@ reports/generated/
 *.jsonl
 *.parquet
 *.zip
+# Local model weights and caches stay outside the public PoV.
+*.gguf
+*.safetensors
+*.onnx
+models/local/
+# Owner-provided independent audit and local reference bundle.
+/files/

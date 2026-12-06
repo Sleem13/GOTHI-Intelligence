@@ -57,14 +57,20 @@ MESSAGES = {
               "راجع الأدلة ثم أكّد إنشاء المسودة."),
     "draft_created": ("Draft created. The existing human review workflow applies.",
                       "أُنشئت المسودة. تُراجع عبر مسار الاعتماد البشري القائم."),
-    "unsupported": ("Choose a supported question and a valid run or report.",
-                    "اختر سؤالاً مدعوماً وتشغيلاً أو تقريراً صالحاً."),
-    "ambiguous": ("Choose one objective, such as comparing facilities or viewing the daily trend.",
-                  "اختر هدفاً واحداً مثل مقارنة الوحدات أو عرض الاتجاه اليومي."),
-    "scope_required": ("Select an authorized run, facility and period in the scope controls.",
-                       "حدد تشغيلاً ووحدات وفترة مصرحاً بها باستخدام أدوات النطاق."),
-    "insufficient": ("The selected scope has insufficient evidence for that answer.",
-                     "الأدلة في النطاق المحدد غير كافية لهذه الإجابة."),
+    "unsupported": ("I could not identify a supported request. Choose one of the suggested questions.",
+                    "تعذّر تحديد طلب مدعوم. اختر أحد الأسئلة المقترحة."),
+    "causal_unsupported": ("These records cannot establish causes. Ask for a comparison within the selected period.",
+                           "لا تثبت هذه السجلات الأسباب. اطلب مقارنة ضمن الفترة المحددة."),
+    "forecast_unsupported": ("Forecasts are unavailable. Ask about recorded occupancy or completeness for a selected period.",
+                              "التنبؤ غير متاح. اسأل عن الإشغال أو الاكتمال المسجّل في فترة محددة."),
+    "premise_unverified": ("I cannot verify the assumption in the question. Ask for the recorded value directly.",
+                           "لا يمكن التحقق من الافتراض الوارد في السؤال. اسأل مباشرة عن القيمة المسجّلة."),
+    "ambiguous": ("Ask one question at a time. Choose a single objective from the suggested questions.",
+                  "اطرح سؤالاً واحداً في كل مرة. اختر هدفاً من الأسئلة المقترحة."),
+    "scope_required": ("A required selection is missing or does not match. Select an authorized run, facilities and period, or a report version.",
+                       "أحد الاختيارات المطلوبة مفقود أو غير مطابق. حدد تشغيلاً ووحدات وفترة مصرحاً بها، أو إصدار تقرير."),
+    "insufficient": ("This selection has insufficient evidence. Check the period and data quality, or select another authorized source.",
+                     "الأدلة غير كافية في هذا النطاق. راجع الفترة وجودة البيانات، أو اختر مصدراً آخر مصرحاً به."),
     "refused": ("That request is unavailable under the Copilot access policy.",
                 "هذا الطلب غير متاح وفق سياسة الوصول للمساعد."),
     "failed": ("The Copilot could not verify or complete the request.",
@@ -234,7 +240,7 @@ class AgentRuntime:
             return self.abstain(result, "refused" if routing.refused else "scope_required", refused=routing.refused)
         candidates = routing.candidates
         if not candidates:
-            return self.abstain(result, "unsupported")
+            return self.abstain(result, routing.limitation or "unsupported")
         adjusted = {"provider": "deterministic", "model": None, "provider_error": None}
         if len(candidates) > 1 and self.provider.mode != "deterministic":
             for _ in range(PROVIDER_ATTEMPTS):
