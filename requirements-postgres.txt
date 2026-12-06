@@ -1,0 +1,2 @@
+# Optional local PostgreSQL migration driver, excluded from the serving API.
+psycopg[binary]==3.2.13
