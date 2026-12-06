@@ -74,3 +74,7 @@ The initial [Sprint 1 release gate](reviews/SPRINT_01_RELEASE_REPORT.md) assigne
 
 ## Institutional pilot (not authorized by this repository)
 Confirm real KPI dictionary, permissions, infrastructure, ownership, security and approved data sample. Compare manual and new process in shadow mode. No production or public hosting until authorized.
+
+## Command Center feature branch
+
+Review the six integrated synthetic workspaces on the dedicated branch. Keep stable v0.1.0 intact. Obtain independent final review and owner acceptance before integration.

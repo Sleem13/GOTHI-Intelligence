@@ -1,0 +1,5 @@
+# Functional review
+
+The new browser journey runs an authenticated FastAPI application with a disposable SQLite database and the built Vite client. It asserts 343 occupied and 480 available bed-days, 71.46% weighted occupancy and 100% completeness for the full synthetic exercise. DEMO-A yields 168/240 across four days and 137/180 for April 2–4. The latter view resolves to source lines 5, 8 and 11.
+
+The suite selects a map marker with the keyboard, uses the accessible region filter, opens the profile, retains source/version and dates into the briefing and checks source-line drill-down. The original workflow exercises actual uploads, separate-person report review and exports. The six viewport checks include 390 × 844 mobile. The browser suite was authored in a separate QA context. The implementation lead ran the integrated verification. A separate final reviewer inspected the actual captures and found that mobile filters pushed all KPIs below the first viewport. The phone layout now collapses the filters by default and the browser gate exercises their keyboard-accessible disclosure. Fidelity to the unavailable external reference remains unassessed.

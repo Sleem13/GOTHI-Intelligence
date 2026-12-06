@@ -13,6 +13,12 @@ assert.equal(url, 'http://127.0.0.1:5173')
 const fixture = process.env.QA_FIXTURE
 const scope = JSON.parse(await readFile(path.join(fixture, 'A_scope.json'), 'utf8'))
 assert.equal(scope.synthetic_only, true)
+const nextGeneration = process.env.QA_NEXT_GENERATION === '1'
+const galleryNames = {
+  '01_LOGIN': '01_SIGNATURE_LOGIN',
+  '06_INTELLIGENCE_COPILOT': '10_COPILOT',
+  '08_REPORTING_CENTER': '11_REPORTING',
+}
 const output = process.env.QA_SCREENSHOTS
 if (output) await mkdir(output, { recursive: true })
 const browser = await chromium.launch({ executablePath: process.env.QA_BROWSER, headless: true })
@@ -49,7 +55,10 @@ async function inspect(name, capture = true) {
     const box = await note.boundingBox()
     assert.ok(box && box.y >= 0 && box.y + box.height <= page.viewportSize().height, 'visible provenance: ' + name)
   }
-  if (output && capture) await page.screenshot({ path: path.join(output, name + '.png'), animations: 'disabled' })
+  const filename = nextGeneration ? (galleryNames[name] ?? (name.startsWith('NG-') ? name.slice(3) : undefined)) : name
+  if (output && capture && filename) {
+    await page.screenshot({ path: path.join(output, filename + '.png'), animations: 'disabled' })
+  }
 }
 async function login(role) {
   await page.getByLabel('اسم المستخدم').fill('demo-' + role)
@@ -171,6 +180,7 @@ try {
   assert.equal(await page.getByLabel('كلمة المرور',{exact:true}).getAttribute('type'),'text')
   await button('إخفاء كلمة المرور').click()
   await login('executive')
+  await navigate('الرئيسية')
   await visible(heading('اتجاه الإشغال اليومي'))
   const metric = page.getByRole('region', { name: 'مؤشرات لقطة الأدلة' })
   assert.match(await metric.innerText(), /٧١٫٤٦٪/)
@@ -287,6 +297,7 @@ try {
   }
   await logout()
   await login('executive')
+  await navigate('الرئيسية')
   const picker = page.getByLabel('نسخة التقرير المعتمد')
   await visible(picker)
   const options = await picker.locator('option').evaluateAll(items => items.map(item => item.value))
@@ -299,6 +310,10 @@ try {
   assert.ok(await picker.evaluate(element => document.activeElement === element))
   await logout()
   await verifyStaffControls()
+  if (nextGeneration) {
+    const { commandJourney } = await import('./command-center.mjs')
+    await commandJourney({ page, login, logout, navigate, inspect, button, visible, sizes, desktop })
+  }
   assert.deepEqual(externalRequests,[])
   assert.deepEqual(pageErrors,[])
   assert.deepEqual(issues,[])

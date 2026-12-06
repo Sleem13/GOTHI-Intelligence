@@ -29,3 +29,7 @@ The legacy run API remains available behind staff sessions. SQLite automatically
 The repository keeps `main` as default at Sprint 1 baseline `1570acc8da5793a6e9fca977d8cdfd64e7e497f0`. The develop history includes owner-approved Sprint 2 at merge commit `9c9da20360a92b345dcb1955ad4dbab4e606cf37`. [Repository](https://github.com/Sleem13/GOTHI-Intelligence) · [Sprint 2 merge](https://github.com/Sleem13/GOTHI-Intelligence/pull/1) · [Integrated CI](https://github.com/Sleem13/GOTHI-Intelligence/actions/runs/47537664648)
 
 Keep the demo on loopback and grant permitted synthetic units in the control center before using other accounts for scoped queries. The Copilot job result retains structured audit evidence, while raw questions remain ephemeral. [Sprint 3 release evidence](reviews/SPRINT_03_RELEASE_REPORT.md)
+
+## Next-generation command workspace
+
+Use Python 3.12 and Node 24 with the [existing startup commands](deployment/LOCAL_DEPLOYMENT.md). Provide explicit synthetic facility grants for non-admin accounts. The [Arabic walkthrough](demo/NEXT_GENERATION_DEMO_AR.md) covers the executive landing page; the older dashboard remains reachable from the main navigation. Run the new browser gate with `python -m scripts.rehearse_ui --next-generation --browser PATH_TO_CHROMIUM` after building the frontend.

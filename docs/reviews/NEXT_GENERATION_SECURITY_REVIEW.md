@@ -1,0 +1,5 @@
+# Security review
+
+The review covered authenticated catalog access, the common projection endpoint, snapshot immutability and denial after grant changes. HTTP regressions exercise partial grants, ungranted facility requests, executive restrictions, denied and missing-resource parity, date bounds, frozen report evidence, quality attribution and missing observations. The Copilot handoff preserves the selected run scope. Filtered reports cannot silently expand into a whole-report Copilot question.
+
+Known limits include legacy REST facility isolation, operator-editable storage, no institutional identity federation and a 100-entry catalog limit. The source map is local, and the rehearsal checks for unexpected network requests. The experimental classifier remains disabled. A separate reviewer context contributed to the boundary implementation. A separate final reviewer inspected the implemented server checks and client handoff and independently ran all three command authorization tests. All passed. The review found no material cross-facility numerical disclosure in the new endpoints.

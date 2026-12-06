@@ -19,3 +19,7 @@
 - Keep deterministic mode as the supported default. Record the historical Gemma 3 1B adapter results. The December 2026 audit clarified that the adapter input did not support a valid model language evaluation.
 - Participant-based value measurement and all institutional-readiness controls remain pending. See the [release report](docs/reviews/SPRINT_04_RELEASE_REPORT.md).
 - Prepare the sanitized public source and evidence package for draft review. Stable v0.1.0 still requires owner acceptance.
+
+## Unreleased — synthetic command center
+
+Added an executive landing page, shared analysis filters, server-authorized synthetic facility profiles, an offline Egypt map, and evidence-grounded briefing. The earlier stable release is preserved.

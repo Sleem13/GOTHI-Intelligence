@@ -1,6 +1,6 @@
 # Deterministic executive briefing
 
-The server calculates the selected period and individual facilities with the existing bed-day weighted KPI implementation. The presentation formats this projection into an informational Arabic briefing. The source type, version, period, completeness, applicable alerts, quality availability, tied extremes and synthetic provenance travel with the summary. Source lines identify contributing observations.
+The server calculates the selected period and individual facilities with the existing bed-day weighted KPI implementation. The presentation formats this projection into an informational Arabic briefing. The source type, version, period, completeness, applicable alerts, quality availability, tied extremes among facilities with complete reporting coverage and synthetic provenance travel with the summary. Source lines identify contributing observations.
 
 The comparison uses the immediately preceding interval of equal length within the same source and identical facility scope. It requires complete coverage and defined occupancy for both periods. The difference is in percentage points. The evidence control exposes the earlier interval's lines.
 

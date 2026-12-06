@@ -36,9 +36,13 @@ def prepare(root: Path, accounts: dict[str, str]) -> None:
         with TestClient(app) as author, TestClient(app) as reviewer:
             sign_in(author, "demo-author", accounts["author"])
             for role in ("reviewer", "executive"):
-                check(author.post("/v1/governance/users", json={
+                account = check(author.post("/v1/governance/users", json={
                     "username": "demo-" + role, "password": accounts[role], "role": role,
                 }), 201)
+                if role == "executive":
+                    check(author.put(f"/v1/copilot/facilities/{account['id']}", json={
+                        "facilities": ["DEMO-A", "DEMO-B", "DEMO-C"],
+                    }))
             run = check(author.post("/v1/runs/import", content=fixture.csv_bytes(corrected=True),
                                     headers={"content-type": "text/csv", "x-gothi-import": json.dumps(fixture.metadata)}), 201)
             report = check(author.post("/v1/reports", json={"run_id": run["id"]}), 201)
@@ -78,6 +82,8 @@ def main() -> None:
     parser.add_argument("--browser", default=shutil.which("google-chrome") or shutil.which("chromium"),
                         help="Installed Chromium-family executable, e.g. msedge.exe on Windows.")
     parser.add_argument("--screenshots", type=Path, help="Save validated synthetic screen captures to this directory.")
+    parser.add_argument("--next-generation", action="store_true",
+                        help="Also exercise the command center and capture its twelve-screen gallery.")
     args = parser.parse_args()
     node = shutil.which("node")
     if not args.browser or not Path(args.browser).is_file() or not node:
@@ -103,9 +109,10 @@ def main() -> None:
                       "frontend/vite.config.ts", "--port", "5173", "--strictPort"], env, "http://127.0.0.1:5173")
         browser_env = {**env, **{"QA_" + k: v for k, v in accounts.items()}, "QA_URL": "http://127.0.0.1:5173",
                        "QA_FIXTURE": str(root), "QA_BROWSER": str(Path(args.browser).resolve())}
+        browser_env["QA_NEXT_GENERATION"] = "1" if args.next_generation else "0"
         if args.screenshots:
             browser_env["QA_SCREENSHOTS"] = str(args.screenshots.resolve())
-        subprocess.run([node, "frontend/qa/executive.mjs"], cwd=ROOT, env=browser_env, check=True, timeout=360)
+        subprocess.run([node, "frontend/qa/executive.mjs"], cwd=ROOT, env=browser_env, check=True, timeout=600)
 
 
 if __name__ == "__main__":
