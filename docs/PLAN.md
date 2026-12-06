@@ -78,3 +78,7 @@ Confirm real KPI dictionary, permissions, infrastructure, ownership, security an
 ## Command Center feature branch
 
 Review the six integrated synthetic workspaces on the dedicated branch. Keep stable v0.1.0 intact. Obtain independent final review and owner acceptance before integration.
+
+## Advanced visual milestone · 2026-12-06
+
+Review the specialized dashboards, simulation arithmetic, source scope, responsive and fullscreen behavior and eight synthetic browser captures on the advanced visual branch. Record institutional readiness separately. [Implementation and measurements](design/ADVANCED_VISUAL_INTELLIGENCE.md)

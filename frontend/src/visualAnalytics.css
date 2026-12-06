@@ -1,0 +1,37 @@
+.va-shell {--va-teal:#086c70;--va-line:#c7d8df;--va-pad:1.1rem;display:grid;gap:.75rem;color:#10233d}
+.va-shell[data-compact=true]{--va-pad:.65rem}
+.va-head,.va-panel header,.va-head>div,.va-deck footer {display:flex;align-items:center;gap:.65rem;flex-wrap:wrap}
+.va-head,.va-panel header {justify-content:space-between}
+.va-head h2,.va-panel h3 {margin:0}
+.va-head h2{font-size:1.3rem}
+.va-head button,.va-deck footer button {font:inherit;color:#123346;border:1px solid var(--va-line);border-radius:.35rem;background:white;padding:.35rem .7rem;cursor:pointer}
+.va-head button[aria-pressed=true]{background:#d8eae8}
+.va-head>div>button:last-child{background:#10233d;color:white}
+.va-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
+.va-panel{display:grid;align-content:start;min-width:0;gap:.75rem;padding:var(--va-pad);border:1px solid var(--va-line);background:white;border-radius:.45rem}
+.va-panel h3{font-size:1.05rem}
+.va-panel small,.va-panel dt{color:#405865}
+.va-donut-line {display:flex;gap:clamp(1rem,4vw,4rem);align-items:center}
+.va-donut{width:6rem;height:6rem;flex:none;display:grid;place-items:center;border-radius:50%;background:conic-gradient(#087f83 var(--rate),#dce6e8 0)}
+.va-donut span{display:grid;place-items:center;border-radius:50%;background:white;width:4.5rem;height:4.5rem;font-weight:700;font-size:1.1rem}
+.va-donut-line dl{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:.2rem 1rem}
+.va-donut-line dd{font-weight:700;margin:0}.va-shell .text-button{justify-self:start}
+.va-bars {display:grid;gap:.75rem}.va-bars>div{display:grid;grid-template-columns:minmax(5rem,auto) 1fr auto;align-items:center;gap:.5rem}
+.va-bars i,.va-stack{display:flex;height:.6rem;background:#e6ecef;border-radius:.25rem;overflow:hidden}
+.va-bars b,.va-stack b{background:#087f83}.va-stack em{background:#d4b46c}
+.va-compare{display:grid;gap:.65rem}.va-compare button{font:inherit;text-align:start;cursor:pointer;background:transparent;padding:.4rem;border:0;color:inherit}
+.va-compare span{display:flex;justify-content:space-between}.va-compare i{margin:.3rem 0}
+.va-scatter{width:100%;max-height:200px;direction:ltr}.va-scatter line{stroke:#d5e0e4}.va-scatter circle{fill:#087f83;stroke:#10233d}.va-scatter text{fill:#455d6b;font:9px sans-serif}
+.va-heat{display:grid;grid-template-columns:repeat(auto-fit,minmax(3.25rem,1fr));gap:.3rem;max-height:15rem;overflow:auto}
+.va-heat button{cursor:pointer;font:inherit;display:grid;gap:.2rem;padding:.3rem;border:1px solid #80999f;border-radius:.2rem}
+.va-heat time{font-size:.74rem;direction:ltr}.va-heat b{font-size:.78rem}
+.va-heat-na{background:#f5f6f6;color:#303a3d}.va-heat-0{background:#e9f6f4;color:#183c44}.va-heat-1{background:#abd7cc;color:#12393d}.va-heat-2{background:#37706b;color:#fff}.va-heat-3{background:#08585b;color:#fff}
+.va-matrix {width:100%;border-collapse:collapse;text-align:start}.va-matrix th,.va-matrix td{padding:.55rem;border-bottom:1px solid var(--va-line);text-align:start}.va-matrix thead{background:#edf4f5}
+.va-deck {color:#10233d;background:#f1f5f9;border:none;width:min(75rem,96vw);height:min(56rem,95dvh);max-width:100vw;max-height:100dvh;padding:clamp(.75rem,3vw,2rem);overflow:auto}
+.va-deck::backdrop {background:#10233de6}.va-deck:fullscreen{width:100vw;height:100dvh}
+.va-deck .va-scope{background:#10233d;color:white;border-inline-start:.3rem solid #d4b46c;margin:1rem 0;padding:.8rem}
+.va-deck footer{margin:1rem 0}.va-deck .va-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:760px){.va-grid,.va-deck .va-grid{grid-template-columns:1fr}.va-head{align-items:start}.va-donut{width:5rem;height:5rem}.va-donut span{width:3.9rem;height:3.9rem}.va-panel .table-scroll{overflow:auto}}
+@media print{.va-head button,.va-panel button.text-button,.va-deck,.va-shell input{display:none!important}.va-panel{break-inside:avoid}.va-grid{grid-template-columns:1fr 1fr}.va-donut,.va-bars i,.va-stack,.va-heat button{print-color-adjust:exact}.sidebar,.topline,.cmd-tabs,.cmd-filter,.cmd-filter-toggle,.cmd-tools{display:none!important}}
+
+:fullscreen .va-deck{width:100vw;height:100dvh}.va-deck .va-scatter{max-height:42vh}.va-scope .data-note{color:white}
