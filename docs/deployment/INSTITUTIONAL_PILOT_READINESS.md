@@ -1,6 +1,6 @@
 # Institutional pilot design and gap assessment
 
-**Status: local synthetic evaluation only.** The pilot requires separate institutional approval, infrastructure work, and assurance testing.
+**Institutional pilot: NO-GO.** The release runs as an isolated synthetic evaluation. Supported API transitions protect approved versions from ordinary edits. Privileged database operators can still modify the approved snapshot and the local audit log.
 
 | Domain | Current PoV | Required pilot design and acceptance |
 | --- | --- | --- |
@@ -15,3 +15,13 @@
 | Institutional approvals | Synthetic owner acceptance of earlier sprints | Obtain documented sign-off from leadership, data governance, information security, IT operations and KPI/report owners on scope, data access, definitions and production assurance. |
 
 Sequence the pilot in three gates. First approve the bounded workflow and KPI definitions. Then validate identity, facility isolation, database migration and a restore on synthetic users. Accept a time-limited pilot only after review of audit retention, recovery, performance and incident evidence.
+
+## Future acceptance specifications
+
+1. Resolve the authenticated principal, role, active facility grants and requested resource in one server-side authorization dependency. Apply it before data selection and before report mutations and exports. Require all facilities of a frozen report to be authorized, or create a new authorized version with separate review. Include background Copilot work and grant changes during execution.
+2. Build a route-matrix test for runs and intake, row and issue evidence, alerts, report list and detail, every transition, exports and Copilot. Exercise each role with no, single and multiple grants. Include composite reports, direct ID access, absent/deactivated identities and changed grants. Check both response identifiers and side effects.
+3. At approval, canonicalize the snapshot and store its digest transactionally with version, actor, scope, definition versions and approval event. Verify the stored digest on reads and exports. A mismatch prevents distribution and raises a protected integrity alert. Test edits of metric, source, scope and approval fields.
+4. Write decision and security events to protected append-only storage administered outside the database boundary. Anchor event sequencing or signed checkpoints there and verify reconciliation. Test modification, deletion, reordering and loss of events. Database triggers can supplement operational controls. External anchors are required to detect edits by a privileged database operator.
+5. Rehearse additive PostgreSQL migration in an approved network with role separation and transaction/locking tests, compare row counts and approval digests, exercise encrypted backup and restore, then run controlled cutover and rollback drills. Set and test approved recovery objectives.
+
+[Proposed institutional data mapping](INSTITUTIONAL_DATA_DOMAIN_MAPPING.md)

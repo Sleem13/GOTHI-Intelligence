@@ -1,5 +1,7 @@
 # Sprint 4 release candidate v0.1.0-rc.1
 
+**6 December 2026 addendum.** The original test counts below describe registered-phrase and end-to-end regression. The Gemma measurement describes an experimental transport call without the question, and supports no language classification conclusion. The [rc.2 report](FINAL_RELEASE_REPORT.md) records the independent holdout and remediations.
+
 **Local synthetic PoV: PASS. Institutional pilot: NO-GO.** Recommend the proposed candidate for draft review and a facilitated local synthetic study. Stable release requires final owner acceptance and independent audit review.
 
 ## Integration

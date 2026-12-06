@@ -74,6 +74,7 @@ Before upgrading, back up the existing database. On first startup the applicatio
 | --- | --- |
 | Connection refused / proxy error | Confirm backend health, port match and Vite startup output. |
 | 401 or bootstrap failure | Confirm the workspace path. Use the first account and password for an existing database. |
+| 429 during sign-in | Stop retries and verify credentials. Rehearse all demo logins in advance. Allow the five-minute throttle window to clear or use a fresh synthetic rehearsal workspace. Restarting the same database retains the throttle state. |
 | 403 | Verify selected role, browser origin, CSRF session and Copilot facility grants. Sign in again after restoration. |
 | 429 or transient 503 | Let in-flight work finish, then retry. Avoid running load benchmarks alongside an executive session. |
 | Upload rejected | Use the generated CSV or a single-sheet XLSX with the mapped columns, supported facilities and scope. The manual study workbook has two sheets. |

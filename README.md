@@ -1,10 +1,14 @@
 # GOTHI Intelligence | Proof of Value
 
-GOTHI Intelligence is a local Arabic capacity dashboard with synthetic CSV/XLSX intake, persisted evidence, a versioned KPI registry and human review of Arabic PDF and Excel reports. The bilingual Copilot answers bounded operational questions from authorized evidence. Analytics run deterministically on a CPU. Use synthetic aggregate data exclusively.
+**Governed Institutional Intelligence Platform**
+
+Institutional Analytics, Governed Copilot, Evidence-Based Decision Support.
+
+The local synthetic PoV includes Arabic capacity analytics, a versioned KPI registry, deterministic intent routing, typed tool execution, a bounded runtime, evidence verification, Human-in-the-Loop reporting and role-based governance. Facility grants govern the **Copilot only**. Other REST modules apply role controls and lack comprehensive facility isolation. SQLite files and local audit records remain editable by a privileged database operator.
 
 ## Run locally
 
-The proposed `v0.1.0-rc.1` is a local synthetic PoV. The owner intentionally publishes the sanitized source and evidence on GitHub. [Native setup and recovery](docs/deployment/LOCAL_DEPLOYMENT.md) · [Arabic executive walkthrough](docs/demo/EXECUTIVE_DEMO_SCRIPT_AR.md) · [Release evidence](docs/reviews/SPRINT_04_RELEASE_REPORT.md)
+The proposed `v0.1.0-rc.2` is a local synthetic PoV. The owner intentionally publishes the sanitized source and evidence on GitHub. [Native setup and recovery](docs/deployment/LOCAL_DEPLOYMENT.md) · [Arabic executive walkthrough](docs/demo/EXECUTIVE_DEMO_SCRIPT_AR.md) · [Release evidence](docs/reviews/FINAL_RELEASE_REPORT.md)
 
 Use Python 3.12 and Node.js 24 or a newer supported LTS version. The Python constraints and frontend lockfile record the dependencies used for verification.
 
@@ -61,7 +65,7 @@ The upload contract accepts UTF-8 comma-separated CSV or a plain XLSX file with 
 3. Use the language selector for English. Try a facility comparison, a data quality question or the status of a visible report version. To generate a draft, ask for it and use the separate confirmation button. The existing human review workflow applies.
 4. Staff can open **مركز الوكلاء** to view versioned capabilities and execution history. Admins use the same screen to grant synthetic facilities to other accounts before they query scoped data.
 
-Deterministic classification is the default. Local and explicitly enabled external compatibility adapters receive only allowlisted intent codes and language. [Runtime and provider configuration](docs/architecture/AGENT_RUNTIME.md) · [Tool permissions](docs/security/TOOL_AUTHORIZATION_MATRIX.md)
+The release uses deterministic routing. The experimental classifier is disabled in release configuration because its input includes only candidate codes and language. The historical Gemma transport exercise did not measure model language classification quality. The versioned corpus checks registered-phrase behavior and exact synthetic KPIs. The independent rc.1 holdout found 21/36 strict successes, including 7/16 in-scope questions and 1/6 answerable Egyptian Arabic questions. [Evaluation limits](docs/evaluation/EVALUATION_LIMITATIONS.md) · [Runtime](docs/architecture/AGENT_RUNTIME.md) · [Tool permissions](docs/security/TOOL_AUTHORIZATION_MATRIX.md)
 
 ## API
 
@@ -127,6 +131,6 @@ python -m scripts.evaluate_copilot
 python -m scripts.benchmark_copilot
 ```
 
-Report approvals are local demonstrations. [Roadmap](docs/PLAN.md) · [PoV specification](docs/POV_SPEC.md) · [Architecture decisions](docs/DECISIONS.md) · [Sprint 4 release evidence](docs/reviews/SPRINT_04_RELEASE_REPORT.md)
+Report approvals are local demonstrations. [Roadmap](docs/PLAN.md) · [PoV specification](docs/POV_SPEC.md) · [Architecture decisions](docs/DECISIONS.md) · [Final release evidence](docs/reviews/FINAL_RELEASE_REPORT.md)
 
 Project proposal and technical development — Dr. Muhammad Selim (د. محمد سليم). Supervision — Dr. Mohamed Gamal, Head of Department (د. محمد جمال، رئيس القسم).

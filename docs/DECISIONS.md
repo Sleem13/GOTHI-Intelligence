@@ -5,7 +5,7 @@
 - **ADR-018 — Public source publication.** The owner intentionally publishes vetted synthetic source and evidence in the public GitHub repository. Public application hosting, institutional data access and stable release approval require separate authorization. This supersedes the private repository requirement in ADR-003. [Standing authorization](../AGENTS.md)
 - **Local demo isolation.** Use a fresh operator-only synthetic workspace with the standard authenticated loopback app and explicitly select the deterministic classifier.
 - **Recovery.** Use consistent SQLite snapshots with version, required-table, consistency and relationship checks. Restore to a fresh database and revoke copied sessions. Require an infrastructure design for encrypted backup and tamper-resistant audit.
-- **Classifier selection.** Keep deterministic mode. The installed 1B model failed to produce usable output at the measured budgets. [Live evaluation](evaluation/LOCAL_LLM_BENCHMARK.md)
+- **Classifier selection.** Use deterministic mode in release configuration. The experimental transport accepted only intent codes and language, so the historical response test does not establish model language quality. [Evaluation limitations](evaluation/EVALUATION_LIMITATIONS.md)
 - **Business evidence.** Run a staged anonymous counterbalanced study with the same source corrections and separate review in both arms. The 50% time reduction target remains a hypothesis. [Study protocol](evaluation/BUSINESS_POV_STUDY.md)
 
 ## Earlier decisions

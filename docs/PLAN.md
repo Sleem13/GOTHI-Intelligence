@@ -2,7 +2,7 @@
 
 ## Sprint 4 candidate
 
-The executive `v0.1.0-rc.1` candidate adds a refined Arabic workflow, native synthetic demo, validated backup and restore, live local classifier evaluation and a runnable paired study. Keep the facility and date intake limits. Sprint 4 is feature-frozen. Stable release requires owner acceptance. Institutional security and operating design need separate authorization. [Release evidence](reviews/SPRINT_04_RELEASE_REPORT.md) · [Pilot design](deployment/INSTITUTIONAL_PILOT_READINESS.md)
+The executive `v0.1.0-rc.2` candidate retains the Arabic workflow, native synthetic demo, backup and restore, and runnable paired study. Feature-freeze hardening corrects evaluation claims, disables the experimental classifier, and limits unsupported answers. Keep the facility and date intake limits. Stable release requires owner acceptance. Institutional security and operating design need separate authorization. [Release evidence](reviews/FINAL_RELEASE_REPORT.md) · [Pilot design](deployment/INSTITUTIONAL_PILOT_READINESS.md) · [Institutional data domains](deployment/INSTITUTIONAL_DATA_DOMAIN_MAPPING.md)
 
 ## Seed (implemented)
 - [x] deterministic synthetic demo (3 fictional units × 90 days)

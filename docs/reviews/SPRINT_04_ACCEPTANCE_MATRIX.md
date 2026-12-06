@@ -1,5 +1,7 @@
 # Sprint 4 acceptance matrix
 
+**6 December 2026 addendum.** The historical model row refers to responses from a transport diagnostic that omitted the question. The [final release matrix](FINAL_RELEASE_ACCEPTANCE_MATRIX.md) governs rc.2.
+
 | Requirement | Outcome | Evidence |
 | --- | --- | --- |
 | Owner-approved Sprint 3 integration | Verified | PR #2 exact head merged into develop with history preserved and integrated CI green. |

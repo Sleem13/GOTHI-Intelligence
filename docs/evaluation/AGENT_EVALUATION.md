@@ -1,5 +1,7 @@
 # Copilot evaluation
 
+**6 December 2026 addendum.** These are registered-phrase and end-to-end regression results. All 76 routing cases contain registered phrases. The independent rc.1 holdout found 21/36 strict, 7/16 in-scope and 1/6 answerable Egyptian Arabic. See the [evaluation limitations and scoring definitions](EVALUATION_LIMITATIONS.md).
+
 Run the synthetic API corpus from the repository root with `python -m scripts.evaluate_copilot`. Fixtures and independent expected results are in [the versioned corpus](../../tests/fixtures/copilot_eval.json). The script initializes a disposable database and generates short-lived test credentials. It checks exact numerators, denominators, KPI rates, dates, source references and blocked actions.
 
 | Measure | Result |

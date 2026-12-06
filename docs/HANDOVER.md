@@ -1,12 +1,12 @@
 # GOTHI Intelligence handover
 
-## Sprint 4 release candidate
+## Sprint 4 feature-freeze hardening
 
-The `develop` baseline is the owner-approved Sprint 3 integration at `9c444e96e57808846f53067cf159ff0ebb36e622`. Review the proposed `v0.1.0-rc.1` on `feature/sprint-04-executive-pov` in the owner-authorized public source repository. Verify the exact candidate head in the GitHub review before stable release acceptance. [Candidate branch](https://github.com/Sleem13/GOTHI-Intelligence/tree/feature/sprint-04-executive-pov) · [Candidate CI](https://github.com/Sleem13/GOTHI-Intelligence/actions?query=branch%3Afeature%2Fsprint-04-executive-pov) · [Sprint 3 integration](https://github.com/Sleem13/GOTHI-Intelligence/pull/2) · [Owner policy](../AGENTS.md)
+The `develop` baseline is the owner-approved Sprint 3 integration at `9c444e96e57808846f53067cf159ff0ebb36e622`. Review proposed `v0.1.0-rc.2` in draft PR #3. The local application uses the deterministic router, and the human study is pending. Verify the exact candidate head before stable release acceptance. [Draft PR](https://github.com/Sleem13/GOTHI-Intelligence/pull/3) · [Audit response](reviews/FINAL_AUDIT_RESPONSE.md) · [Final release evidence](reviews/FINAL_RELEASE_REPORT.md) · [Owner policy](../AGENTS.md)
 
 Use `scripts/executive_demo.py` for isolated setup, demo launch and checked SQLite snapshots. It supports online backup and invalidates saved sessions on restore. Use `scripts/pov_fixtures.py` and `scripts/pov_study.py` for the staged paired exercise and anonymous analysis. `scripts/benchmark_executive_pov.py` and `scripts/benchmark_local_classifier.py` reproduce the measured API workload and live local classifier evaluation. API paths are unchanged. [API reference](../README.md#api) · [Native startup](deployment/LOCAL_DEPLOYMENT.md) · [Arabic walkthrough](demo/EXECUTIVE_DEMO_SCRIPT_AR.md) · [Release report](reviews/SPRINT_04_RELEASE_REPORT.md)
 
-Next, schedule a facilitated paired synthetic study and capture real observations. Commission the [pilot prerequisites](deployment/INSTITUTIONAL_PILOT_READINESS.md) with the relevant institutional owners. Use deterministic mode for the demo and keep it on loopback.
+Before the demo use fresh synthetic accounts, rehearse their logins, and use `A_corrected.csv` for approval. Keep the demo on loopback. The next owner decisions are stable release acceptance, rights and licensing. The [pilot prerequisites](deployment/INSTITUTIONAL_PILOT_READINESS.md) and [proposed institutional mapping](deployment/INSTITUTIONAL_DATA_DOMAIN_MAPPING.md) apply to separately authorized work. [Owner decisions](reviews/OWNER_PUBLICATION_DECISIONS.md)
 
 This local Arabic proof of value uses synthetic aggregate data exclusively. Follow the [README startup and demo instructions](../README.md) and the [approval workflow](workflows/REPORT_APPROVAL.md) for the exact sequence.
 
