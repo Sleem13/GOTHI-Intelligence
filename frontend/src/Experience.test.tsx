@@ -21,7 +21,7 @@ it('toggles password visibility without submitting or losing the entered value',
 })
 
 it('retains accessible navigation and role-limited profile controls in the compact rail', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => Response.json([])))
+  vi.stubGlobal('fetch', vi.fn(async (path:string) => Response.json(path==='/v1/command/catalog'?{runs:[],reports:[],facilities:[]}:[])))
   const user = userEvent.setup()
   render(<Workspace session={{ csrf: 'test', user: { id: 'viewer', username: 'demo-executive', role: 'executive', active: true } }} signOut={vi.fn()}/>)
   await user.click(screen.getByRole('button', { name: 'طي القائمة' }))

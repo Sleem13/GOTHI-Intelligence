@@ -20,6 +20,7 @@ from .contracts import (
     QualityIssue, RowEvidence, RunDetail, RunSummary, UnitDayGap,
 )
 from .core import analyze, synthetic_rows
+from .command_api import router as command_router
 from .agent_api import router as copilot_router
 from .agent_provider import Provider, configured_provider
 from .agent_runtime import AgentRuntime
@@ -221,6 +222,7 @@ def create_app(db_path: Path | None = None, *, provider: Provider | None = None)
     def list_gaps(run_id: UUID, _: Staff, limit: Limit = 20, offset: Offset = 0) -> Page[UnitDayGap]:
         return runs.evidence(run_id, "gap", UnitDayGap, limit, offset)
 
+    application.include_router(command_router(runs))
     application.include_router(router(runs, identity))
     application.include_router(copilot_router(AgentRuntime(runs, provider if provider is not None else configured_provider())))
     return application

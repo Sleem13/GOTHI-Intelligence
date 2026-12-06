@@ -41,6 +41,7 @@ class Group(Contract):
 
 
 class Snapshot(Contract):
+    observations: tuple[RowEvidence, ...] | None = None
     run: RunSummary
     definitions: tuple[Definition, ...]
     period: Group
@@ -93,7 +94,7 @@ def snapshot_run(db: sqlite3.Connection, run_id: UUID) -> Snapshot:
     follow_up = ("راجع السجلات المعزولة وأيام الوحدات الناقصة وفق الأدلة.",) if issues or gaps else (
         "راجع نطاق التحليل ومصدر البيانات قبل استخدام المسودة.",)
     return Snapshot(
-        run=run, definitions=registry(policy),
+        run=run, observations=rows, definitions=registry(policy),
         period=Group(key="period", start=scope.start, end=scope.end, metrics=stored_metrics,
                      source_lines=tuple(row.line for row in rows)),
         facilities=tuple(group(unit, scope.start, scope.end, by_unit[unit], days, unit)
@@ -153,7 +154,7 @@ class Reports:
                    WHERE report_id=? AND version=? ORDER BY id""", (report_id, version),
             ).fetchall()
             policy = load_policy(db)
-        return {**info.model_dump(), "snapshot": snapshot.model_dump(mode="json"),
+        return {**info.model_dump(), "snapshot": snapshot.model_dump(mode="json", exclude={"observations"}),
                 "evidence_sha256": sha256(raw.encode()).hexdigest(),
                 "blocking": blocking_issues(snapshot, policy) if info.status not in RELEASED else {},
                 "decisions": [{"actor": item[0], "at": item[1], "status": item[2], "comment": item[3]} for item in decisions]}

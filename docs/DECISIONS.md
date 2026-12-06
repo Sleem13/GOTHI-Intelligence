@@ -30,3 +30,7 @@
 - ADR-015: Use a closed typed Python agent registry and additive SQLite migration. Validate actor, scope, planned tools and evidence at the API and tool boundaries. Store a cooperative job lease and an audit summary without raw questions.
 - ADR-016: Allow optional classification through a configured OpenAI-compatible endpoint over fixed intent codes. Preserve authoritative deterministic analytics, templates and verification, and require explicit confirmation for draft creation. [Runtime](architecture/AGENT_RUNTIME.md)
 - ADR-017: Keep the supported upload contract capped at three fictional facilities and 90 days. Run larger fixtures in the separate internal benchmark using independent formula-based oracles.
+
+## Command workspace projection
+
+Use one authenticated server projection for registry-driven analysis, profiles, map indicators, comparisons and briefing. Store optional observations in new report snapshots to support immutable filtered views. Preserve older versions and withhold unavailable intersections. Bundle the map outline locally.

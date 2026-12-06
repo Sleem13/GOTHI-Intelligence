@@ -11,6 +11,7 @@ import { EvidenceDrawer } from './EvidenceDrawer'
 import { Icon, Failure, IssueTable, Status, Table } from './ui'
 import { useResource } from './useResource'
 
+import type { CommandContext } from './commandContext'
 type Turn = { question: string; run: Execution }
 const labels = (language: Language) => (ar: string, en: string) => language === 'ar' ? ar : en
 const refKey = (ref: Reference) => ref.report_id ? ref.report_id + '/' + ref.report_version : ref.run_id
@@ -101,24 +102,27 @@ function Evidence({ fact, execution, language }: { fact: Fact; execution: string
   </div>
 }
 
-export function Copilot({ role, initialQuestion = '', initialRun }: { role: Role; initialQuestion?: string; initialRun?: string }) {
+export function Copilot({ role, initialQuestion = '', initialRun, context }: { role: Role; initialQuestion?: string; initialRun?: string; context?: CommandContext }) {
   const catalog = useResource(getCatalog)
   if (catalog.loading) return <Status>جارٍ تحميل النطاق المصرح به…</Status>
   if (catalog.error) return <Failure retry={catalog.retry}>{catalog.error}</Failure>
   const runs = catalog.data?.runs ?? []
-  return <Conversation role={role} initialQuestion={initialQuestion} options={[...runs, ...(catalog.data?.reports ?? [])]}
-    initial={runs.find(run => run.run_id === initialRun)}/>
+  const options=[...runs,...(catalog.data?.reports??[])]
+  const initial=context?options.find(r=>(r.report_id?'report:'+r.report_id+':'+r.report_version:'run:'+r.run_id)===context.source):runs.find(run=>run.run_id===initialRun)
+  if(context && (!initial || (context.facility && !initial.facilities.some(f=>f===context.facility))))return <Status>النطاق المحدد غير متاح للمساعد.</Status>
+  return <Conversation context={context} role={role} initialQuestion={initialQuestion} options={[...runs, ...(catalog.data?.reports ?? [])]}
+    initial={initial}/>
 }
 
-function Conversation({ role, initialQuestion, options, initial }: {
-  role: Role; initialQuestion: string; options: Reference[]; initial?: Reference
+function Conversation({ role, initialQuestion, options, initial, context }: {
+  role: Role; initialQuestion: string; options: Reference[]; initial?: Reference; context?: CommandContext
 }) {
   const [language, setLanguage] = useState<Language>('ar')
   const [question, setQuestion] = useState(initialQuestion)
   const [selected, setSelected] = useState(initial ? refKey(initial) : '')
-  const [facilities, setFacilities] = useState<Unit[]>(initial?.facilities ?? [])
-  const [start, setStart] = useState(initial?.start ?? '')
-  const [end, setEnd] = useState(initial?.end ?? '')
+  const [facilities, setFacilities] = useState<Unit[]>(context?.facility ? (initial?.facilities??[]).filter(f=>f===context.facility) : initial?.facilities ?? [])
+  const [start, setStart] = useState(context?.start || initial?.start || '')
+  const [end, setEnd] = useState(context?.end || initial?.end || '')
   const [turns, setTurns] = useState<Turn[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()

@@ -8,7 +8,7 @@ import { dateTime, Dates, Failure, Icon, IssueTable, n, pct, Status, Table, valu
 import { FacilityComparison, OccupancyTrend } from './ReportCharts'
 import { useResource } from './useResource'
 
-const versionKey = (version: Version) => `${version.report_id}/${version.version}`
+const versionKey = (version: Pick<Version,"report_id"|"version">) => `${version.report_id}/${version.version}`
 
 export function SummaryCards({ group }: { group: Group }) {
   const { metrics } = group
@@ -93,11 +93,11 @@ export function ReportEvidence({ report, executive = false }: { report: Report; 
   </>
 }
 
-export function Reporting({ user, queue, runs, currentRun }: {
-  user: User; queue: boolean; runs: RunSummary[]; currentRun?: string
+export function Reporting({ user, queue, runs, currentRun, initialVersion }: {
+  user: User; queue: boolean; runs: RunSummary[]; currentRun?: string; initialVersion?: Pick<Version,"report_id"|"version">
 }) {
   const [offset, setOffset] = useState(0)
-  const [selected, setSelected] = useState<Version>()
+  const [selected, setSelected] = useState<Pick<Version,"report_id"|"version">|undefined>(initialVersion)
   const [runId, setRunId] = useState(currentRun ?? '')
   const [comment, setComment] = useState('')
   const [busy, setBusy] = useState(false)
