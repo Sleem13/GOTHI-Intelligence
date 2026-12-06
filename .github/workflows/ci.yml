@@ -56,4 +56,4 @@ jobs:
         working-directory: .
         run: |
           python -m pip install -r requirements-dev.txt
-          python -m scripts.rehearse_ui --next-generation --browser "$(command -v google-chrome)"
+          python -m scripts.rehearse_ui --visual --browser "$(command -v google-chrome)"

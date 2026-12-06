@@ -70,6 +70,7 @@ export function AgentControl({ role }: { role: Role }) {
   const [notice, setNotice] = useState<string>()
   const load = useCallback((signal: AbortSignal) => listExecutions(offset, role === 'admin', signal), [offset, role])
   const history = useResource(load)
+  const visibleRuns = history.data ?? []
   async function cancel(id: string) {
     setBusy(id); setError(undefined); setNotice(undefined)
     try { await cancelExecution(id); history.retry(); setNotice('أُلغي التنفيذ.') }
@@ -99,6 +100,11 @@ export function AgentControl({ role }: { role: Role }) {
       {error && <Failure>{error}</Failure>}
       {notice && <p className="notice success" role="status">{notice}</p>}
       {history.data?.length === 0 && <Status>لا توجد تنفيذات في هذه الصفحة.</Status>}
+      {!!history.data?.length && <section className="ops-outcome"><h3>نتائج التنفيذ في الصفحة الحالية</h3>
+        {Object.entries(stateLabels).map(([state,labels])=>{
+          const count=visibleRuns.filter(run=>run.state===state).length
+          return count>0&&<div key={state}><span>{labels[0]}</span><meter min={0} max={visibleRuns.length} value={count} aria-label={labels[0]}/><b>{n(count)}</b></div>
+        })}</section>}
       {!!history.data?.length && <Table label="سجل التنفيذ" headers={['وقت التنفيذ', 'الحالة', 'مدة التنفيذ', 'الأدلة والتفاصيل', 'الإجراء']}>
         {history.data.map(run => <tr key={run.id}><td>{dateTime(run.created_at)}<div><bdi>{run.id.slice(0, 8)}</bdi></div></td>
           <td><span className="state-badge" data-state={run.state}>{stateLabels[run.state][0]}</span></td>

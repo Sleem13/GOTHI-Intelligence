@@ -34,3 +34,7 @@
 ## Command workspace projection
 
 Use one authenticated server projection for registry-driven analysis, profiles, map indicators, comparisons and briefing. Store optional observations in new report snapshots to support immutable filtered views. Preserve older versions and withhold unavailable intersections. Bundle the map outline locally.
+
+## Scoped dashboards and capacity simulation · 2026-12-06
+
+Use the existing command projection for visual comparisons. Keep simulation inputs in the current component and source access on the server. Use a lazy local chart module with accessible text equivalents. Retain the approval workflow for official output. [Visual rationale](design/ADVANCED_VISUAL_INTELLIGENCE.md)
