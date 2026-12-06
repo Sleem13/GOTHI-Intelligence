@@ -137,7 +137,7 @@ export function Workspace({ session, signOut }: { session: Session; signOut: () 
     <aside className="sidebar" data-expanded={navOpen}>
       <div className="sidebar-header">
         <div className="brand">
-          <span className="brand-icon"><Icon name="brand"/></span>
+          <span className="brand-icon"><img className="gothi-emblem" src="/gothi-emblem.png" alt="شعار الهيئة العامة للمستشفيات والمعاهد التعليمية" width="48" height="48"/></span>
           <div><strong lang="en" dir="ltr">GOTHI Intelligence</strong><span>التحليل المؤسسي</span></div>
         </div>
         <button type="button" className="nav-toggle" aria-controls="workspace-nav" aria-expanded={navOpen}

@@ -1,6 +1,6 @@
 # Advanced visual intelligence
 
-The executive command center reads the authenticated command projection. Capacity, facility performance, geography, quality and briefings share its facility grants, selected period and source revision. Reporting uses the existing review state machine. Operations shows counts from the authorized execution history. Their provenance stays visible in presentation mode. The supplied attachment folders contain text briefs. The accepted RTL interface, local Arabic typeface and executive gallery served as the visual baseline.
+The executive command center reads the authenticated command projection. Capacity, facility performance, geography, quality and briefings share its facility grants, selected period and source revision. Reporting uses the existing review state machine. Operations shows counts from the authorized execution history. Their provenance stays visible in presentation mode. The login, sidebar and favicon use the owner-provided 447 × 447 emblem. It is served locally (329,567 bytes) with no embedded metadata. The existing RTL interface, local Arabic typeface and executive gallery supplied the layout baseline.
 
 ## Chart inventory
 
@@ -30,16 +30,16 @@ python -m scripts.benchmark_executive_pov --repetitions 10
 python -m scripts.rehearse_ui --visual --ui-port 4173 --browser "<local Chromium executable>" --screenshots docs/demo/SCREENSHOTS/ADVANCED_ANALYTICS
 ```
 
-Windows 11, Python 3.12.10, SQLite 3.49.1, four logical CPUs. The Windows Edge rehearsal passed 16 executive steps, six viewport sizes, 42 automated axe checks, PDF/XLSX signature checks and recorded zero page errors. The visual journey checked actual fullscreen entry/exit, keyboard slide navigation, saved density, cross-filtering and simulation arithmetic. 22 frontend unit tests passed. Automated scanning does not establish screen-reader usability. [Eight application captures](../demo/SCREENSHOTS/ADVANCED_ANALYTICS/README.md)
+Windows 11, Python 3.12.10, SQLite 3.49.1, four logical CPUs. The Windows Edge rehearsal passed 16 executive steps, six viewport sizes, 42 automated axe checks, PDF/XLSX signature checks and recorded zero page errors. The visual journey checked actual fullscreen entry/exit, keyboard slide navigation, saved density, cross-filtering and simulation arithmetic. 22 frontend unit tests passed. Automated scanning does not establish screen-reader usability. [Nine application captures](../demo/SCREENSHOTS/ADVANCED_ANALYTICS/README.md)
 
 | Synthetic measurement | Observed result |
 | --- | --- |
 | 100 warm serial authenticated command views via in-process TestClient | 3.297 s total, 30.33 requests/s, p50 30.691 ms, p95 47.456 ms; peak process working set 151,355,392 bytes |
 | 10 corrected executive workflows, including exports | p50 1,759.851 ms, p95 1,929.785 ms; peak process working set across the complete benchmark 175,214,592 bytes |
 | Burst of 8 Copilot requests with 4 workers | 3 accepted, 5 HTTP 429 responses, 0 unexpected errors |
-| Initial JavaScript, Vite gzip estimate | 95.11 kB baseline, 95.96 kB candidate |
-| Initial CSS, Vite gzip estimate | 7.86 kB baseline, 8.01 kB candidate |
-| Lazy visual JavaScript and CSS | 3.31 kB and 1.42 kB respectively |
+| Initial JavaScript, Vite gzip estimate | 95.11 kB baseline, 96.13 kB candidate |
+| Initial CSS, Vite gzip estimate | 7.86 kB baseline, 8.07 kB candidate |
+| Lazy visual JavaScript and CSS | 3.34 kB and 1.46 kB respectively |
 
 These measurements use one local synthetic fixture and include in-process request serialization. The rehearsal checks local browser interaction. Neither estimates institutional production capacity. The visual milestone is proposed for synthetic acceptance. Shared authorization, infrastructure qualification, independent institutional assessment and pilot approval have separate gates.
 

@@ -185,7 +185,9 @@ tbody tr:hover {background: #f7fafb}
 .visibility {position: absolute; inset-inline-end: .3rem; bottom: .25rem; min-height: 34px; padding-inline: .65rem; border: 0; background: #f1f6f7; color: var(--teal-text); border-radius: 5px; font-size: .82rem}
 .login-brand {background: var(--navy); color: white; display: flex; flex-direction: column; justify-content: space-between; gap: 3rem; min-height: 31rem; padding: clamp(2rem,4.6vw,4.75rem); border-block-start: 3px solid var(--gold)}
 .signature {direction: ltr; justify-content: flex-start; font-size: 1.55rem; font-weight: 600}
-.signature svg {color: var(--gold); width: 34px; height: 34px}
+.gothi-emblem {display:block;width:100%;height:100%;border-radius:50%;object-fit:contain}
+.brand .brand-icon {border:0;background:transparent;flex-shrink:0}
+.signature .gothi-emblem {width:clamp(2.6rem,4vw,3.5rem);height:auto;aspect-ratio:1}
 .login-brand h2 {font-size: clamp(1.75rem,3.2vw,2.65rem); line-height: 1.45; max-width: 18ch}
 .login-brand p {color: #d3e1e6; font-family: 'Segoe UI',sans-serif}
 .login-brand h2+p {margin-top: .8rem; font-size: .96rem}

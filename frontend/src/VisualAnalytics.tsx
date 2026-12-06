@@ -43,6 +43,7 @@ function Capacity({data,filter,inspect}:Props) {
     </Panel>
     <Panel name="محاكاة السعة" insight="سيناريو محلي مستقل عن التقرير">
       <label className="field">تعديل أيام الأسرة المتاحة<input type="number" step="1" min={beds===null?undefined:-beds} max="999999999" value={delta} onChange={e=>setDelta(e.target.value)}/></label>
+      <p className="va-print-note">تعديل أيام الأسرة المتاحة · {validDelta?n(Number(delta)):'غير متاح'}</p>
       <p aria-live="polite">الإشغال الافتراضي <strong>{pct(hypothetical)}</strong></p>
       {hypothetical===null&&<small>يلزم عدد صحيح وسعة موجبة تغطي الإشغال المسجل.</small>}
     </Panel>
@@ -110,6 +111,7 @@ export function VisualAnalytics(props:Props) {
       <button onClick={()=>window.print()}>طباعة اللوحة</button>
       <button onClick={present}>عرض تقديمي</button>
     </div></header>
+    <p className="va-print-note">مصدر البيانات · مجموعة توضيحية لأغراض العرض</p>
     <Charts {...props}/>
     <dialog ref={dlg} className="va-deck" aria-label="العرض التقديمي" onClose={()=>{setPresentation(false);leaveFullscreen()}}
       onKeyDown={e=>{if((e.target as HTMLElement).matches('input,select,textarea'))return

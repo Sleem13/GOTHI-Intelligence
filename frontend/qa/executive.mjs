@@ -56,7 +56,7 @@ async function inspect(name, capture = true) {
     const box = await note.boundingBox()
     assert.ok(box && box.y >= 0 && box.y + box.height <= page.viewportSize().height, 'visible provenance: ' + name)
   }
-  const visualNames = {'NG-02_COMMAND_CENTER':'01_EXECUTIVE','NG-05_GEOGRAPHIC_INTELLIGENCE':'04_GEOGRAPHY','09_APPROVAL_WORKFLOW':'06_APPROVAL','10_INTELLIGENT_OPERATIONS':'07_OPERATIONS'}
+  const visualNames = {'01_LOGIN':'00_LOGIN','NG-02_COMMAND_CENTER':'01_EXECUTIVE','NG-05_GEOGRAPHIC_INTELLIGENCE':'04_GEOGRAPHY','09_APPROVAL_WORKFLOW':'06_APPROVAL','10_INTELLIGENT_OPERATIONS':'07_OPERATIONS'}
   const filename = visual ? (name.startsWith('VIS-')?name.slice(4):visualNames[name]) : nextGeneration ? (galleryNames[name] ?? (name.startsWith('NG-') ? name.slice(3) : undefined)) : name
   if (output && capture && filename) {
     await page.screenshot({ path: path.join(output, filename + '.png'), animations: 'disabled' })
@@ -147,6 +147,7 @@ async function verifyStaffControls() {
   await navigate('التحليلات والمؤشرات')
   await page.locator('.definition-row summary').first().click()
   await visible(page.locator('.definition-row[open] dl'))
+  await page.locator('.brand .gothi-emblem').evaluate(image=>image.decode())
   await navigate('الرئيسية')
   await button('تحميل مجموعة العرض').click()
   await visible(page.getByText('seed-v1', { exact: true }))
@@ -177,6 +178,7 @@ async function verifyStaffControls() {
 try {
   await page.goto(url)
   await visible(heading('تسجيل الدخول'))
+  await page.locator('.signature .gothi-emblem').evaluate(image=>image.decode())
   await inspect('01_LOGIN')
   await button('إظهار كلمة المرور').click()
   assert.equal(await page.getByLabel('كلمة المرور',{exact:true}).getAttribute('type'),'text')

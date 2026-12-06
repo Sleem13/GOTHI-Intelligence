@@ -32,6 +32,7 @@
 .va-deck .va-scope{background:#10233d;color:white;border-inline-start:.3rem solid #d4b46c;margin:1rem 0;padding:.8rem}
 .va-deck footer{margin:1rem 0}.va-deck .va-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:760px){.va-grid,.va-deck .va-grid{grid-template-columns:1fr}.va-head{align-items:start}.va-donut{width:5rem;height:5rem}.va-donut span{width:3.9rem;height:3.9rem}.va-panel .table-scroll{overflow:auto}}
-@media print{.va-head button,.va-panel button.text-button,.va-deck,.va-shell input{display:none!important}.va-panel{break-inside:avoid}.va-grid{grid-template-columns:1fr 1fr}.va-donut,.va-bars i,.va-stack,.va-heat button{print-color-adjust:exact}.sidebar,.topline,.cmd-tabs,.cmd-filter,.cmd-filter-toggle,.cmd-tools{display:none!important}}
+.va-print-note{display:none}
+@media print{body:has(.va-shell) .shell{display:block}.va-print-note{display:block}.va-head button,.va-panel button.text-button,.va-deck,.va-shell input{display:none!important}.va-panel{break-inside:avoid}.va-grid{grid-template-columns:1fr 1fr}.va-donut,.va-bars i,.va-stack,.va-heat button{print-color-adjust:exact}body:has(.va-shell) :is(.sidebar,.topline,.cmd-tabs,.cmd-filter,.cmd-filter-toggle,.cmd-tools){display:none!important}}
 
 :fullscreen .va-deck{width:100vw;height:100dvh}.va-deck .va-scatter{max-height:42vh}.va-scope .data-note{color:white}
