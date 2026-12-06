@@ -1,0 +1,287 @@
+/* Shared executive surfaces. Direction follows the document or the Copilot language. */
+:root {
+  font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
+  --navy: #102737;
+  --teal: #087f83;
+  --teal-text: #08676a;
+  --gold: #d4b46c;
+  --canvas: #f4f7fa;
+  --white: #fff;
+  --border: #d8e2e7;
+  --muted: #526773;
+  --secondary: #64748b;
+  --success: #175c49;
+  --warning: #714d0d;
+  --error: #88252e;
+  --info: #1b5268;
+  --selected: #d3efeb;
+  --focus: #006e99;
+  --disabled: #596971;
+  --radius: 12px;
+  --elevation: 0 12px 36px #10273714;
+  --s1: .5rem;
+  --s2: 1rem;
+  --s3: 1.5rem;
+  --s4: 2rem;
+  --body-size: 1rem;
+  --small: .85rem;
+  background: var(--canvas);
+  font-size: 16px;
+  line-height: 1.65;
+}
+body {background: var(--canvas)}
+input, textarea, select, button {font: inherit}
+h1, h2, h3, strong, b, button, summary {font-weight: 600}
+h1 {font-size: clamp(1.7rem,2.5vw,2.35rem); line-height: 1.35; letter-spacing: -.015em}
+h2 {font-size: 1.17rem; line-height: 1.5}
+:focus-visible {outline: 3px solid var(--focus); outline-offset: 3px}
+button:disabled {color: var(--disabled); background: #e5ebee; border-color: #d4dee3; opacity: 1}
+input, select, textarea {accent-color: var(--teal)}
+.field :is(input,select,textarea) {border-color: #83969f; font-size: .94rem; min-height: 42px}
+.field {font-size: .91rem}
+.button {border-radius: 7px; font-weight: 600; min-height: 42px; font-size: .92rem}
+.button.primary {background: var(--teal-text)}
+.button.primary:disabled {color: var(--disabled); background: #e5ebee}
+.button.secondary {border-color: #b4c3cb}
+.shell {grid-template-columns: 252px minmax(0,1fr)}
+.sidebar {position: sticky; align-self: start; inset-block-start: 0; height: 100dvh; overflow-y: auto; padding: 1.55rem 1rem 1rem; gap: 1.15rem}
+.sidebar-header {display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding-block-end: 1.3rem; border-block-end: 1px solid #38515f}
+.brand-icon {background: transparent; color: var(--gold); border: 1px solid #778875; border-radius: 8px}
+.brand strong,.signature bdi {font-family: 'Segoe UI',sans-serif; letter-spacing: -.035em}
+.brand strong {font-size: 1.12rem}
+.brand div span {margin-block-start: .1rem; color: #b7c8cf; font-size: .82rem}
+.sidebar nav {gap: 1rem}
+.nav-section {display: grid; gap: 2px}
+.nav-label {color: #aec0ca; font-size: .77rem; padding-inline: .8rem; margin-block-end: .18rem}
+.sidebar nav button {font-weight: 600; min-height: 38px; padding: .42rem .75rem; border-radius: 6px}
+.sidebar nav button svg {width: 17px; height: 17px}
+.sidebar nav button[aria-current] {background: var(--selected); color: var(--navy); box-shadow: none; border-color: transparent}
+.sidebar-footer {color: #b7c8cf}
+.nav-toggle {display: none}
+.shell[data-compact="true"] {grid-template-columns: 76px minmax(0,1fr)}
+.shell[data-compact="true"] .sidebar :is(.brand div,.nav-label,nav button span,.sidebar-footer) {display: none}
+.shell[data-compact="true"] .sidebar nav button {justify-content: center}
+.shell[data-compact="true"] .sidebar-header {justify-content: center}
+.topline {position: relative; z-index: 2; min-height: 66px; justify-content: space-between; padding: .5rem clamp(1rem,3vw,3rem)}
+.breadcrumb, .profile summary, .quick-questions, .data-note, .signature, .plot-readout {display: flex; align-items: center; gap: .65rem}
+.breadcrumb {color: var(--muted); font-size: .88rem}
+.breadcrumb > svg {width: 13px}
+.breadcrumb strong {color: var(--navy)}
+.rail-toggle,.nav-toggle {background: transparent; color: inherit; border: 1px solid var(--border); border-radius: 6px; min-height: 36px; min-width: 36px; align-items: center; justify-content: center}
+.rail-toggle {display: inline-flex}
+.profile {position: relative}
+.profile summary {list-style: none; font-size: .86rem; line-height: 1.25}
+.profile summary::-webkit-details-marker {display:none}
+.profile summary>svg {width: 14px}
+.profile small {display: block; color: var(--muted); margin-top: .2rem}
+.avatar,.login-lock {display: inline-grid; place-items: center; border-radius: 50%; background: #e2f1ee; color: var(--teal-text); width: 38px; height: 38px}
+.profile>div {position: absolute; inset-inline-end: 0; inset-block-start: calc(100% + .5rem); padding: .6rem; background: white; box-shadow: var(--elevation); border: 1px solid var(--border); border-radius: 8px}
+.profile button {min-width: 8rem}
+.main-content {max-width: 1560px; padding: clamp(1rem,2vw,2rem) clamp(1rem,3vw,3rem) var(--s4); gap: 1.1rem; grid-template-columns: minmax(0,1fr)}
+.intro {align-items: center; padding: 0}
+.intro p {margin-block-start: .3rem}
+.data-note {width: fit-content; margin-top: .35rem; color: var(--muted); font-size: .78rem}
+.data-note svg {width: 14px; height: 14px}
+.panel {border-color: var(--border); box-shadow: 0 1px 3px #10273705; border-radius: var(--radius)}
+.detail-panel {padding: clamp(1rem,1.55vw,1.55rem)}
+.form-stack {grid-template-columns: minmax(0,1fr)}
+.detail-panel>details,.table-scroll {min-inline-size: 0; max-inline-size: 100%}
+.history,.report-select {max-width: 100%}
+.history select,.report-select select {font-variant-numeric: tabular-nums}
+.report-select {justify-self: start; min-width: min(100%, 20rem)}
+.scope-bar {background: white; border-color: var(--border); border-radius: 8px}
+.metrics {grid-template-columns: repeat(4,minmax(0,1fr)); gap: 0; background: white; border: 1px solid var(--border); border-radius: var(--radius); padding: 1.1rem .25rem}
+.metric.panel {position: relative; display: flex; flex-direction: column; gap: .2rem; border: none; border-radius: 0; padding: 0 clamp(.8rem,1.45vw,1.6rem); box-shadow: none; background: none}
+.metric+.metric {border-inline-start: 1px solid var(--border)}
+.metric .icon-box {display: none}
+.metric h2 {font-size: .95rem; color: var(--muted)}
+.metric .metric-value,.metric .metric-value:last-child {font: 600 clamp(1.8rem,3vw,2.85rem)/1.3 'IBM Plex Sans Arabic','Segoe UI',sans-serif; font-variant-numeric: tabular-nums; color: var(--teal-text)}
+.metric p:last-child:not(.metric-value) {font-size: .85rem; color: var(--muted)}
+.run-meta {overflow-wrap: anywhere}
+.quick-questions {flex-wrap: wrap; padding: 1rem 1.35rem; gap: .75rem}
+.quick-questions>svg,.evidence-trigger {color: var(--teal-text)}
+.quick-questions h2 {margin-inline-end: .5rem; font-size: 1.02rem}
+.quick-questions button svg {width: 15px}
+.chart-grid {display: grid; grid-template-columns: minmax(0,1.4fr) minmax(0,1fr); gap: 1rem}
+.trend-panel {margin: 0}
+.trend-panel figcaption {margin-bottom: 1rem}
+.plot {display: grid; grid-template-columns: 2.25rem minmax(0,1fr); grid-template-rows: 126px auto; gap: .4rem .5rem; padding: .35rem .35rem .15rem; font: .75rem/1.2 'Segoe UI',sans-serif; color: var(--muted)}
+.plot-area {position: relative}
+.plot-area svg {position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible}
+.plot-area svg line {stroke: var(--border)}
+.plot-area svg path {stroke: var(--teal); stroke-width: 2.5}
+.plot-scale {display: flex; flex-direction: column; justify-content: space-between; text-align: end; margin-block: -.4rem}
+.plot-dates {grid-column: 2; display: flex; justify-content: space-between; margin-top: .3rem}
+.point {position: absolute; transform: translate(-50%,-50%); width: 24px; height: 24px; background: transparent; border: 0; border-radius: 50%; padding: 0}
+.point::after {content: ''; position: absolute; inset: 8px; background: white; border: 2px solid var(--teal); border-radius: 50%}
+.point[aria-pressed="true"]::after {background: var(--teal)}
+.point[data-missing="true"]::after {border: 1px dashed var(--muted); background: white}
+.plot-readout {font-size: .82rem; color: var(--muted); margin-top: .8rem; gap: .5rem}
+.plot-readout bdi:first-of-type {color: var(--teal-text); font-weight: 600}
+.legend-stroke {width: 1.15rem; border-top: 3px solid var(--teal)}
+.comparison ul {list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: .8rem}
+.comparison li>div:first-child {display: flex; justify-content: space-between; align-items: center; font: .88rem 'Segoe UI',sans-serif}
+.comparison strong {font-family: 'IBM Plex Sans Arabic',sans-serif; color: var(--teal-text)}
+.bar-track {height: 8px; background: #e2eaed; margin-top: .35rem; border-radius: 2px; overflow: hidden}
+.bar-track i {height: 100%; display: block; background: var(--teal)}
+.executive-hero {position: relative; padding-block: 1rem; border-inline-start: 4px solid var(--gold); gap: .5rem}
+.executive-hero .report-heading {align-items: start}
+.executive-hero .actions {position: absolute; inset-inline-end: 1.5rem; inset-block-end: 1rem}
+.report-source {font-size: .83rem; max-width: 68%}
+.state-badge,.quality-chip {display: inline-flex; align-items: center; gap: .35rem; padding: .12rem .6rem; border-radius: 5px; font-size: .83rem; color: var(--info); background: #eaf1f6}
+.state-badge::before {content: ''; width: .4rem; height: .4rem; background: currentColor; border-radius: 50%}
+.state-badge[data-state="APPROVED"],.notice.success {color: var(--success); background: #e5f3eb}
+.state-badge[data-state="CHANGES_REQUESTED"],.notice.caution,.quality-chip {color: var(--warning); background: #faf1db}
+.notice {border-inline-start: 3px solid currentColor; padding: .65rem .85rem; border-radius: 5px}
+.timeline,.intake-steps {list-style: none; padding: 0; display: flex; flex-wrap: wrap}
+.timeline {gap: .75rem; margin: 1rem 0}
+.timeline li {border-inline-start: 3px solid var(--teal); padding-inline: .75rem}
+.timeline time {display: block; font-size: .83rem; color: var(--muted)}
+th {background: #f3f6f8; font-weight: 600}
+th,td {padding: .67rem .85rem}
+tbody tr:hover {background: #f7fafb}
+.intake-steps {margin: 0; padding: .8rem 1rem; background: white; border: 1px solid var(--border); border-radius: 8px; gap: .65rem 1.4rem}
+.intake-steps li {display: flex; align-items: center; gap: .4rem; color: var(--muted); font-size: .88rem}
+.intake-steps li span {width: 25px; height: 25px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 50%}
+.intake-steps li[aria-current] span {background: var(--teal-text); color: white}
+.import-group {border-block-start: 1px solid var(--border); padding-block-start: .5rem}
+.import-group legend {padding-inline-end: .65rem}
+.drop-zone {display: flex; align-items: center; gap: 1rem; border: 1px dashed #6d939b; border-radius: 8px; background: #f6faf9; padding: 1rem 1.25rem}
+.drop-zone>svg {width: 30px; height: 30px; color: var(--teal-text)}
+.drop-zone>div {min-width: 0; flex: 1}
+.drop-zone input[type="file"] {border: 0; background: transparent; padding: 0}
+.drop-zone input::file-selector-button {font: inherit; color: var(--teal-text); border: 1px solid #9ab6be; background: white; padding: .35rem .7rem; border-radius: 5px; margin-inline-end: .6rem}
+.attestation {background: #f2f6f8; padding: .7rem; border-radius: 6px}
+.quality-summary .summary {display: grid; grid-template-columns: repeat(4,minmax(0,1fr));gap: .8rem}
+.quality-summary .summary>div {display: grid; gap: .15rem; border: 0; padding-block: .35rem}
+.quality-summary .summary dd {text-align: start; color: var(--teal-text); font-size: 1.8rem}
+.view-switch button[aria-pressed=true] {box-shadow: inset 0 -2px var(--teal)}
+.copilot-layout {display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.18fr); align-items: start}
+.copilot-layout .report-heading .field {min-width: 7rem; flex: 0 0 7rem}
+#copilot-suggestions {display: grid; grid-template-columns: repeat(2,minmax(0,1fr))}
+#copilot-suggestions button {justify-content: start; text-align: start; padding: .45rem .65rem}
+#copilot-suggestions svg {width: 16px}
+.copilot-history {min-width: 0}
+.conversation-start {text-align: center; padding: 3rem 1.5rem; background: white; border: 1px dashed #a4bdc3; border-radius: var(--radius)}
+.conversation-start p {font-size: .9rem; color: var(--muted)}
+.conversation-turn {border-block-start: 3px solid var(--teal)}
+.copilot-question {align-self: start; width: fit-content; max-width: 100%; color: var(--navy)}
+.answer-status {color: var(--teal-text); font-weight: 600; font-size: .85rem}
+.evidence-trigger {display: inline-flex; gap: .5rem; align-items: center; justify-self: start; background: transparent; border: 0; padding: .45rem 0; font-weight: 600}
+.evidence-drawer {position: fixed; margin: 0; inset-block: 0; inset-inline: auto 0; height: 100dvh; max-height: 100dvh; width: min(31rem,100%); max-width: 100%; border: 0; padding: 1.5rem; box-shadow: var(--elevation); color: var(--navy); overflow-wrap: anywhere}
+.evidence-drawer::backdrop {background: #10273780}
+.evidence-drawer header {display: flex; justify-content: space-between; align-items: center}
+.evidence-drawer li {padding-block: .6rem}
+.status {color: var(--info); border-inline-start: 3px solid #9bb6bf; background: #edf3f6; border-radius: 4px}
+.failure {color: var(--error)}
+.login-shell {min-height: 100dvh; background: var(--canvas); padding: clamp(1rem,4vw,4rem)}
+.login-frame {display: grid; grid-template-columns: .9fr 1.1fr; width: min(100%,66rem); background: white; border: 1px solid var(--border); border-radius: 15px; overflow: hidden; box-shadow: var(--elevation)}
+.access-card {width: 100%; display: grid; align-content: center; padding: clamp(2rem,4.6vw,4.75rem)}
+.access-card h1 {margin-block: 1.2rem .2rem; font-size: 2rem}
+.access-card form {margin-top: 1.5rem; gap: 1rem}
+.access-card .form-stack>.button {justify-self: stretch}
+.password-field {position: relative}
+.password-field input {padding-inline-start: 4.2rem}
+.visibility {position: absolute; inset-inline-end: .3rem; bottom: .25rem; min-height: 34px; padding-inline: .65rem; border: 0; background: #f1f6f7; color: var(--teal-text); border-radius: 5px; font-size: .82rem}
+.login-brand {background: var(--navy); color: white; display: flex; flex-direction: column; justify-content: space-between; gap: 3rem; min-height: 31rem; padding: clamp(2rem,4.6vw,4.75rem); border-block-start: 3px solid var(--gold)}
+.signature {direction: ltr; justify-content: flex-start; font-size: 1.55rem; font-weight: 600}
+.signature svg {color: var(--gold); width: 34px; height: 34px}
+.login-brand h2 {font-size: clamp(1.75rem,3.2vw,2.65rem); line-height: 1.45; max-width: 18ch}
+.login-brand p {color: #d3e1e6; font-family: 'Segoe UI',sans-serif}
+.login-brand h2+p {margin-top: .8rem; font-size: .96rem}
+.login-foot {padding-top: 1rem; border-top: 1px solid #4c626c; font-size: .77rem}
+@media (max-width: 1150px) {
+  .shell {grid-template-columns: 211px minmax(0,1fr)}
+  .copilot-layout {grid-template-columns: minmax(0,1fr)}
+  .sidebar {padding-inline: .7rem}
+}
+@media (max-width: 800px) {
+  .shell,.shell[data-compact="true"] {grid-template-columns: minmax(0,1fr)}
+  .sidebar {position: static; height: auto; padding: .65rem 1rem; overflow: visible; gap: .5rem}
+  .sidebar-header {border: 0; padding: 0}
+  .sidebar .brand-icon {height: 34px; width: 34px}
+  .sidebar .brand div span {display: none}
+  .nav-toggle {display: inline-flex; gap: .4rem; border-color: #59717c; padding-inline: .6rem; font-size: .82rem}
+  .rail-toggle {display: none}
+  .sidebar[data-expanded="false"] nav {display: none}
+  .sidebar nav {display: grid; gap: .5rem}
+  .nav-section {grid-template-columns: repeat(2,minmax(0,1fr))}
+  .nav-label {grid-column: 1/-1}
+  .shell[data-compact="true"] .sidebar :is(.brand div,.nav-label,nav button span) {display: block}
+  .shell[data-compact="true"] .sidebar-header {justify-content: space-between}
+  .shell[data-compact="true"] .sidebar nav button {justify-content: start}
+  .sidebar nav button {width: 100%; min-height: 40px}
+  .topline {min-height: 50px}
+  .login-frame {grid-template-columns: minmax(0,1fr); max-width: 32rem}
+  .login-brand {grid-row: 1; min-height: auto; padding: 1.5rem 2rem; gap: 1rem}
+  .login-brand h2 {max-width: none; font-size: 1.5rem}
+  .login-foot {display: none}
+  .login-lock {display: none}
+  .access-card h1 {margin-top: 0}
+}
+@media (max-width: 640px) {
+  .chart-grid,.dashboard-grid {grid-template-columns: minmax(0,1fr)}
+  .metrics,.quality-summary .summary {grid-template-columns: repeat(2,minmax(0,1fr))}
+  .metrics {row-gap: 1rem}
+  .metric.panel:nth-child(3) {border-inline-start: 0}
+  .intro {align-items: start}
+  .executive-hero .actions {position: static}
+  .report-source {max-width: 100%}
+  .intake-steps {gap: .4rem .85rem}
+  .intake-steps li {font-size: .8rem}
+  .table-scroll {max-width: 100%}
+  .quick-questions {align-items: start; gap: .45rem}
+  .quick-questions h2 {flex: 1 0 80%}
+  .drop-zone {padding: .75rem}
+  .signature {font-size: 1.2rem}
+}
+
+summary {min-height: 30px}
+.executive-hero {display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center}
+.executive-hero .report-heading {grid-column: 1/-1; display: flex; gap: .6rem 1.5rem; align-items: center}
+.executive-hero .report-select {order: 2; margin-inline-start: auto; min-width: min(100%,16rem); flex: 0 1 20rem}
+.executive-hero .actions {position: static; grid-column: 2; grid-row: 2/4}
+.executive-hero .report-source {max-width: 100%}
+ .source-details {display: grid; gap: .8rem; margin-block: 1.25rem; border-block: 1px solid var(--border); padding-block: 1rem}
+.source-details dt {font-size: .84rem; color: var(--muted)}
+.source-details dd {unicode-bidi: plaintext}
+.intake-layout {min-width: 0; display: grid; align-items: start; gap: 1rem}
+.intake-result:empty {display: none}
+.intake-result {display: grid; min-width: 0; gap: .75rem}
+.file-picker {display: inline-flex; align-items: center; min-height: 40px; padding-inline: .85rem; border: 1px solid #87a4aa; border-radius: 6px; background: white; color: var(--teal-text); font-weight: 600; cursor: pointer; position: relative}
+.file-picker input[type="file"] {position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer}
+.file-picker:focus-within {outline: 3px solid var(--focus); outline-offset: 3px}
+.file-picker + span {display: inline-block; margin-inline-start: .8rem; overflow-wrap: anywhere}
+@media (min-width: 1100px) {
+  .intake-layout[data-reviewed="true"] {grid-template-columns: minmax(0,1.55fr) minmax(0,1fr)}
+}
+
+@media (max-width: 640px) {
+  .executive-hero {grid-template-columns: minmax(0,1fr)}
+  .executive-hero .actions,.executive-hero .report-heading {grid-column: 1; grid-row: auto}
+  .executive-hero .report-select {margin-inline-start: 0}
+}
+
+.sidebar :focus-visible {outline: 3px solid var(--gold); outline-offset: 2px}
+.plot-scroll {overflow-x: auto; padding-block: 4px; max-width: 100%}
+
+.skeleton-line {display: block; width: min(12rem,60%); height: .35rem; margin-bottom: .45rem; border-radius: 2px; background: #c6d8df}
+
+.capability-list {list-style: none; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,12rem),1fr)); padding: 0; gap: 1rem}
+.capability-list li {display: grid; align-content: start; gap: .35rem; border-inline-start: 2px solid #bddbd8; padding-inline: .8rem}
+.capability-list svg {color: var(--teal-text)}
+.capability-list p,.capability-list small {color: var(--muted); font-size: .85rem}
+.state-badge[data-state="SUCCEEDED"] {color: var(--success); background: #e5f3eb}
+.state-badge:is([data-state="FAILED"],[data-state="REFUSED"]) {color: var(--error); background: #fff0ef}
+
+.skip {z-index: 5}
+.topline {position: sticky; inset-block-start: 0; z-index: 3}
+main :where(button,summary,select,input,textarea,a,[tabindex]) {scroll-margin-block-start: 5rem}
+.topline .data-note {margin: 0 auto 0 0; padding-inline: .8rem; border-inline-start: 1px solid var(--border)}
+.note-short {display: none}
+@media (max-width: 800px) {
+  .topline .data-note {padding-inline: .3rem; border: 0; font-size: .75rem}
+  .note-short {display: inline}
+  .note-long {display: none}
+  .topline .breadcrumb>span,.topline .breadcrumb>svg {display: none}
+}

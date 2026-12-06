@@ -71,6 +71,9 @@ export interface ImportInput {
   mapping: Record<Column, string>
 }
 
+let csrf: string | undefined
+export function setCsrf(token?: string) { csrf = token }
+
 const messages: Record<string, string> = {
   file_too_large: 'الحد الأقصى لحجم الملف هو ١ ميبيبايت.',
   upload_timeout: 'استغرق رفع الملف وقتاً أطول من المسموح. حاول مرة أخرى.',
@@ -85,22 +88,50 @@ const messages: Record<string, string> = {
   storage_unavailable: 'قاعدة البيانات المحلية غير متاحة حالياً.',
   invalid_origin: 'افتح الواجهة المحلية لإرسال الطلب.',
   invalid_host: 'افتح عنوان التطبيق المحلي.',
+  invalid_credentials: 'اسم المستخدم أو كلمة المرور غير صحيحة.',
+  login_throttled: 'تعددت محاولات تسجيل الدخول. حاول بعد بضع دقائق.',
+  authentication_required: 'سجّل الدخول للمتابعة.',
+  forbidden: 'هذه العملية غير متاحة لدورك.',
+  csrf_invalid: 'أعد تحميل الصفحة لتجديد الجلسة.',
+  username_exists: 'اسم المستخدم موجود بالفعل.',
+  report_not_found: 'تعذر العثور على نسخة التقرير.',
+  author_required: 'هذه العملية متاحة لمؤلف التقرير فقط.',
+  self_review: 'لا يمكن لمؤلف التقرير اتخاذ قرار مراجعته.',
+  transition_invalid: 'تغيّرت حالة التقرير أو لا تسمح بهذا الإجراء.',
+  review_comment_required: 'اكتب تعليقاً يحدد التغييرات المطلوبة.',
+  quality_blocked: 'توجد مشاكل جودة تمنع الاعتماد حسب الإعدادات الحالية.',
+  invalid_copilot_request: 'راجع نص السؤال والوحدات وفترة التشغيل.',
+  copilot_busy: 'انتظر اكتمال أحد طلبات المساعد ثم حاول مجدداً.',
+  confirmation_unavailable: 'انتهت صلاحية تأكيد المسودة أو سبق استخدامه.',
+  execution_not_found: 'هذا التنفيذ غير متاح ضمن نطاقك.',
 }
 
 export function explainError(error: unknown): string {
   return error instanceof ApiError ? error.message : 'تعذّر الاتصال بالخدمة المحلية. تحقق من تشغيلها ثم حاول مرة أخرى.'
 }
 
-class ApiError extends Error {}
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) { super(message) }
+}
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, init)
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let options = init
+  if (csrf && init?.method && !['GET', 'HEAD', 'OPTIONS'].includes(init.method)) {
+    const headers = new Headers(init.headers)
+    headers.set('X-Gothi-CSRF', csrf)
+    options = { ...init, headers }
+  }
+  const response = await fetch(path, options)
   if (!response.ok) {
     const payload = await response.json().catch(() => null) as { error?: { code?: string } } | null
     const code = payload?.error?.code
     const message = code && Object.hasOwn(messages, code) ? messages[code] : undefined
-    throw new ApiError(message ?? 'تعذّر إكمال طلب الخدمة المحلية.')
+    if (response.status === 401 && path !== '/v1/session/login' && path !== '/v1/session') {
+      window.dispatchEvent(new Event('gothi:session-expired'))
+    }
+    throw new ApiError(message ?? 'تعذّر إكمال طلب الخدمة المحلية.', response.status)
   }
+  if (response.status === 204) return undefined as T
   return await response.json() as T
 }
 

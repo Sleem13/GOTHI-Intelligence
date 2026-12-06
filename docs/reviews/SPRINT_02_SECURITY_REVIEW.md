@@ -1,0 +1,10 @@
+# Sprint 2 security and architecture review
+
+Reviewed identity, request guards, storage, audit, package changes, export and release history separately from the functional review.
+
+- Verified default session gating, role restrictions, missing/invalid sessions, expiry, logout, deactivation, write-CSRF, ownership, and the account throttle in API tests. A second author may review only when their role permits it. Admin self-approval fails.
+- Reviewed SQLite statements and identifiers. Request values are bound as parameters. Bounded synthetic intake still rejects unsupported archives and saves only validated normalized rows, stable issue codes and source references. No runtime AI providers, telemetry, notification services, remote fonts or institutional connections are configured.
+- Fixed an auditing gap for rejected authenticated uploads. The regression test checks that the event contains a correlation ID and the safe validation error code without the rejected body. Approval auditing now records the blocking rule set that the decision used.
+- Spreadsheet cell types are explicitly text for strings. The regression test reopens the serialized workbook with representative formula-like inputs and verifies that they remain ordinary strings. The Arabic font and license came from the pinned Google Fonts source tracked in the architecture note.
+- Reviewed the private publication history and short-lived local data path. The workflow has read-only contents permissions, no deployment steps, pinned Actions and no checkout credential persistence. Dependency audit independently checks the full Python constraints and npm lockfile.
+- Local risks include operator access to plaintext SQLite, single-workstation identity, a shared login throttle, a single facility scope, no automated retention, lack of tamper-resistant audit, synchronous PDF work and no independent institutional sign-off. GitHub cannot enforce private branch rulesets under the current plan. A later shared deployment requires a separate security design and review.

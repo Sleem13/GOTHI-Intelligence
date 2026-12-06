@@ -1,0 +1,9 @@
+# Sprint 3 functional review
+
+**6 December 2026 addendum.** The historical corpus checked registered-phrase routing and numeric oracles. See the [separate blind holdout results](../evaluation/EVALUATION_LIMITATIONS.md).
+
+A separate review context inspected deterministic routing, KPI arithmetic, source resolution, scope and UI behavior. It found that a question naming one facility or date could use a broader control selection, and that the reporting projection lacked status retrieval. The implementation now abstains when named scope differs, provides report status under existing role and facility restrictions, and keeps approved numerical summaries in their own tool. The review also verified the fix to filter before applying catalog limits and to label truncated evidence. The focused remediation run passed three tests.
+
+Browser verification used a temporary SQLite database and the real local FastAPI/Vite application. The seeded dashboard and Copilot agreed on 13,254 occupied bed-days out of 17,760, yielding 74.63% weighted occupancy and 98.89% completeness. The source link returned the verified execution record. An English comparison showed all three selected synthetic facilities. A draft appeared only after confirmation, and the final application displayed its status. The Arabic layout remained RTL at 319 px without page-wide horizontal scrolling. Browser keyboard actions exercised the main flow and the console had no relevant warnings or errors. [Copilot screenshot](evidence/sprint03-copilot.jpg) · [Control center screenshot](evidence/sprint03-control.jpg)
+
+The bilingual corpus passed 98/98, including 38 exact KPI cases. Separate regressions preserved version-1 run data and version-2 accounts, analytics and report records after migration. [Evaluation evidence](../evaluation/AGENT_EVALUATION.md)

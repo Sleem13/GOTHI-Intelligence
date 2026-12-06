@@ -1,5 +1,13 @@
 # Incremental implementation plan
 
+## Executive presentation review
+
+The presentation branch builds on RC.2. Its acceptance gate covers the approved-snapshot dashboard, both synthetic imports, evidence-linked questions, separate review, both downloads, responsive layouts and targeted accessibility checks. Route the draft PR to develop after the pending baseline integration and owner review. [Evidence](reviews/EXECUTIVE_EXPERIENCE.md)
+
+## Sprint 4 candidate
+
+The executive `v0.1.0-rc.2` candidate retains the Arabic workflow, native synthetic demo, backup and restore, and runnable paired study. Feature-freeze hardening corrects evaluation claims, disables the experimental classifier, and limits unsupported answers. Keep the facility and date intake limits. Stable release requires owner acceptance. Institutional security and operating design need separate authorization. [Release evidence](reviews/FINAL_RELEASE_REPORT.md) · [Pilot design](deployment/INSTITUTIONAL_PILOT_READINESS.md) · [Institutional data domains](deployment/INSTITUTIONAL_DATA_DOMAIN_MAPPING.md)
+
 ## Seed (implemented)
 - [x] deterministic synthetic demo (3 fictional units × 90 days)
 - [x] validation, quarantine, weighted KPIs, completeness, health and demo endpoint
@@ -42,16 +50,27 @@ Local verification used a fresh Python 3.12 environment and a clean `npm ci` wit
 
 ### Independent release gate
 
-The [Sprint 1 release gate](reviews/SPRINT_01_RELEASE_REPORT.md) assigned a conditional pass for the local synthetic workflow. The authorized private push at `0171fb0` passed both remote jobs, including 27 backend and 6 frontend tests, lint, typecheck and build. Release finalization adds dedicated dependency checks and Node.js 24 action pins.
+The initial [Sprint 1 release gate](reviews/SPRINT_01_RELEASE_REPORT.md) assigned a conditional pass for the local synthetic workflow. The complete final gate passed on baseline `1570acc`, including 27 backend and 6 frontend tests, lint, type checking, build and both dependency audits. The private `main` and `develop` share that baseline with `main` as default. [Final CI run](https://github.com/Sleem13/GOTHI-Intelligence/actions/runs/47532455750)
 
 ## Sprint 2 — review and evidence
-- [ ] Start with a versioned reporting draft tied to immutable run evidence, durable human review state, and a safe local export.
-- [ ] actor identity and role enforcement before any network/shared access, audit records, threat model
-- [ ] evaluation suite (gold metrics, injected errors, precision/recall, paired timing, CPU/RAM)
+- [x] Implement a bilingual versioned KPI registry and evidence-backed reporting with immutable snapshots, two-person approval and Arabic PDF/XLSX.
+- [x] Add synthetic local identity, role checks, audit, policy and alerts. Preserve existing synthetic runs through the SQLite v2 migration.
+- [x] Execute the reproducible gold workflow and draft the paired manual-versus-assisted protocol. [Benchmark](evaluation/POV_BENCHMARK.md)
+- [x] Run separate functional and security reviews and collect local verification. [Sprint 2 release](reviews/SPRINT_02_RELEASE_REPORT.md)
 
-## Sprint 3 — optional intelligence
-- [ ] deterministic question routing over approved read-only tools; optional LLM adapter disabled by default, no external egress; evidence checks
-- [ ] Docker Compose for local demo, docs, release review
+## Sprint 3 — bounded Copilot
+
+- [x] Add a typed deterministic runtime, versioned tools and agents, scoped evidence, a manual draft confirmation, and durable execution history.
+- [x] Deliver Arabic and English Copilot interactions and an Arabic agent control center with synthetic facility grants.
+- [x] Execute the bilingual gold corpus, provider-failure and authorization tests, and internal and supported-upload benchmarks. [Evaluation](evaluation/AGENT_EVALUATION.md) · [Benchmark](evaluation/CPU_BENCHMARK.md)
+- [x] Prepare the counterbalanced manual-versus-assisted experiment. [Protocol](evaluation/PAIRED_POV_PROTOCOL.md)
+
+## Sprint 4 — release candidate
+
+- [x] Package the paired study and validate the blank capture and analysis.
+- [x] Measure the local classifier, executive workflow and limited concurrent behavior.
+- [x] Document institutional facility authorization, identity integration, audit, recovery and retention gaps.
+- [ ] Run the human study and complete stable release acceptance.
 
 ## Institutional pilot (not authorized by this repository)
 Confirm real KPI dictionary, permissions, infrastructure, ownership, security and approved data sample. Compare manual and new process in shadow mode. No production or public hosting until authorized.

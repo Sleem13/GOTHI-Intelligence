@@ -6,10 +6,8 @@ from io import BytesIO
 from zipfile import ZIP_BZIP2, ZIP_DEFLATED, ZipFile
 
 import pytest
-from fastapi.testclient import TestClient
 from openpyxl import Workbook
 
-from backend.gothi.api import create_app
 
 
 SCOPE = {"start": "2026-01-01", "end": "2026-01-02", "expected_units": ["DEMO-A", "DEMO-B"]}
@@ -24,8 +22,8 @@ def headers(content_type="text/csv", **overrides):
 
 
 @pytest.fixture
-def client(tmp_path):
-    with TestClient(create_app(tmp_path / "runs.sqlite3")) as instance:
+def client(tmp_path, client_factory):
+    with client_factory(tmp_path / "runs.sqlite3") as instance:
         yield instance
 
 
@@ -159,9 +157,9 @@ def test_workbook_archive_restrictions_and_preview_errors(client):
     assert client.get("/v1/runs?limit=1000").status_code == 422
 
 
-def test_demo_persists_across_app_restarts_and_blocks_remote_browser_origin(tmp_path):
+def test_demo_persists_across_app_restarts_and_blocks_remote_browser_origin(tmp_path, client_factory):
     db = tmp_path / "demo.sqlite3"
-    with TestClient(create_app(db)) as client:
+    with client_factory(db) as client:
         remote = client.post("/v1/runs/demo", headers={"origin": "https://example.invalid"})
         assert remote.status_code == 403
         run = client.post("/v1/runs/demo").json()
@@ -170,7 +168,7 @@ def test_demo_persists_across_app_restarts_and_blocks_remote_browser_origin(tmp_
         assert run["metrics"]["latest_day"] == {"beds": 200, "occupied": 139, "occupancy_pct": 69.5, "reporting_units": 3}
         assert run["metrics"]["completeness_pct"] == 98.89
         assert run["report_status"] == "draft_requires_human_review"
-    with TestClient(create_app(db)) as reopened:
+    with client_factory(db) as reopened:
         assert reopened.get(f"/v1/runs/{run['id']}").json() == run
 
 
@@ -225,9 +223,9 @@ def test_upload_limits_and_host_guard(client):
     assert result.headers["cache-control"] == "no-store"
 
 
-def test_evidence_insert_failure_rolls_back_whole_run(tmp_path):
+def test_evidence_insert_failure_rolls_back_whole_run(tmp_path, client_factory):
     db = tmp_path / "rollback.sqlite3"
-    with TestClient(create_app(db)) as client:
+    with client_factory(db) as client:
         with sqlite3.connect(db, autocommit=True) as connection:
             connection.execute(
                 "CREATE TRIGGER fail_evidence BEFORE INSERT ON evidence BEGIN SELECT RAISE(ABORT, 'test-only'); END",
@@ -276,11 +274,11 @@ def test_workbook_unsupported_package_paths_are_rejected(client):
     assert response.json()["error"]["code"] == "unsupported_workbook"
 
 
-def test_persistence_excludes_rejected_source_values_and_headers(tmp_path):
+def test_persistence_excludes_rejected_source_values_and_headers(tmp_path, client_factory):
     db = tmp_path / "redacted.sqlite3"
     custom_mapping = {"unit": "unit_label", "day": "recorded_day", "beds": "bed_qty", "occupied": "count_used"}
     content = b"unit_label,recorded_day,bed_qty,count_used\nSYNTHETIC-REJECTED-TEXT,2026-01-01,10,2\n"
-    with TestClient(create_app(db)) as client:
+    with client_factory(db) as client:
         result = client.post("/v1/runs/import", headers=headers(mapping=custom_mapping), content=content)
         assert result.status_code == 201
         assert result.json()["quality"]["quarantined_rows"] == 1

@@ -1,7 +1,7 @@
 # Proof of Value specification — v0.1 proposed
 
 ## Business case
-A daily capacity report is a documented recurring duty in the orientation material. Proposed PoV scope: three fictional units and 90 synthetic days; actual data definitions, approval, infrastructure capacity and baseline remain unconfirmed. No internal source documents belong in this repository.
+The PoV focuses on recurring daily capacity reporting. The proposed scope is three fictional units and 90 synthetic days. Institutional data definitions, approvals, infrastructure capacity and the reporting baseline remain unconfirmed. Keep internal source material outside this repository.
 
 ## End-to-end workflow
 Load CSV/XLSX with explicit mapping and file size/row caps → validate types and domain rules → quarantine invalid and duplicate rows → compute deterministic KPIs and completeness → render draft report with provenance → human review → export. No official automated distribution or clinical decisions. Missing/invalid data must not become zero. Reports display denominators, scope, timestamp, quality warnings, version and synthetic watermark. No real identifiers. No arbitrary SQL or shell tool execution.
