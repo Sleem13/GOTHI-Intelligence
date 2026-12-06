@@ -13,7 +13,7 @@ from uuid import UUID, uuid4
 from .alerts import detect, load_policy, persist
 from .audit import record
 from .contracts import AuditEvent, Contract, Page, RunDetail, RunSummary
-from .migrations import MIGRATION_2, MIGRATION_3
+from .migrations import MIGRATION_2, MIGRATION_3, MIGRATION_4
 from .workflow import Workflow
 
 
@@ -80,7 +80,16 @@ class SqliteRuns:
             if version == 2:
                 for statement in MIGRATION_3:
                     connection.execute(statement)
-            elif version != 3:
+                version = 3
+            if version == 3:
+                from .approval_integrity import seal
+                for statement in MIGRATION_4:
+                    connection.execute(statement)
+                for report_id, number, raw in connection.execute(
+                    "SELECT report_id,version,snapshot FROM report_versions WHERE status IN ('APPROVED','SUPERSEDED')"
+                ):
+                    seal(connection, report_id, number, raw, "migration_baseline")
+            elif version != 4:
                 raise RuntimeError("Unsupported local database schema version.")
 
     def create(self, workflow: Workflow, actor: str | None = None, correlation: str | None = None) -> RunDetail:

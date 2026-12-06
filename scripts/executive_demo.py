@@ -16,6 +16,7 @@ REQUIRED_TABLES = {
     2: {"users", "sessions", "login_limits", "governance_audit", "policies", "reports",
         "report_versions", "review_decisions", "alerts", "alert_acknowledgments"},
     3: {"agent_executions", "agent_facility_grants"},
+    4: {"approval_seals"},
 }
 
 

@@ -176,6 +176,17 @@ def create_app(db_path: Path | None = None, *, provider: Provider | None = None)
             <p><a href="/openapi.json">OpenAPI contract</a></p>
             <p>Run the interactive workflow from the local Arabic dashboard. See README.md for API examples.</p></html>"""
 
+    @application.get("/ready")
+    def ready():
+        try:
+            with runs.transaction() as db:
+                if db.execute("PRAGMA user_version").fetchone() == (4,):
+                    db.execute("SELECT digest FROM approval_seals LIMIT 1").fetchone()
+                    return {"status":"ready", "mode":"synthetic_only", "schema":4}
+        except sqlite3.Error:
+            pass
+        return error_response(503, "storage_unavailable", "Storage readiness check failed.")
+
     @application.get("/health")
     def health():
         return {"status": "ok", "mode": "synthetic_only"}

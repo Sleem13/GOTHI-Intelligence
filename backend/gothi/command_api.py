@@ -10,6 +10,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query, Request
 
 from .agent_scope import active_actor, facilities
+from .approval_integrity import verify_approval
 from .audit import record
 from .contracts import QualityIssue, RowEvidence, RunSummary, UnitDayGap
 from .core import compute_metrics
@@ -57,6 +58,7 @@ def project(db, user, grants, run_id, report_id, version, requested, start, end)
         run = snapshot.run
         if not set(run.scope.expected_units) <= set(grants):
             raise unavailable()
+        verify_approval(db, str(report_id), version, saved[0])
         digest = sha256(saved[0].encode()).hexdigest()
     else:
         if user.role == "executive":

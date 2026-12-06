@@ -151,7 +151,7 @@ def evaluate(repetitions: int) -> dict:
                 else:
                     failures[label] += 1
             backup = root / "backup.sqlite3"
-            assert sample("backup", lambda: snapshot(database, backup)) == 3
+            assert sample("backup", lambda: snapshot(database, backup)) == 4
 
         started = perf_counter()
         with TestClient(create_app(database, provider=FailingProvider())) as reopened:
@@ -167,7 +167,7 @@ def evaluate(repetitions: int) -> dict:
             assert fallback["state"] == "ABSTAINED" and fallback["provider_error"] == "provider_unavailable"
 
         restored = root / "restored.sqlite3"
-        assert sample("restore", lambda: snapshot(backup, restored, restore=True)) == 3
+        assert sample("restore", lambda: snapshot(backup, restored, restore=True)) == 4
         with TestClient(create_app(restored, provider=DeterministicProvider())) as recovered:
             sign_in(recovered, "demo-executive", names["demo-executive"])
             assert recovered.get("/v1/runs").status_code == 403

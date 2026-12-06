@@ -63,3 +63,19 @@ MIGRATION_3 = (
     "CREATE INDEX agent_execution_workers ON agent_executions(worker_active,expires)",
     "PRAGMA user_version = 3",
 )
+
+MIGRATION_4 = (
+    """CREATE TABLE approval_seals (
+        report_id TEXT NOT NULL, version INTEGER NOT NULL, digest TEXT NOT NULL CHECK(length(digest)=64),
+        origin TEXT NOT NULL CHECK(origin IN ('approval','migration_baseline')),
+        PRIMARY KEY(report_id,version),
+        FOREIGN KEY(report_id,version) REFERENCES report_versions(report_id,version)
+    )""",
+    """CREATE TRIGGER governance_audit_no_update BEFORE UPDATE ON governance_audit
+       BEGIN SELECT RAISE(ABORT,'audit records are append only'); END""",
+    """CREATE TRIGGER governance_audit_no_delete BEFORE DELETE ON governance_audit
+       BEGIN SELECT RAISE(ABORT,'audit records are append only'); END""",
+    "CREATE INDEX report_version_run ON report_versions(run_id)",
+    "CREATE INDEX alert_run ON alerts(run_id,created_at DESC)",
+    "PRAGMA user_version = 4",
+)

@@ -11,6 +11,7 @@ from uuid import UUID, uuid4
 from pydantic import Field
 
 from .alerts import alert_list, load_policy
+from .approval_integrity import seal, verify_approval
 from .audit import now, record
 from .contracts import Contract, Metrics, QualityIssue, RowEvidence, RunSummary, UnitDayGap
 from .core import compute_metrics
@@ -143,6 +144,8 @@ class Reports:
         ).fetchone()
         if row is None or (user.role not in {"admin", "reviewer"} and row[7] != user.id and row[5] not in RELEASED):
             raise AccessError(404, "report_not_found", "Report version not found.")
+        if row[5] in RELEASED:
+            verify_approval(db, report_id, version, row[6])
         return version_info(row), row[6], row[7]
 
     def get(self, report_id: str, version: int, user: User) -> dict:
@@ -211,6 +214,8 @@ class Reports:
                 policy = load_policy(db)
                 if blocking_issues(Snapshot.model_validate_json(raw), policy):
                     raise AccessError(409, "quality_blocked", "Resolve the configured quality blocks before approval.")
+                seal(db, report_id, version, raw, "approval")
+                decision_metadata["evidence_sha256"] = sha256(raw.encode()).hexdigest()
                 decision_metadata["blocking_codes"] = ",".join(sorted(policy.blocking_codes))
                 prior = db.execute("SELECT version FROM report_versions WHERE report_id=? AND status='APPROVED'",
                                    (report_id,)).fetchone()
