@@ -87,3 +87,12 @@ Operational rehearsal now covers shared facility authorization, migrated approva
 ## Advanced visual milestone · 2026-12-06
 
 Review the specialized dashboards, simulation arithmetic, source scope, responsive and fullscreen behavior and nine synthetic browser captures on the advanced visual branch. Record institutional readiness separately. [Implementation and measurements](design/ADVANCED_VISUAL_INTELLIGENCE.md)
+
+## Institutional production readiness milestone · 2026-12-07
+
+Dedicated branch `feature/institutional-production-readiness` (branched from integrated readiness commit `c15542f`):
+- [x] Deterministic executive performance analytics (`backend/gothi/performance.py`): ranked facility scorecards (100%-complete facilities only), facility × day occupancy matrix distinguishing valid/zero/missing/invalid observations, day-of-week utilization profile, and evidence-linked decision-support findings respecting configured local policy without fabricating thresholds.
+- [x] Interactive executive visualizations (`frontend/src/PerformanceAnalytics.tsx`): multi-facility daily trend SVG with series toggle and accessible data table fallback, ranked scorecard bars with optional policy limit line, facility × day heatmap matrix, day-of-week bar chart, and findings cards with direct evidence inspection.
+- [x] Bilingual Arabic (RTL) and English (LTR) Executive Export Studio (`backend/gothi/studio_contract.py`, `studio_api.py`, `studio_render.py`, `frontend/src/ReportingStudio.tsx`): styled Excel dashboards with KPI cards, native charts, conditional formatting and formula-safe strings; vector-charted executive PDF reports with cover KPI cards and findings; native editable PowerPoint decks with cover, KPI cards, findings, editable charts, styled tables, and speaker notes; bilingual SVG/PNG infographics; audit logging of export language and data classification.
+- [x] Full Arabic/English UI localization (`frontend/src/i18n.tsx`) with dynamic `dir`/`lang` switching (`EN` / `عربي`), reduced-motion styling, and persistent `HANDOFF.md`.
+- [ ] Independent browser QA capture across both Arabic RTL and English LTR layouts, plus separate owner review before merging into `develop` or `main`.

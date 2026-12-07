@@ -21,3 +21,9 @@ it('migrates the template-only layout and normalizes invalid settings', () => {
   localStorage.setItem('gothi.studio.layout.v1', '{')
   expect(loadLayout().metrics).toHaveLength(4)
 })
+
+it('preserves valid export language preference and rejects invalid locales', () => {
+  saveLayout({ ...loadLayout(), language: 'en' })
+  expect(loadLayout().language).toBe('en')
+  expect(validateLayout({ language: 'fr' }).language).toBeUndefined()
+})

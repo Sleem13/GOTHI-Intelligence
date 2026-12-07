@@ -1,246 +1,697 @@
-"""Offline renderers for one materialized StudioSnapshot."""
+"""Offline executive renderers for one materialized StudioSnapshot (Arabic RTL & English LTR)."""
 from io import BytesIO
 from pathlib import Path
 from xml.sax.saxutils import escape
 
 from fpdf import FPDF
+from fpdf.fonts import FontFace
 from openpyxl import Workbook
-from openpyxl.drawing.image import Image as SheetImage
 from openpyxl.chart import BarChart, LineChart, Reference
+from openpyxl.drawing.image import Image as SheetImage
 from openpyxl.formatting.rule import ColorScaleRule
-from openpyxl.styles import Alignment, Font, PatternFill
-from openpyxl.worksheet.table import Table, TableStyleInfo
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.table import Table, TableStyleInfo
 from PIL import Image, ImageDraw, ImageFont
 from pptx import Presentation
 from pptx.chart.data import CategoryChartData
 from pptx.dml.color import RGBColor
 from pptx.enum.chart import XL_CHART_TYPE
+from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import PP_ALIGN
 from pptx.util import Inches, Pt
 
 from .exporting import FONT
-from .studio_contract import LABELS, StudioSnapshot
+from .studio_contract import StudioSnapshot, metric_labels
 
 EMBLEM = Path(__file__).resolve().parents[2] / "frontend/public/gothi-emblem.png"
 
-NAVY="10233D"
-TEAL="087F83"
-SHEETS=dict(facilities="Facility Comparison",trend="Daily Analysis",quality="Data Quality",
-            approvals="Approval History",source="Authorized Source Data",dictionary="Data Dictionary",
-            evidence="Evidence",comparison="Period Comparison")
+NAVY = "10233D"
+TEAL = "087F83"
+GOLD = "D4B46C"
+SLATE = "385466"
+LIGHT_BG = "F4F8FA"
+AMBER = "B45309"
+
+SHEETS = dict(
+    performance="Performance Scorecard",
+    geography="Geographic Overview",
+    facilities="Facility Comparison",
+    trend="Daily Analysis",
+    quality="Data Quality",
+    approvals="Approval History",
+    source="Authorized Source Data",
+    dictionary="Data Dictionary",
+    evidence="Evidence",
+    comparison="Period Comparison",
+)
 
 
-def display(v):
-    return "غير متاح" if v is None else str(v)
+def _is_en(s: StudioSnapshot) -> bool:
+    return s.spec.language == "en"
 
 
-def period(s):
-    return f"{s.start}  —  {s.end}   |   "+", ".join(s.units)
+def display(v, en: bool = False) -> str:
+    if v is None:
+        return "Unavailable" if en else "غير متاح"
+    return str(v)
 
 
-def metadata(s):
-    return [("Report",str(s.spec.report_id)),("Version",s.spec.version),("Approval","APPROVED"),
-            ("Author",s.author),("Reviewer",s.reviewer),("Approved at",s.approved_at),
-            ("Generated at",s.generated_at),("Scope",period(s)),("SHA-256",s.evidence_sha256),
-            ("Source",s.source_note)]
+def period(s: StudioSnapshot) -> str:
+    return f"{s.start}  —  {s.end}   |   " + ", ".join(s.units)
 
 
-def workbook(s):
-    book=Workbook()
-    book.properties.creator="GOTHI Intelligence"
-    book.properties.lastModifiedBy="GOTHI Intelligence"
-    cover=book.active
-    cover.title="Executive Dashboard"
-    emblem = SheetImage(str(EMBLEM))
-    emblem.width = emblem.height = 58
-    cover.add_image(emblem, "C1")
-    cover.append(["GOTHI Intelligence",s.title])
-    cover.append(["Scope",period(s)])
-    cover.append(["Source",s.source_note])
-    def sheet(name,headers,rows):
-        ws=book.create_sheet(name)
+def metadata(s: StudioSnapshot) -> list[tuple[str, str | int]]:
+    en = _is_en(s)
+    return [
+        ("Report ID" if en else "معرّف التقرير", str(s.spec.report_id)),
+        ("Version" if en else "الإصدار", s.spec.version),
+        ("Approval Status" if en else "حالة الاعتماد", "APPROVED"),
+        ("Classification" if en else "تصنيف البيانات", s.data_classification),
+        ("Language" if en else "اللغة", s.spec.language.upper()),
+        ("Author" if en else "المُعد", s.author),
+        ("Reviewer" if en else "المراجع", s.reviewer),
+        ("Approved At" if en else "وقت الاعتماد", s.approved_at),
+        ("Generated At" if en else "وقت الإنشاء", s.generated_at),
+        ("Scope" if en else "النطاق", period(s)),
+        ("Evidence SHA-256" if en else "بصمة الأدلة SHA-256", s.evidence_sha256),
+        ("Source Note" if en else "ملاحظة المصدر", s.source_note),
+    ]
+
+
+def _chart_metric_index(s: StudioSnapshot) -> tuple[int, str]:
+    metrics = list(dict.fromkeys(s.spec.metrics))
+    if "occupancy" in metrics:
+        return 1 + metrics.index("occupancy"), "occupancy"
+    return 1, metrics[0]
+
+
+def workbook(s: StudioSnapshot) -> bytes:
+    en = _is_en(s)
+    labels = metric_labels(s.spec.language)
+    book = Workbook()
+    book.properties.creator = "GOTHI Intelligence"
+    book.properties.lastModifiedBy = "GOTHI Intelligence"
+    book.properties.title = s.title
+
+    cover = book.active
+    cover.title = "Executive Dashboard"
+    if EMBLEM.exists():
+        emblem = SheetImage(str(EMBLEM))
+        emblem.width = emblem.height = 56
+        cover.add_image(emblem, "E1")
+
+    cover.append(["GOTHI Intelligence", s.title, "", ""])
+    cover.append(["Scope" if en else "النطاق", period(s), "Status" if en else "الحالة", "APPROVED"])
+    cover.append(["Classification" if en else "التصنيف", s.source_note, "Version" if en else "الإصدار", s.spec.version])
+    cover.append([])
+    cover.append([
+        "Executive Indicator" if en else "المؤشر التنفيذي",
+        "Value" if en else "القيمة",
+        "Evidence SHA-256" if en else "بصمة الأدلة",
+        s.evidence_sha256[:16] + "…",
+    ])
+    for k, v in s.kpis.items():
+        cover.append([labels[k], v])
+
+    def sheet(name: str, headers: list[str], rows: list[list | tuple]):
+        ws = book.create_sheet(name)
         ws.append(headers)
         for row in rows:
-            ws.append(row)
-        if ws.max_row>1:
-            table=Table(displayName="StudioTable"+str(len(book.worksheets)),ref=ws.dimensions)
-            table.tableStyleInfo=TableStyleInfo(name="TableStyleMedium2",showRowStripes=True)
+            ws.append(list(row))
+        if ws.max_row > 1:
+            table = Table(displayName="StudioTable" + str(len(book.worksheets)), ref=ws.dimensions)
+            table.tableStyleInfo = TableStyleInfo(name="TableStyleMedium2", showRowStripes=True)
             ws.add_table(table)
         return ws
-    sheet("KPI Summary",["المؤشر","القيمة"],[(LABELS[k],v) for k,v in s.kpis.items()])
+
+    kpi_ws = sheet(
+        "KPI Summary",
+        ["Indicator", "Value"] if en else ["المؤشر", "القيمة"],
+        [[labels[k], v] for k, v in s.kpis.items()],
+    )
+    for row_idx, key in enumerate(s.kpis.keys(), start=2):
+        cell = kpi_ws.cell(row=row_idx, column=2)
+        if isinstance(cell.value, (int, float)):
+            cell.number_format = "0.00" if key in ("occupancy", "completeness") else "#,##0"
+
+    if s.findings:
+        sheet(
+            "Executive Findings",
+            ["Severity", "Finding", "Detail"] if en else ["الأهمية", "الملاحظة", "التفاصيل"],
+            [[f.severity.upper(), f.title, f.detail] for f in s.findings],
+        )
+
+    chart_anchor_row = 6 + len(s.kpis) + 2
+    col_idx, _ = _chart_metric_index(s)
     for t in s.tables:
-        ws=sheet(SHEETS[t.key],t.headers,t.rows)
-        if t.key in ("facilities","trend") and t.rows and s.spec.chart!="none":
-            chart=LineChart() if s.spec.chart=="line" else BarChart()
-            chart.title=t.title+" · "+t.headers[1]
-            chart.y_axis.title=t.headers[1]
-            chart.add_data(Reference(ws,min_col=2,max_col=2,min_row=1,max_row=ws.max_row),titles_from_data=True)
-            chart.set_categories(Reference(ws,min_col=1,min_row=2,max_row=ws.max_row))
-            cover.add_chart(chart,"A6" if t.key=="facilities" else "A22")
-            ws.conditional_formatting.add(f"B2:B{ws.max_row}",ColorScaleRule(start_type="min",
-                start_color="EFF6F6",end_type="max",end_color="81C0BE"))
-    sheet("Report Metadata",["الحقل","القيمة"],metadata(s))
+        ws = sheet(SHEETS[t.key], t.headers, t.rows)
+        for r_idx in range(2, ws.max_row + 1):
+            for c_idx in range(1, ws.max_column + 1):
+                c = ws.cell(row=r_idx, column=c_idx)
+                if isinstance(c.value, float):
+                    c.number_format = "0.00"
+                elif isinstance(c.value, int) and t.key not in ("evidence",):
+                    c.number_format = "#,##0"
+        if t.key in ("facilities", "trend") and t.rows and s.spec.chart != "none":
+            target_col = min(col_idx + 1, ws.max_column)
+            use_line = (s.spec.chart == "line") or (t.key == "trend" and len(t.rows) > 3)
+            chart = LineChart() if use_line else BarChart()
+            chart.style = 10
+            chart.title = f"{t.title} · {t.headers[target_col - 1]}"
+            chart.y_axis.title = t.headers[target_col - 1]
+            chart.legend = None
+            chart.width = 16
+            chart.height = 8.5
+            chart.add_data(Reference(ws, min_col=target_col, max_col=target_col, min_row=1, max_row=ws.max_row), titles_from_data=True)
+            chart.set_categories(Reference(ws, min_col=1, min_row=2, max_row=ws.max_row))
+            anchor = f"A{chart_anchor_row}" if t.key == "facilities" else f"A{chart_anchor_row + 17}"
+            cover.add_chart(chart, anchor)
+            col_letter = get_column_letter(target_col)
+            ws.conditional_formatting.add(
+                f"{col_letter}2:{col_letter}{ws.max_row}",
+                ColorScaleRule(start_type="min", start_color="EFF6F6", end_type="max", end_color="087F83"),
+            )
+
+    sheet("Report Metadata", ["Field", "Value"] if en else ["الحقل", "القيمة"], metadata(s))
+
+    thin = Side(style="thin", color="D1DFE4")
+    border = Border(bottom=thin)
+    align_h = "left" if en else "right"
     for ws in book:
-        ws.sheet_view.rightToLeft=True
-        ws.freeze_panes="B2"
-        ws.print_title_rows="1:1"
-        ws.sheet_properties.pageSetUpPr.fitToPage=True
-        ws.page_setup.fitToWidth=1
-        ws.page_setup.fitToHeight=0
-        ws.page_setup.orientation="landscape"
+        ws.sheet_view.rightToLeft = not en
+        ws.freeze_panes = "B2" if ws is not cover else "A5"
+        ws.print_title_rows = "1:1"
+        ws.sheet_properties.pageSetUpPr.fitToPage = True
+        ws.page_setup.fitToWidth = 1
+        ws.page_setup.fitToHeight = 0
+        ws.page_setup.orientation = "landscape"
         for col in ws.columns:
-            ws.column_dimensions[get_column_letter(col[0].column)].width=min(70,max(18,max(len(display(c.value)) for c in col)+3))
+            col_letter = get_column_letter(col[0].column)
+            ws.column_dimensions[col_letter].width = min(
+                64, max(18, max(len(display(c.value, en)) for c in col) + 4)
+            )
             for cell in col:
-                if isinstance(cell.value,str):
-                    cell.data_type="s"
-                cell.alignment=Alignment(horizontal="right",vertical="center",wrap_text=True)
-                if cell.row==1:
-                    cell.fill=PatternFill("solid",fgColor=NAVY)
-                    cell.font=Font(name="Arial",bold=True,color="FFFFFF")
-    buf=BytesIO();book.save(buf)
+                if isinstance(cell.value, str):
+                    cell.data_type = "s"
+                cell.alignment = Alignment(horizontal=align_h, vertical="center", wrap_text=True)
+                cell.border = border
+                if cell.row == 1:
+                    cell.fill = PatternFill("solid", fgColor=NAVY)
+                    cell.font = Font(name="Arial", bold=True, color="FFFFFF", size=11)
+                elif ws is cover and cell.row == 5:
+                    cell.fill = PatternFill("solid", fgColor=TEAL)
+                    cell.font = Font(name="Arial", bold=True, color="FFFFFF", size=10)
+                elif ws is cover and cell.row == 3:
+                    cell.fill = PatternFill("solid", fgColor="FDF8EC")
+                    cell.font = Font(name="Arial", bold=True, color=NAVY, size=10)
+                else:
+                    cell.font = Font(name="Arial", color=NAVY, size=10)
+
+    buf = BytesIO()
+    book.save(buf)
     return buf.getvalue()
 
 
-def figure(s,fmt):
-    labels=[(LABELS[k],display(v)) for k,v in s.kpis.items()]
-    if fmt=="svg":
-        texts=[(65,"GOTHI Intelligence"),(125,s.title),(175,period(s))]
-        texts.extend((255+i*72,f"{k}   {v}") for i,(k,v) in enumerate(labels))
-        texts.extend([(630,s.source_note),(675,s.evidence_sha256)])
-        body="".join(f'<text x="1150" y="{y}" text-anchor="end" fill="#10233d" font-family="sans-serif" font-size="28">{escape(v)}</text>' for y,v in texts)
-        return ('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720"><title>'+
-                escape(s.title)+'</title><rect width="1200" height="720" fill="#f1f5f9"/>'+body+'</svg>').encode()
-    # Use English labels in the raster format so output is legible on hosts
-    # without a complex-text rasterizer. Arabic PDF uses HarfBuzz shaping.
-    img=Image.new("RGB",(1800,1080),"#F1F5F9")
-    draw=ImageDraw.Draw(img)
-    def line(x,y,text,size,color):
-        draw.text((x,y),text,font=ImageFont.truetype(str(FONT),size),fill=color)
-    labels_en={"available":"Available bed-days","occupied":"Occupied bed-days",
-               "occupancy":"Weighted occupancy (%)","completeness":"Completeness (%)"}
-    draw.rectangle((0,0,1800,19),fill="#087F83")
-    with Image.open(EMBLEM) as emblem:
-        img.paste(emblem.convert("RGB").resize((140,140),Image.Resampling.LANCZOS),(1570,65))
-    line(80,55,"GOTHI Intelligence",58,"#10233D")
-    line(80,150,f"Executive capacity report   |   {s.start} to {s.end}",36,"#087F83")
-    line(80,225,"Facilities: "+", ".join(s.units),30,"#385466")
-    for i,(key,v) in enumerate(s.kpis.items()):
-        x=85+(i%2)*820;y=350+(i//2)*145
-        line(x,y,labels_en[key],31,"#385466")
-        line(x,y+45,"Unavailable" if v is None else str(v),47,"#10233D")
-    if s.spec.chart!="none" and "occupancy" in s.spec.metrics:
-        facilities=next((t for t in s.tables if t.key=="facilities"),None)
-        if facilities:
-            idx=1+list(dict.fromkeys(s.spec.metrics)).index("occupancy")
-            for i,row in enumerate(facilities.rows):
-                y=680+i*63
-                line(85,y,row[0],25,"#10233D")
-                v=row[idx]
+def figure(s: StudioSnapshot, fmt: str) -> bytes:
+    en = _is_en(s)
+    labels = metric_labels(s.spec.language)
+    items = [(labels[k], display(v, en)) for k, v in s.kpis.items()]
+
+    if fmt == "svg":
+        anchor = "start" if en else "end"
+        tx = 64 if en else 1136
+        cards = []
+        for idx, (label, val) in enumerate(items[:4]):
+            cx = 60 + (idx % 2) * 555
+            cy = 215 + (idx // 2) * 145
+            card_tx = cx + 24 if en else cx + 506
+            accent = TEAL if idx % 2 == 0 else GOLD
+            cards.append(
+                f'<rect x="{cx}" y="{cy}" width="525" height="122" rx="10" fill="#ffffff" stroke="#c8d7dc" stroke-width="1.5"/>'
+                f'<rect x="{cx}" y="{cy}" width="525" height="7" rx="3" fill="#{accent}"/>'
+                f'<text x="{card_tx}" y="{cy + 46}" text-anchor="{anchor}" fill="#46606e" font-family="sans-serif" font-size="22">{escape(label)}</text>'
+                f'<text x="{card_tx}" y="{cy + 98}" text-anchor="{anchor}" fill="#10233d" font-family="sans-serif" font-weight="bold" font-size="38">{escape(val)}</text>'
+            )
+        header = (
+            '<rect width="1200" height="150" fill="#10233d"/>'
+            '<rect y="150" width="1200" height="8" fill="#d4b46c"/>'
+            f'<text x="{tx}" y="62" text-anchor="{anchor}" fill="#ffffff" font-family="sans-serif" font-weight="bold" font-size="34">GOTHI Intelligence</text>'
+            f'<text x="{tx}" y="106" text-anchor="{anchor}" fill="#d4b46c" font-family="sans-serif" font-size="24">{escape(s.title)}</text>'
+            f'<text x="{tx}" y="138" text-anchor="{anchor}" fill="#cbd5e1" font-family="sans-serif" font-size="16">{escape(period(s))}</text>'
+        )
+        footer = (
+            f'<rect x="60" y="540" width="1080" height="130" rx="8" fill="#ffffff" stroke="#c8d7dc"/>'
+            f'<text x="{tx}" y="588" text-anchor="{anchor}" fill="#087f83" font-family="sans-serif" font-weight="bold" font-size="20">{escape(s.source_note)}</text>'
+            f'<text x="{tx}" y="635" text-anchor="{anchor}" fill="#46606e" font-family="monospace" font-size="16">SHA-256: {escape(s.evidence_sha256)}</text>'
+        )
+        return (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720">'
+            f'<title>{escape(s.title)}</title>'
+            '<rect width="1200" height="720" fill="#f1f5f9"/>'
+            + header + "".join(cards) + footer + "</svg>"
+        ).encode("utf-8")
+
+    # PNG raster summary (English labels so host rasterizers without shaping stay crisp)
+    img = Image.new("RGB", (1800, 1080), "#F1F5F9")
+    draw = ImageDraw.Draw(img)
+
+    def line(x: int, y: int, text: str, size: int, color: str):
+        draw.text((x, y), text, font=ImageFont.truetype(str(FONT), size), fill=color)
+
+    labels_en = metric_labels("en")
+    draw.rectangle((0, 0, 1800, 220), fill="#10233D")
+    draw.rectangle((0, 220, 1800, 232), fill="#D4B46C")
+    if EMBLEM.exists():
+        with Image.open(EMBLEM) as emblem:
+            img.paste(emblem.convert("RGB").resize((136, 136), Image.Resampling.LANCZOS), (1590, 42))
+    line(76, 38, "GOTHI Intelligence", 52, "#FFFFFF")
+    line(76, 114, f"{s.title if en else 'Executive Capacity Report'}   |   {s.start} to {s.end}", 30, "#D4B46C")
+    line(76, 166, "Facilities: " + ", ".join(s.units), 24, "#CBD5E1")
+
+    for i, (key, v) in enumerate(s.kpis.items()):
+        x = 76 + (i % 2) * 840
+        y = 276 + (i // 2) * 164
+        draw.rounded_rectangle((x, y, x + 804, y + 140), radius=12, fill="#FFFFFF", outline="#C8D7DC", width=2)
+        draw.rectangle((x, y, x + 804, y + 8), fill="#087F83" if i % 2 == 0 else "#D4B46C")
+        line(x + 28, y + 24, labels_en[key], 26, "#46606E")
+        line(x + 28, y + 66, "Unavailable" if v is None else str(v), 44, "#10233D")
+
+    if s.spec.chart != "none" and "occupancy" in s.spec.metrics:
+        fac_table = next((t for t in s.tables if t.key == "facilities"), None)
+        if fac_table:
+            idx = 1 + list(dict.fromkeys(s.spec.metrics)).index("occupancy")
+            draw.rounded_rectangle((76, 622, 1724, 910), radius=12, fill="#FFFFFF", outline="#C8D7DC", width=2)
+            line(104, 638, "Facility Weighted Occupancy (%)", 28, "#10233D")
+            for i, row in enumerate(fac_table.rows[:4]):
+                y = 696 + i * 50
+                line(104, y, str(row[0]), 23, "#10233D")
+                draw.rectangle((310, y + 10, 1430, y + 32), fill="#E5EEF1")
+                v = row[idx]
                 if v is not None:
-                    draw.rectangle((300,y+16,300+int(970*float(v)/100),y+38),fill="#087F83")
-                line(1350,y,"Unavailable" if v is None else f"{v}%",25,"#10233D")
-    line(80,902,"Synthetic exercise | Approved source version "+str(s.spec.version),29,"#385466")
-    line(80,971,"SHA-256  "+s.evidence_sha256,22,"#385466")
-    buf=BytesIO();img.save(buf,format="PNG");return buf.getvalue()
+                    draw.rectangle((310, y + 10, 310 + int(1120 * float(v) / 100), y + 32), fill="#087F83")
+                line(1465, y, "Unavailable" if v is None else f"{v}%", 23, "#10233D")
+
+    line(76, 946, f"Synthetic demonstration dataset | Approved version {s.spec.version}", 25, "#385466")
+    line(76, 996, "SHA-256  " + s.evidence_sha256, 20, "#46606E")
+    buf = BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
 
 
-def pdf(s):
+def _pdf_trend_chart(doc: FPDF, table_rows: list, col_index: int, en: bool) -> None:
+    points: list[tuple[str, float | None]] = []
+    for row in table_rows[-21:]:
+        raw = row[col_index]
+        points.append((str(row[0]), float(raw) if isinstance(raw, (int, float)) else None))
+    if len(points) < 2:
+        return
+    x0 = doc.l_margin + 12
+    w = doc.epw - 18
+    h = 42
+    y0 = doc.get_y() + 4
+    if y0 + h + 16 > doc.h - doc.b_margin:
+        doc.add_page()
+        y0 = doc.get_y() + 4
+
+    doc.set_draw_color(214, 226, 232)
+    doc.set_line_width(0.25)
+    doc.set_font("Arabic", size=7)
+    doc.set_text_color(70, 96, 110)
+    for tick in (0, 50, 100):
+        ty = y0 + h - (h * tick / 100)
+        doc.line(x0, ty, x0 + w, ty)
+        doc.set_xy(doc.l_margin, ty - 2)
+        doc.cell(10, 4, f"{tick}%", align="R")
+
+    coords = [
+        (x0 + (w * i / (len(points) - 1)), None if val is None else y0 + h - (h * max(0.0, min(100.0, val)) / 100))
+        for i, (_, val) in enumerate(points)
+    ]
+    doc.set_draw_color(8, 127, 131)
+    doc.set_line_width(0.8)
+    for i in range(len(coords) - 1):
+        cx1, cy1 = coords[i]
+        cx2, cy2 = coords[i + 1]
+        if cy1 is not None and cy2 is not None:
+            doc.line(cx1, cy1, cx2, cy2)
+    doc.set_fill_color(16, 35, 61)
+    for cx, cy in coords:
+        if cy is not None:
+            doc.circle(cx, cy, 1.0, style="F")
+
+    doc.set_xy(x0, y0 + h + 2)
+    doc.cell(w / 2, 4, points[0][0], align="L")
+    doc.cell(w / 2, 4, points[-1][0], align="R")
+    doc.set_y(y0 + h + 10)
+    doc.set_text_color(16, 35, 61)
+
+
+def pdf(s: StudioSnapshot) -> bytes:
+    en = _is_en(s)
+    labels = metric_labels(s.spec.language)
+    align = "L" if en else "R"
+
     class Report(FPDF):
+        def header(self):
+            if self.page_no() == 1:
+                return
+            self.set_font("Arabic", size=8)
+            self.set_text_color(8, 127, 131)
+            self.cell(0, 6, f"GOTHI Intelligence   |   {s.title}", align=align, new_x="LMARGIN", new_y="NEXT")
+            self.set_draw_color(212, 180, 108)
+            self.set_line_width(0.4)
+            self.line(self.l_margin, self.get_y(), self.w - self.r_margin, self.get_y())
+            self.ln(2)
+            self.set_text_color(16, 35, 61)
+
         def footer(self):
-            self.set_y(-14);self.set_font("Arabic",size=8)
-            self.cell(0,6,f"GOTHI Intelligence   |   {self.page_no()}",align="C")
-    doc=Report(orientation="L" if s.spec.landscape else "P",format="A4")
-    doc.set_auto_page_break(True,18)
-    doc.add_font("Arabic",fname=FONT)
-    doc.set_text_shaping(True,direction="rtl")
-    doc.set_title(s.title);doc.set_author("GOTHI Intelligence")
-    def line(t,size=10):
-        doc.set_font("Arabic",size=size)
-        doc.multi_cell(0,size*.67,t,new_x="LMARGIN",new_y="NEXT",align="R")
-    doc.add_page();doc.set_text_color(16,35,61)
-    doc.image(str(EMBLEM), x=doc.l_margin, y=doc.t_margin, w=18)
-    line("GOTHI Intelligence",24);line(s.title,20);line(period(s));line(s.source_note)
-    doc.ln(5)
-    for k,v in s.kpis.items():
-        line(LABELS[k]+"   "+display(v),15)
+            self.set_y(-14)
+            self.set_font("Arabic", size=8)
+            self.set_text_color(70, 96, 110)
+            page_txt = f"Page {self.page_no()}" if en else f"صفحة {self.page_no()}"
+            self.cell(0, 6, f"GOTHI Intelligence   |   {s.data_classification}   |   {page_txt}", align="C")
+
+    doc = Report(orientation="L" if s.spec.landscape else "P", format="A4")
+    doc.set_margins(15, 14, 15)
+    doc.set_auto_page_break(True, 18)
+    doc.add_font("Arabic", fname=FONT)
+    doc.set_text_shaping(True, direction="ltr" if en else "rtl")
+    doc.set_title(s.title)
+    doc.set_author("GOTHI Intelligence")
+
+    def line(text: str, size: int = 10, color: tuple[int, int, int] = (16, 35, 61)):
+        doc.set_text_color(*color)
+        doc.set_font("Arabic", size=size)
+        doc.multi_cell(0, size * 0.65, text, new_x="LMARGIN", new_y="NEXT", align=align)
+
+    # Cover Page
+    doc.add_page()
+    doc.set_fill_color(16, 35, 61)
+    doc.rect(0, 0, doc.w, 42, style="F")
+    doc.set_fill_color(212, 180, 108)
+    doc.rect(0, 42, doc.w, 2.2, style="F")
+    if EMBLEM.exists():
+        img_x = doc.w - doc.r_margin - 20 if en else doc.l_margin
+        doc.image(str(EMBLEM), x=img_x, y=10, w=20)
+    doc.set_y(11)
+    line("GOTHI Intelligence", 20, (255, 255, 255))
+    line(s.title, 15, (212, 180, 108))
+    doc.set_y(48)
+    line(period(s), 10, (56, 84, 102))
+
+    # Classification callout banner
+    doc.ln(2)
+    doc.set_fill_color(253, 248, 236)
+    doc.set_draw_color(212, 180, 108)
+    doc.set_line_width(0.4)
+    banner_y = doc.get_y()
+    doc.rect(doc.l_margin, banner_y, doc.epw, 10, style="DF")
+    doc.set_xy(doc.l_margin + 3, banner_y + 2)
+    doc.set_font("Arabic", size=9)
+    doc.set_text_color(16, 35, 61)
+    doc.cell(doc.epw - 6, 6, s.source_note, align=align)
+    doc.set_y(banner_y + 15)
+
+    # 2x2 Executive KPI Cards
+    kpi_items = list(s.kpis.items())
+    card_w = (doc.epw - 6) / 2
+    card_h = 24
+    start_y = doc.get_y()
+    for idx, (k, v) in enumerate(kpi_items):
+        col = idx % 2
+        row = idx // 2
+        cx = doc.l_margin + col * (card_w + 6)
+        cy = start_y + row * (card_h + 5)
+        doc.set_fill_color(244, 248, 250)
+        doc.set_draw_color(198, 214, 222)
+        doc.rect(cx, cy, card_w, card_h, style="DF")
+        doc.set_fill_color(8, 127, 131) if idx % 2 == 0 else doc.set_fill_color(212, 180, 108)
+        doc.rect(cx, cy, card_w, 2.2, style="F")
+        doc.set_xy(cx + 3, cy + 4)
+        doc.set_font("Arabic", size=9)
+        doc.set_text_color(56, 84, 102)
+        doc.cell(card_w - 6, 6, labels[k], align=align)
+        doc.set_xy(cx + 3, cy + 12)
+        doc.set_font("Arabic", size=15)
+        doc.set_text_color(16, 35, 61)
+        doc.cell(card_w - 6, 9, display(v, en), align=align)
+    doc.set_y(start_y + ((len(kpi_items) + 1) // 2) * (card_h + 5) + 4)
+
+    # Executive Findings on Cover Page
+    if s.findings:
+        line("Executive Decision-Support Findings" if en else "ملاحظات دعم اتخاذ القرار", 13, (16, 35, 61))
+        doc.ln(1)
+        for f in s.findings[:4]:
+            tag = ("ATTENTION" if en else "تنبيه") if f.severity == "warning" else ("INSIGHT" if en else "مؤشر")
+            color = (180, 83, 9) if f.severity == "warning" else (8, 127, 131)
+            line(f"[{tag}] {f.title}", 10, color)
+            line(f.detail, 9, (56, 84, 102))
+            doc.ln(1)
+
+    heading_style = FontFace(color=(255, 255, 255), fill_color=(16, 35, 61))
+    col_idx, metric_key = _chart_metric_index(s)
+
     for t in s.tables:
-        doc.add_page();line(t.title,18);line(period(s));line(s.source_note,8)
-        if not t.rows: line("لا تتوفر بيانات لهذا النطاق");continue
-        if t.key=="facilities" and s.spec.chart!="none" and "occupancy" in s.spec.metrics:
-            index=1+list(dict.fromkeys(s.spec.metrics)).index("occupancy")
+        doc.add_page()
+        line(t.title, 16)
+        line(period(s), 9, (56, 84, 102))
+        doc.ln(2)
+        if not t.rows:
+            line("No records available for this scope." if en else "لا تتوفر بيانات لهذا النطاق.", 10, (56, 84, 102))
+            continue
+
+        if t.key == "facilities" and s.spec.chart != "none" and metric_key == "occupancy":
             for row in t.rows:
-                line(str(row[0])+"  "+display(row[index]),9)
-                if row[index] is not None:
-                    doc.set_fill_color(8,127,131)
-                    doc.rect(doc.l_margin,doc.get_y(),doc.epw*float(row[index])/100,2,style="F")
-                doc.ln(4)
-        doc.set_fill_color(255,255,255)
-        doc.set_font("Arabic",size=9)
-        with doc.table(text_align="RIGHT",first_row_as_headings=False,line_height=6) as table:
+                val = row[col_idx]
+                line(f"{row[0]}   —   {display(val, en)}%" if val is not None else f"{row[0]}   —   {display(val, en)}", 9)
+                bar_y = doc.get_y()
+                doc.set_fill_color(230, 238, 242)
+                doc.rect(doc.l_margin, bar_y, doc.epw, 3, style="F")
+                if isinstance(val, (int, float)):
+                    doc.set_fill_color(8, 127, 131)
+                    doc.rect(doc.l_margin, bar_y, doc.epw * max(0.0, min(100.0, float(val))) / 100, 3, style="F")
+                doc.ln(5)
+            doc.ln(2)
+        elif t.key == "trend" and s.spec.chart != "none" and metric_key == "occupancy":
+            _pdf_trend_chart(doc, t.rows, col_idx, en)
+
+        doc.set_fill_color(255, 255, 255)
+        doc.set_draw_color(205, 218, 224)
+        doc.set_font("Arabic", size=8.5)
+        table_align = "LEFT" if en else "RIGHT"
+        with doc.table(
+            text_align=table_align,
+            headings_style=heading_style,
+            line_height=5.8,
+            cell_fill_color=(244, 248, 250),
+            cell_fill_mode="ROWS",
+        ) as table:
             table.row(t.headers)
-            for row in t.rows: table.row([display(v) for v in row])
-    doc.add_page();line("مرجع الإصدار",18)
-    for k,v in metadata(s):line(k+"   "+display(v),9)
+            for row in t.rows:
+                table.row([display(v, en) for v in row])
+
+    # Provenance Page
+    doc.add_page()
+    line("Governance & Evidence Provenance" if en else "الحوكمة ومرجع الأدلة", 16)
+    doc.ln(2)
+    doc.set_font("Arabic", size=9)
+    with doc.table(
+        text_align="LEFT" if en else "RIGHT",
+        headings_style=heading_style,
+        line_height=6,
+        cell_fill_color=(244, 248, 250),
+        cell_fill_mode="ROWS",
+    ) as table:
+        table.row(["Field", "Value"] if en else ["الحقل", "القيمة"])
+        for k, v in metadata(s):
+            table.row([k, display(v, en)])
+
     return bytes(doc.output())
 
 
-def slides(s):
-    deck=Presentation()
-    deck.core_properties.author="GOTHI Intelligence"
-    deck.core_properties.last_modified_by="GOTHI Intelligence"
-    deck.core_properties.title=s.title
-    deck.core_properties.comments=""
-    deck.slide_width=Inches(13.333 if s.spec.wide else 10);deck.slide_height=Inches(7.5)
-    width=deck.slide_width/Inches(1)
-    def box(slide,x,y,w,h,content,size,color=NAVY):
-        shape=slide.shapes.add_textbox(Inches(x),Inches(y), Inches(w), Inches(h))
-        para=shape.text_frame.paragraphs[0];para.alignment=PP_ALIGN.RIGHT
-        para._p.get_or_add_pPr().set("rtl","1")
-        para.text=content
-        para.font.name="Arial";para.font.size=Pt(size);para.font.color.rgb=RGBColor.from_string(color)
-    def slide(title):
-        page=deck.slides.add_slide(deck.slide_layouts[6])
-        box(page,.45,.28,width-.9,.75,title,26)
-        box(page,.45,1.05,width-.9,.52,period(s),13,TEAL)
-        box(page,.45,6.72,width-.9,.5,s.source_note,11,TEAL)
-        page.notes_slide.notes_text_frame.text=f"{s.title}\n{period(s)}\n{s.source_note}\nSHA-256 {s.evidence_sha256}"
-        return page
-    cover=slide(s.title)
-    cover.shapes.add_picture(str(EMBLEM), Inches(.6), Inches(1.8), width=Inches(1.12))
-    box(cover,.6,2.05,width-1.2,1,"GOTHI Intelligence",38)
-    box(cover,.6,3.55,width-1.2,1.1,f"إصدار التقرير {s.spec.version} · معتمد للعرض المحلي",21,TEAL)
-    page=slide("ملخص المؤشرات")
-    for i,(k,v) in enumerate(s.kpis.items()):
-        box(page,.6,1.8+i*1.04,width-1.2,.85,LABELS[k]+"      "+display(v),24)
-    for t in s.tables:
-        if not t.rows:continue
-        page=slide(t.title)
-        if t.key in ("trend","facilities") and s.spec.chart!="none":
-            series=CategoryChartData()
-            series.categories=[str(r[0]) for r in t.rows]
-            series.add_series(t.headers[1],[r[1] for r in t.rows])
-            kind=XL_CHART_TYPE.LINE if s.spec.chart=="line" else XL_CHART_TYPE.BAR_CLUSTERED
-            chart=page.shapes.add_chart(kind, Inches(.6), Inches(1.9), Inches(width-1.2), Inches(4.4),series).chart
-            chart.has_title=True;chart.chart_title.text_frame.text=t.headers[1]
+def slides(s: StudioSnapshot) -> bytes:
+    en = _is_en(s)
+    labels = metric_labels(s.spec.language)
+    align = PP_ALIGN.LEFT if en else PP_ALIGN.RIGHT
+
+    deck = Presentation()
+    deck.core_properties.author = "GOTHI Intelligence"
+    deck.core_properties.last_modified_by = "GOTHI Intelligence"
+    deck.core_properties.title = s.title
+    deck.core_properties.comments = s.data_classification
+    deck.slide_width = Inches(13.333 if s.spec.wide else 10)
+    deck.slide_height = Inches(7.5)
+    width = deck.slide_width / Inches(1)
+
+    def set_text(tf, content: str, size: int, color: str = NAVY, bold: bool = False):
+        tf.word_wrap = True
+        p = tf.paragraphs[0]
+        p.alignment = align
+        if not en:
+            p._p.get_or_add_pPr().set("rtl", "1")
+        p.text = content
+        p.font.name = "Arial"
+        p.font.size = Pt(size)
+        p.font.bold = bold
+        p.font.color.rgb = RGBColor.from_string(color)
+
+    def box(page, x: float, y: float, w: float, h: float, content: str, size: int, color: str = NAVY, bold: bool = False):
+        shape = page.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
+        set_text(shape.text_frame, content, size, color, bold)
+        return shape
+
+    def rect(page, x: float, y: float, w: float, h: float, fill: str, border_color: str | None = None):
+        shape = page.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(x), Inches(y), Inches(w), Inches(h))
+        shape.fill.solid()
+        shape.fill.fore_color.rgb = RGBColor.from_string(fill)
+        if border_color:
+            shape.line.color.rgb = RGBColor.from_string(border_color)
+            shape.line.width = Pt(1)
         else:
-            rows=t.rows[:5]
-            table=page.shapes.add_table(len(rows)+1,len(t.headers), Inches(.5), Inches(1.9), Inches(width-1), Inches(3.8)).table
-            for i,row in enumerate([t.headers,*rows]):
-                for j,v in enumerate(row):
-                    c=table.cell(i,j);c.text=display(v)
-                    for p in c.text_frame.paragraphs:
-                        p.font.name="Arial";p.font.size=Pt(12);p.alignment=PP_ALIGN.RIGHT
-            if len(t.rows)>len(rows):box(page,.6,5.98,width-1.2,.4,f"أول {len(rows)} من {len(t.rows)} · التفاصيل في ملف البيانات",11)
-    page=slide("المنهجية ومرجع الأدلة")
-    box(page,.6,2,width-1.2,1.3,"الإشغال المرجّح = أيام الأسرة المشغولة ÷ أيام الأسرة المتاحة × 100",19)
-    box(page,.6,4,width-1.2,1.3,s.evidence_sha256,13)
-    buf=BytesIO();deck.save(buf);return buf.getvalue()
+            shape.line.fill.background()
+        return shape
+
+    def add_slide(title: str, notes_extra: str = ""):
+        page = deck.slides.add_slide(deck.slide_layouts[6])
+        rect(page, 0, 0, width, 1.15, NAVY)
+        rect(page, 0, 1.15, width, 0.07, GOLD)
+        box(page, 0.5, 0.18, width - 1.0, 0.62, title, 24, "FFFFFF", bold=True)
+        box(page, 0.5, 0.78, width - 1.0, 0.32, period(s), 11, GOLD)
+        rect(page, 0, 6.95, width, 0.55, LIGHT_BG)
+        box(page, 0.5, 7.04, width - 1.0, 0.35, s.source_note, 10, SLATE)
+        page.notes_slide.notes_text_frame.text = (
+            f"{s.title}\n{period(s)}\n{s.source_note}\nSHA-256: {s.evidence_sha256}"
+            + (f"\n{notes_extra}" if notes_extra else "")
+        )
+        return page
+
+    # Cover Slide
+    cover = deck.slides.add_slide(deck.slide_layouts[6])
+    rect(cover, 0, 0, width, 4.4, NAVY)
+    rect(cover, 0, 4.4, width, 0.12, GOLD)
+    rect(cover, 0, 4.52, width, 2.98, LIGHT_BG)
+    if EMBLEM.exists():
+        img_x = width - 1.85 if en else 0.65
+        cover.shapes.add_picture(str(EMBLEM), Inches(img_x), Inches(0.65), width=Inches(1.15))
+    box(cover, 0.65, 0.95, width - 2.6, 0.85, "GOTHI Intelligence", 38, "FFFFFF", bold=True)
+    box(cover, 0.65, 1.95, width - 1.3, 0.9, s.title, 26, GOLD, bold=True)
+    box(cover, 0.65, 3.0, width - 1.3, 0.6, period(s), 15, "CBD5E1")
+    status_line = (
+        f"Approved Local Report Version {s.spec.version}  ·  Reviewer: {s.reviewer}"
+        if en else f"إصدار التقرير المعتمد {s.spec.version}  ·  المراجع: {s.reviewer}"
+    )
+    box(cover, 0.65, 4.95, width - 1.3, 0.65, status_line, 18, NAVY, bold=True)
+    box(cover, 0.65, 5.75, width - 1.3, 0.55, s.source_note, 13, TEAL)
+    box(cover, 0.65, 6.45, width - 1.3, 0.45, f"Evidence SHA-256: {s.evidence_sha256}", 10, SLATE)
+    cover.notes_slide.notes_text_frame.text = f"{s.title}\n{period(s)}\n{status_line}\nSHA-256: {s.evidence_sha256}"
+
+    # KPI Dashboard Slide
+    kpi_slide = add_slide(
+        "Executive KPI Summary" if en else "ملخص المؤشرات التنفيذية",
+        " | ".join(f"{labels[k]}: {display(v, en)}" for k, v in s.kpis.items()),
+    )
+    kpi_items = list(s.kpis.items())
+    card_w = (width - 1.4) / 2
+    card_h = 2.2
+    for i, (k, v) in enumerate(kpi_items):
+        cx = 0.5 + (i % 2) * (card_w + 0.4)
+        cy = 1.65 + (i // 2) * (card_h + 0.45)
+        rect(kpi_slide, cx, cy, card_w, card_h, "FFFFFF", "C8D7DC")
+        rect(kpi_slide, cx, cy, card_w, 0.12, TEAL if i % 2 == 0 else GOLD)
+        box(kpi_slide, cx + 0.25, cy + 0.35, card_w - 0.5, 0.55, labels[k], 16, SLATE, bold=True)
+        box(kpi_slide, cx + 0.25, cy + 1.05, card_w - 0.5, 0.9, display(v, en), 34, NAVY, bold=True)
+
+    # Findings Slide
+    if s.findings:
+        f_slide = add_slide("Decision-Support Findings" if en else "ملاحظات دعم اتخاذ القرار")
+        for i, item in enumerate(s.findings[:4]):
+            fy = 1.5 + i * 1.25
+            accent = AMBER if item.severity == "warning" else TEAL
+            rect(f_slide, 0.55, fy, width - 1.1, 1.08, "FFFFFF", "C8D7DC")
+            rect(f_slide, 0.55 if en else width - 0.67, fy, 0.12, 1.08, accent)
+            box(f_slide, 0.85, fy + 0.1, width - 1.7, 0.42, item.title, 15, NAVY, bold=True)
+            box(f_slide, 0.85, fy + 0.54, width - 1.7, 0.46, item.detail, 12, SLATE)
+
+    col_idx, _ = _chart_metric_index(s)
+    for t in s.tables:
+        if not t.rows:
+            continue
+        page = add_slide(t.title)
+        if t.key in ("trend", "facilities") and s.spec.chart != "none":
+            target_idx = min(col_idx, len(t.headers) - 1)
+            series = CategoryChartData()
+            series.categories = [str(r[0]) for r in t.rows]
+            series.add_series(t.headers[target_idx], [r[target_idx] for r in t.rows])
+            use_line = (s.spec.chart == "line") or (t.key == "trend" and len(t.rows) > 3)
+            kind = XL_CHART_TYPE.LINE if use_line else XL_CHART_TYPE.BAR_CLUSTERED
+            chart_shape = page.shapes.add_chart(kind, Inches(0.6), Inches(1.55), Inches(width - 1.2), Inches(5.0), series)
+            chart = chart_shape.chart
+            chart.has_title = True
+            chart.chart_title.text_frame.text = f"{t.title} — {t.headers[target_idx]}"
+            chart.has_legend = False
+        else:
+            rows = t.rows[:7]
+            table_shape = page.shapes.add_table(
+                len(rows) + 1, len(t.headers), Inches(0.5), Inches(1.55), Inches(width - 1.0), Inches(4.8)
+            )
+            tbl = table_shape.table
+            for r_i, row in enumerate([t.headers, *rows]):
+                for c_i, v in enumerate(row):
+                    cell = tbl.cell(r_i, c_i)
+                    cell.fill.solid()
+                    if r_i == 0:
+                        cell.fill.fore_color.rgb = RGBColor.from_string(NAVY)
+                    else:
+                        cell.fill.fore_color.rgb = RGBColor.from_string(LIGHT_BG if r_i % 2 == 1 else "FFFFFF")
+                    set_text(
+                        cell.text_frame,
+                        display(v, en),
+                        12 if r_i == 0 else 11,
+                        "FFFFFF" if r_i == 0 else NAVY,
+                        bold=(r_i == 0),
+                    )
+            if len(t.rows) > len(rows):
+                more = (
+                    f"Showing first {len(rows)} of {len(t.rows)} rows · Full detail in Excel export"
+                    if en else f"أول {len(rows)} من {len(t.rows)} · التفاصيل الكاملة في ملف Excel"
+                )
+                box(page, 0.55, 6.45, width - 1.1, 0.4, more, 11, SLATE)
+
+    # Methodology & Provenance Slide
+    prov = add_slide("Methodology & Evidence Provenance" if en else "المنهجية ومرجع الأدلة")
+    rect(prov, 0.6, 1.65, width - 1.2, 1.45, "FFFFFF", "C8D7DC")
+    rect(prov, 0.6, 1.65, width - 1.2, 0.1, TEAL)
+    formula = (
+        "Weighted Occupancy (%) = Sum(Occupied Bed-Days) ÷ Sum(Available Bed-Days) × 100   |   Missing & quarantined rows are never imputed as zero."
+        if en else "الإشغال المرجّح = مجموع أيام الأسرة المشغولة ÷ مجموع أيام الأسرة المتاحة × 100   |   لا تُحوَّل القيم المفقودة أو المعزولة إلى صفر."
+    )
+    box(prov, 0.85, 1.95, width - 1.7, 1.0, formula, 16, NAVY, bold=True)
+
+    rect(prov, 0.6, 3.45, width - 1.2, 2.8, "FFFFFF", "C8D7DC")
+    rect(prov, 0.6, 3.45, width - 1.2, 0.1, GOLD)
+    gov_text = (
+        f"Report ID: {s.spec.report_id}   |   Version: {s.spec.version}   |   Author: {s.author}   |   Reviewer: {s.reviewer}\n"
+        f"Approved At: {s.approved_at}   |   Generated At: {s.generated_at}\n"
+        f"Evidence SHA-256: {s.evidence_sha256}"
+        if en else
+        f"معرّف التقرير: {s.spec.report_id}   |   الإصدار: {s.spec.version}   |   المُعد: {s.author}   |   المراجع: {s.reviewer}\n"
+        f"وقت الاعتماد: {s.approved_at}   |   وقت الإنشاء: {s.generated_at}\n"
+        f"بصمة الأدلة SHA-256: {s.evidence_sha256}"
+    )
+    box(prov, 0.85, 3.8, width - 1.7, 2.2, gov_text, 13, SLATE)
+
+    buf = BytesIO()
+    deck.save(buf)
+    return buf.getvalue()
 
 
-def render(snapshot: StudioSnapshot):
-    fmt=snapshot.spec.format
-    if fmt=="xlsx":return workbook(snapshot)
-    if fmt=="pdf":return pdf(snapshot)
-    if fmt=="pptx":return slides(snapshot)
-    return figure(snapshot,fmt)
+def render(snapshot: StudioSnapshot) -> bytes:
+    fmt = snapshot.spec.format
+    if fmt == "xlsx":
+        return workbook(snapshot)
+    if fmt == "pdf":
+        return pdf(snapshot)
+    if fmt == "pptx":
+        return slides(snapshot)
+    return figure(snapshot, fmt)

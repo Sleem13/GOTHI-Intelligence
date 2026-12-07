@@ -10,6 +10,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query, Request
 
 from .agent_scope import active_actor, facilities
+from .alerts import load_policy
 from .approval_integrity import verify_approval
 from .audit import record
 from .contracts import QualityIssue, RowEvidence, RunSummary, UnitDayGap
@@ -17,6 +18,7 @@ from .core import compute_metrics
 from .facility_registry import REGISTRY
 from .governance_api import Member
 from .identity import AccessError
+from .performance import build_performance
 from .reporting import Snapshot
 from .storage import SqliteRuns
 
@@ -96,6 +98,7 @@ def project(db, user, grants, run_id, report_id, version, requested, start, end)
                ORDER BY created_at DESC,id DESC""", (str(run_id), json.dumps(sorted(units)), full)))
     days = [start + timedelta(days=i) for i in range((end-start).days + 1)]
     profile, trend = [], []
+    visible = None
     if rows is not None:
         visible = [r for r in rows if r.unit in units and start <= r.day <= end]
         def group(records, expected, last):
@@ -142,11 +145,26 @@ def project(db, user, grants, run_id, report_id, version, requested, start, end)
             previous = {"points": round(now.period.occupancy_pct-prior.period.occupancy_pct, 2),
                         "start": first, "end": start-timedelta(days=1),
                         "source_lines": sorted(row.line for row in earlier)}
-    return {"source": {"kind": "report" if snapshot else "run", "id": report_id or run_id, "version": version,
+    scoped_gaps = [g for g in gaps if g.unit in units and start <= g.day <= end]
+    scoped_issues = issues if full else []
+    performance = build_performance(
+        units=sorted(units),
+        days=days,
+        visible=visible,
+        profile=profile,
+        gaps=scoped_gaps,
+        issues=scoped_issues,
+        issues_available=full,
+        previous=previous,
+        policy=load_policy(db),
+    )
+    return {"data_classification": "synthetic_demonstration",
+            "source": {"kind": "report" if snapshot else "run", "id": report_id or run_id, "version": version,
                        "start": start, "end": end, "run_created_at": run.created_at, "sha256": digest if full or snapshot else None},
-            **totals, "facilities": profile, "trend": trend, "issues": issues if full else [],
-            "issues_available": full, "gaps": [g for g in gaps if g.unit in units and start <= g.day <= end],
+            **totals, "facilities": profile, "trend": trend, "issues": scoped_issues,
+            "issues_available": full, "gaps": scoped_gaps,
             "alerts": visible_alerts,
+            "performance": performance,
             "briefing": {"previous": previous, "highest": [u for u,v in rates.items() if v == max(rates.values())],
                          "lowest": [u for u,v in rates.items() if v == min(rates.values())],
                          "follow_up": "راجع التغطية والأدلة قبل اتخاذ إجراء إداري.",

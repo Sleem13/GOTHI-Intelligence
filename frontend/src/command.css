@@ -39,3 +39,9 @@
 .va-spark {width:5rem;height:1.5rem;direction:ltr}.va-spark polyline{fill:none;stroke:#12666a;stroke-width:2}.va-spark circle{fill:#12666a}
 
 .cmd-kpis button{position:relative}.cmd-kpis .va-spark{position:absolute;inset-inline-end:.65rem;bottom:.8rem;max-width:35%}
+.cmd-delta{font-size:.78rem;color:#08686b;font-weight:700}
+.topline-actions{display:flex;align-items:center;gap:.55rem}
+.login-top-bar{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
+.lang-toggle{font:inherit;font-size:.82rem;font-weight:700;padding:.32rem .68rem;border:1px solid #b7c8ce;border-radius:.35rem;background:#ffffff;color:#10233d;cursor:pointer}
+.lang-toggle:hover,.lang-toggle:focus-visible{border-color:#087f83;background:#edf6f6}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}

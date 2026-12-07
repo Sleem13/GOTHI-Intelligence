@@ -53,3 +53,48 @@ def test_frozen_studio_outputs_and_revocation(client_factory, tmp_path):
         check(admin.put(f"/v1/copilot/facilities/{user['id']}",json={"facilities":[]}))
         assert reviewer.get(url+"/download").status_code==404
         assert reviewer.post("/v1/studio/preview",json=spec).status_code==404
+
+
+def test_bilingual_english_exports_with_performance_and_findings(client_factory, tmp_path):
+    path = tmp_path / "studio-en.db"
+    with client_factory(path) as admin, client_factory(path, authenticate=False) as reviewer:
+        report, _ = approved(admin, reviewer)
+        spec = {
+            "report_id": report["report_id"],
+            "version": 1,
+            "template": "comparison",
+            "language": "en",
+            "sections": ["performance", "geography", "facilities", "trend", "evidence"],
+        }
+        snap = check(reviewer.post("/v1/studio/preview", json=spec))
+        assert snap["title"] == "Facility Performance Comparison"
+        assert snap["data_classification"] == "synthetic_demonstration"
+        assert len(snap["findings"]) >= 1
+        table_keys = [t["key"] for t in snap["tables"]]
+        assert "performance" in table_keys and "geography" in table_keys
+
+        for fmt in ("xlsx", "pptx", "pdf", "svg", "png"):
+            job = check(reviewer.post("/v1/studio/jobs", json={**spec, "format": fmt}), 201)
+            url = "/v1/studio/jobs/" + job["id"]
+            done = check(reviewer.post(url + "/generate"))
+            resp = reviewer.get(url + "/download")
+            assert resp.status_code == 200 and sha256(resp.content).hexdigest() == done["sha256"]
+            assert "_EN." in resp.headers["content-disposition"]
+            if fmt == "xlsx":
+                wb = load_workbook(BytesIO(resp.content))
+                assert not wb["Executive Dashboard"].sheet_view.rightToLeft
+                assert "Performance Scorecard" in wb.sheetnames
+                assert "Geographic Overview" in wb.sheetnames
+                assert "Executive Findings" in wb.sheetnames
+            elif fmt == "pptx":
+                deck = Presentation(BytesIO(resp.content))
+                assert len(deck.slides) >= 5
+                assert any(shape.has_chart for slide in deck.slides for shape in slide.shapes)
+                assert any("Executive KPI Summary" in shape.text for slide in deck.slides for shape in slide.shapes if shape.has_text_frame)
+            elif fmt == "pdf":
+                assert resp.content.startswith(b"%PDF")
+            elif fmt == "svg":
+                assert b"Facility Performance Comparison" in resp.content
+            elif fmt == "png":
+                assert resp.content.startswith(b"\x89PNG")
+

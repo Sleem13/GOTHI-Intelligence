@@ -20,8 +20,19 @@ from .studio_worker import GenerationFailed, generate_artifact
 MIMES={"pdf":"application/pdf","xlsx":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
        "pptx":"application/vnd.openxmlformats-officedocument.presentationml.presentation",
        "svg":"image/svg+xml","png":"image/png"}
-NAMES={"xlsx":"GOTHI_Executive_Performance_Report.xlsx","pdf":"GOTHI_Executive_Performance_Report_AR.pdf",
-       "pptx":"GOTHI_Executive_Presentation_AR.pptx","png":"GOTHI_Executive_Infographic.png","svg":"GOTHI_Executive_Infographic.svg"}
+
+
+def download_name(fmt: str, language: str) -> str:
+    tag = "EN" if language == "en" else "AR"
+    if fmt == "xlsx":
+        return f"GOTHI_Executive_Performance_Report_{tag}.xlsx" if language == "en" else "GOTHI_Executive_Performance_Report.xlsx"
+    if fmt == "pdf":
+        return f"GOTHI_Executive_Performance_Report_{tag}.pdf"
+    if fmt == "pptx":
+        return f"GOTHI_Executive_Presentation_{tag}.pptx"
+    if fmt == "png":
+        return f"GOTHI_Executive_Infographic_{tag}.png" if language == "en" else "GOTHI_Executive_Infographic.png"
+    return f"GOTHI_Executive_Infographic_{tag}.svg" if language == "en" else "GOTHI_Executive_Infographic.svg"
 
 
 def initialize(store):
@@ -119,7 +130,9 @@ def router(store):
                     state,_,_=get(db,user.id,job)
                     if state!="generating":raise AccessError(409,"studio_state","Job cancelled.")
                     db.execute("UPDATE studio_jobs_v1 SET state='completed',artifact=?,digest=? WHERE id=?",(data,digest,str(job)))
-                    record(db,user.id,request.state.correlation,"studio.generated",str(job),sha256=digest,format=snap.spec.format)
+                    record(db,user.id,request.state.correlation,"studio.generated",str(job),
+                           sha256=digest,format=snap.spec.format,language=snap.spec.language,
+                           classification=snap.data_classification)
             except Exception as exc:
                 with store.transaction(write=True) as db:
                     db.execute("UPDATE studio_jobs_v1 SET state='failed' WHERE id=? AND state='generating'",(str(job),))
@@ -135,8 +148,10 @@ def router(store):
             if state!="completed":raise AccessError(409,"studio_state","Output is unavailable.")
             data=db.execute("SELECT artifact FROM studio_jobs_v1 WHERE id=?",(str(job),)).fetchone()[0]
             if not data or sha256(data).hexdigest()!=digest:raise unavailable()
-            record(db,user.id,request.state.correlation,"studio.download",str(job),sha256=digest)
+            record(db,user.id,request.state.correlation,"studio.download",str(job),
+                   sha256=digest,format=snap.spec.format,language=snap.spec.language)
         fmt=snap.spec.format
-        return Response(data,media_type=MIMES[fmt],headers={"Content-Disposition":f'attachment; filename="{NAMES[fmt]}"',
+        filename=download_name(fmt, snap.spec.language)
+        return Response(data,media_type=MIMES[fmt],headers={"Content-Disposition":f'attachment; filename="{filename}"',
             "Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; sandbox","X-Content-Type-Options":"nosniff"})
     return api

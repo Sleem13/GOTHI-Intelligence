@@ -3,9 +3,11 @@ import type { FormEvent, ReactNode } from 'react'
 import { ApiError, explainError, setCsrf } from './api'
 import { getSession, login, logout } from './governanceApi'
 import type { Session } from './governanceApi'
+import { useLocale } from './i18n'
 import { Failure, Icon, Status } from './ui'
 
 export function SessionGate({ children }: { children: (session: Session, signOut: () => Promise<void>) => ReactNode }) {
+  const { locale, toggleLocale, t } = useLocale()
   const [session, setSession] = useState<Session | null | undefined>()
   const [error, setError] = useState<string>()
   const [visible, setVisible] = useState(false)
@@ -49,24 +51,35 @@ export function SessionGate({ children }: { children: (session: Session, signOut
     setSession(null)
   }
 
-  if (session === undefined) return <Status>جارٍ التحقق من الجلسة…</Status>
+  if (session === undefined) return <Status>{t('جارٍ التحقق من الجلسة…', 'Checking session…')}</Status>
   if (session) return children(session, signOut)
   return <main className="login-shell">
     <div className="login-frame"><section className="access-card">
-      <span className="login-lock"><Icon name="quality"/></span>
-      <h1>تسجيل الدخول</h1>
-      <p className="muted">أدخل بيانات حسابك للوصول إلى مساحة العمل.</p>
+      <div className="login-top-bar">
+        <span className="login-lock"><Icon name="quality" /></span>
+        <button
+          type="button"
+          className="lang-toggle"
+          onClick={toggleLocale}
+          aria-label={t('التبديل إلى اللغة الإنجليزية', 'Switch interface to Arabic')}
+          lang={locale === 'ar' ? 'en' : 'ar'}
+        >
+          {locale === 'ar' ? 'English' : 'العربية'}
+        </button>
+      </div>
+      <h1>{t('تسجيل الدخول', 'Sign In')}</h1>
+      <p className="muted">{t('أدخل بيانات حسابك للوصول إلى مساحة العمل.', 'Enter your local account credentials to access the workspace.')}</p>
       <form className="form-stack" onSubmit={signIn}>
-        <label className="field">اسم المستخدم<input name="username" dir="ltr" required autoComplete="username" maxLength={40}/></label>
-        <div className="password-field"><label className="field">كلمة المرور<input name="password" dir="ltr" required type={visible ? 'text' : 'password'}
-          autoComplete="current-password" maxLength={128}/></label>
-          <button className="visibility" type="button" aria-label={visible ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
-            aria-pressed={visible} onClick={() => setVisible(value => !value)}>{visible ? 'إخفاء' : 'إظهار'}</button></div>
+        <label className="field">{t('اسم المستخدم', 'Username')}<input name="username" dir="ltr" required autoComplete="username" maxLength={40} /></label>
+        <div className="password-field"><label className="field">{t('كلمة المرور', 'Password')}<input name="password" dir="ltr" required type={visible ? 'text' : 'password'}
+          autoComplete="current-password" maxLength={128} /></label>
+          <button className="visibility" type="button" aria-label={visible ? t('إخفاء كلمة المرور', 'Hide password') : t('إظهار كلمة المرور', 'Show password')}
+            aria-pressed={visible} onClick={() => setVisible(value => !value)}>{visible ? t('إخفاء', 'Hide') : t('إظهار', 'Show')}</button></div>
         {error && <Failure>{error}</Failure>}
-        <button className="button primary" disabled={busy}>{busy ? 'جارٍ تسجيل الدخول…' : 'دخول'}</button>
+        <button className="button primary" disabled={busy}>{busy ? t('جارٍ تسجيل الدخول…', 'Signing in…') : t('دخول', 'Sign in')}</button>
       </form>
     </section><section className="login-brand">
-      <div className="login-emblem" aria-hidden="true"><i/><i/><i/></div><div className="signature"><img className="gothi-emblem" src="/gothi-emblem.png" alt="شعار الهيئة العامة للمستشفيات والمعاهد التعليمية" width="48" height="48"/><bdi>GOTHI Intelligence</bdi></div>
+      <div className="login-emblem" aria-hidden="true"><i /><i /><i /></div><div className="signature"><img className="gothi-emblem" src="/gothi-emblem.png" alt={t('شعار الهيئة العامة للمستشفيات والمعاهد التعليمية', 'GOTHI emblem')} width="48" height="48" /><bdi>GOTHI Intelligence</bdi></div>
       <div><h2>المنظومة الذكية للتحليل المؤسسي ودعم اتخاذ القرار</h2>
         <p lang="en" dir="ltr">Governed Institutional Intelligence Platform</p></div>
       <p className="login-foot" lang="en" dir="ltr">Institutional Analytics • Governed Copilot • Evidence-Based Decision Support</p>
