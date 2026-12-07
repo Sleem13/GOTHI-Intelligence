@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { egyptOutline } from './egyptOutline'
+import { useLocale } from './i18n'
 import './geography.css'
 
 export interface MapFacility {
   id: string
   name_ar: string
+  name_en?: string
   latitude: number | null
   longitude: number | null
   governorate: string | null
@@ -22,7 +24,6 @@ interface Props {
 
 const width = 500
 const height = 500
-const rate = new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 2 })
 function mapped(f: MapFacility) {
   if (f.latitude === null || f.longitude === null || !Number.isFinite(f.latitude) || !Number.isFinite(f.longitude)) return null
   const x = (f.longitude - 24) * 36
@@ -31,6 +32,8 @@ function mapped(f: MapFacility) {
 }
 
 export function Geography({ facilities, selected, onSelect, onOpen }: Props) {
+  const { locale, t, pct } = useLocale()
+  const labelFor = (f: MapFacility) => (locale === 'en' && f.name_en ? f.name_en : f.name_ar)
   const [region, setRegion] = useState('')
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
@@ -55,46 +58,55 @@ export function Geography({ facilities, selected, onSelect, onOpen }: Props) {
     move(drag.current.startX + (event.clientX - drag.current.x) * scale,
       drag.current.startY + (event.clientY - drag.current.y) * scale)
   }
+  const panButtons = [
+    [t('يمين', 'right'), -50, 0, '→'],
+    [t('يسار', 'left'), 50, 0, '←'],
+    [t('أعلى', 'up'), 0, 50, '↑'],
+    [t('أسفل', 'down'), 0, -50, '↓'],
+  ] as const
+
   return <section className="panel geo-panel" aria-labelledby="geo-title">
-    <header className="geo-heading"><h2 id="geo-title">خريطة المنشآت</h2>
-      <label>المنطقة أو المحافظة <select value={activeRegion} onChange={event => setRegion(event.target.value)}>
-        <option value="">كل المناطق</option>{regions.map(r => <option key={r}>{r}</option>)}
+    <header className="geo-heading"><h2 id="geo-title">{t('خريطة المنشآت', 'Facility Map')}</h2>
+      <label>{t('المنطقة أو المحافظة', 'Region or Governorate')} <select value={activeRegion} onChange={event => setRegion(event.target.value)}>
+        <option value="">{t('كل المناطق', 'All regions')}</option>{regions.map(r => <option key={r}>{r}</option>)}
       </select></label></header>
     <div className="geo-layout"><div>
-      <div className="geo-stage" dir="ltr" style={{touchAction: zoom > 1 ? 'none' : 'pan-y'}}
+      <div className="geo-stage" dir="ltr" style={{ touchAction: zoom > 1 ? 'none' : 'pan-y' }}
         onPointerDown={start} onPointerMove={track} onPointerUp={() => { drag.current = null }}
         onLostPointerCapture={() => { drag.current = null }} onPointerCancel={() => { drag.current = null }}>
-        <div className="geo-plane" style={{transform: 'translate('+offset.x/width*100+'%,'+offset.y/height*100+'%) scale('+zoom+')'}}>
+        <div className="geo-plane" style={{ transform: 'translate(' + offset.x / width * 100 + '%,' + offset.y / height * 100 + '%) scale(' + zoom + ')' }}>
           <svg aria-hidden="true" viewBox="0 0 500 500" className="geo-base">
             <polygon points={egyptOutline} fill="#dce9db" stroke="#70938c" strokeWidth="1.4"/>
-            <text x="193" y="236" textAnchor="middle" fill="#48605f" fontSize="20">مصر</text>
+            <text x="193" y="236" textAnchor="middle" fill="#48605f" fontSize="20">{t('مصر', 'Egypt')}</text>
           </svg>
-          {visible.map(f => { const point = mapped(f)
-            return point && <button key={f.id} className="geo-pin" style={{left:point.x/width*100+'%', top:point.y/height*100+'%',transform:'translate(-50%, -50%) scale('+1/zoom+')'}}
-              aria-label={'موقع '+f.id} aria-pressed={selected === f.id} title={f.name_ar} onClick={() => onSelect(f.id)}>
+          {visible.map(f => {
+            const point = mapped(f)
+            return point && <button key={f.id} className="geo-pin" style={{ left: point.x / width * 100 + '%', top: point.y / height * 100 + '%', transform: 'translate(-50%, -50%) scale(' + 1 / zoom + ')' }}
+              aria-label={t('موقع ', 'Location ') + f.id} aria-pressed={selected === f.id} title={labelFor(f)} onClick={() => onSelect(f.id)}>
               <span aria-hidden="true"/></button>
           })}
         </div>
         <span className="geo-credit">Natural Earth · 1:110m</span>
       </div>
       <div className="geo-controls">
-        <button aria-label="تكبير الخريطة" disabled={zoom >= 3} onClick={() => setZoom(zoom + 0.5)}>＋</button>
-        <button aria-label="تصغير الخريطة" disabled={zoom <= 1} onClick={() => setZoom(zoom - 0.5)}>−</button>
-        {([['يمين', -50, 0, '→'],['يسار', 50, 0, '←'],['أعلى',0,50,'↑'],['أسفل',0,-50,'↓']] as const).map(([label,x,y,icon]) =>
-          <button key={label} disabled={zoom === 1} aria-label={'تحريك الخريطة '+label} onClick={() => move(offset.x+x,offset.y+y)}>{icon}</button>)}
-        <button onClick={() => {setZoom(1); setPan({x:0,y:0})}}>إعادة الضبط</button>
+        <button aria-label={t('تكبير الخريطة', 'Zoom in map')} disabled={zoom >= 3} onClick={() => setZoom(zoom + 0.5)}>＋</button>
+        <button aria-label={t('تصغير الخريطة', 'Zoom out map')} disabled={zoom <= 1} onClick={() => setZoom(zoom - 0.5)}>−</button>
+        {panButtons.map(([label, x, y, icon]) =>
+          <button key={label} disabled={zoom === 1} aria-label={t('تحريك الخريطة ', 'Pan map ') + label} onClick={() => move(offset.x + x, offset.y + y)}>{icon}</button>)}
+        <button onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }) }}>{t('إعادة الضبط', 'Reset')}</button>
       </div>
-      <p className="geo-key"><i/> موقع توضيحي <i className="active"/> الموقع المحدد</p>
-    </div><aside className="geo-list"><h3>المنشآت ضمن النطاق</h3>
-      {visible.map(f => <button key={f.id} aria-label={'اختيار '+f.id} aria-pressed={selected === f.id} onClick={() => onSelect(f.id)}>
-        <strong>{f.name_ar}</strong><bdi>{f.id}</bdi>
-        <small>{mapped(f) ? area(f) : 'الموقع غير متاح'}</small></button>)}
-      {!visible.length && <p>لا توجد منشآت متاحة.</p>}
-      {focused && <section aria-live="polite" className="geo-preview"><h3>{focused.name_ar}</h3>
-        <p>الإشغال المرجّح للفترة</p><strong>{focused.occupancy === null ? 'غير متاح' : rate.format(focused.occupancy)+'٪'}</strong>
-        <button className="button primary" onClick={() => onOpen(focused.id)}>فتح ملف المنشأة</button>
+      <p className="geo-key"><i/> {t('موقع توضيحي', 'Exercise site')} <i className="active"/> {t('الموقع المحدد', 'Selected site')}</p>
+    </div><aside className="geo-list"><h3>{t('المنشآت ضمن النطاق', 'Facilities in Scope')}</h3>
+      {visible.map(f => <button key={f.id} aria-label={t('اختيار ', 'Select ') + f.id} aria-pressed={selected === f.id} onClick={() => onSelect(f.id)}>
+        <strong>{labelFor(f)}</strong><bdi>{f.id}</bdi>
+        <small>{mapped(f) ? area(f) : t('الموقع غير متاح', 'Coordinates unavailable')}</small></button>)}
+      {!visible.length && <p>{t('لا توجد منشآت متاحة.', 'No facilities available.')}</p>}
+      {focused && <section aria-live="polite" className="geo-preview"><h3>{labelFor(focused)}</h3>
+        <p>{t('الإشغال المرجّح للفترة', 'Period weighted occupancy')}</p>
+        <strong>{focused.occupancy === null ? t('غير متاح', 'Unavailable') : pct(focused.occupancy)}</strong>
+        <button className="button primary" onClick={() => onOpen(focused.id)}>{t('فتح ملف المنشأة', 'Open facility profile')}</button>
       </section>}
     </aside></div>
-    <small>مصدر البيانات: مجموعة توضيحية لأغراض العرض.</small>
+    <small>{t('مصدر البيانات: مجموعة توضيحية لأغراض العرض.', 'Data source: Synthetic demonstration dataset.')}</small>
   </section>
 }

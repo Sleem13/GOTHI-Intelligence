@@ -34,9 +34,10 @@ export async function commandJourney({ page, login, logout, navigate, inspect, b
   }
   await page.setViewportSize(desktop)
   await navigate('دليل المنشآت')
-  await visible(button('ملف DEMO-A'))
+  const demoA = page.locator('.cmd-directory button', { hasText: 'DEMO-A' })
+  await visible(demoA)
   await inspect('NG-03_FACILITY_DIRECTORY')
-  await button('ملف DEMO-A').click()
+  await demoA.click()
   for (const value of [168,240,70]) await metricVisible(page, value)
   await inspect('NG-04_FACILITY_360')
   await button('إعادة ضبط').click()

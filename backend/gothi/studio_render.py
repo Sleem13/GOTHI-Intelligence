@@ -21,6 +21,7 @@ from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import PP_ALIGN
 from pptx.util import Inches, Pt
 
+from .arabic_shape import shape_rtl_for_pillow
 from .exporting import FONT
 from .studio_contract import StudioSnapshot, metric_labels
 
@@ -252,48 +253,69 @@ def figure(s: StudioSnapshot, fmt: str) -> bytes:
             + header + "".join(cards) + footer + "</svg>"
         ).encode("utf-8")
 
-    # PNG raster summary (English labels so host rasterizers without shaping stay crisp)
+    # PNG raster summary — supports both English (LTR) and shaped Arabic (RTL) without libraqm
     img = Image.new("RGB", (1800, 1080), "#F1F5F9")
     draw = ImageDraw.Draw(img)
 
-    def line(x: int, y: int, text: str, size: int, color: str):
-        draw.text((x, y), text, font=ImageFont.truetype(str(FONT), size), fill=color)
+    def draw_text(x: int, y: int, text: str, size: int, color: str, *, right_align: bool = False):
+        font = ImageFont.truetype(str(FONT), size)
+        rendered = text if en else shape_rtl_for_pillow(text)
+        if right_align:
+            bbox = draw.textbbox((0, 0), rendered, font=font)
+            tw = bbox[2] - bbox[0]
+            draw.text((x - tw, y), rendered, font=font, fill=color)
+        else:
+            draw.text((x, y), rendered, font=font, fill=color)
 
-    labels_en = metric_labels("en")
     draw.rectangle((0, 0, 1800, 220), fill="#10233D")
     draw.rectangle((0, 220, 1800, 232), fill="#D4B46C")
     if EMBLEM.exists():
         with Image.open(EMBLEM) as emblem:
-            img.paste(emblem.convert("RGB").resize((136, 136), Image.Resampling.LANCZOS), (1590, 42))
-    line(76, 38, "GOTHI Intelligence", 52, "#FFFFFF")
-    line(76, 114, f"{s.title if en else 'Executive Capacity Report'}   |   {s.start} to {s.end}", 30, "#D4B46C")
-    line(76, 166, "Facilities: " + ", ".join(s.units), 24, "#CBD5E1")
+            pos = (1590, 42) if en else (76, 42)
+            img.paste(emblem.convert("RGB").resize((136, 136), Image.Resampling.LANCZOS), pos)
+    if en:
+        draw_text(76, 38, "GOTHI Intelligence", 52, "#FFFFFF")
+        draw_text(76, 114, f"{s.title}   |   {s.start} to {s.end}", 30, "#D4B46C")
+        draw_text(76, 166, "Facilities: " + ", ".join(s.units), 24, "#CBD5E1")
+    else:
+        draw_text(1724, 38, "GOTHI Intelligence", 52, "#FFFFFF", right_align=True)
+        draw_text(1724, 110, f"{s.title}   |   {s.start} - {s.end}", 30, "#D4B46C", right_align=True)
+        draw_text(1724, 164, "المنشآت: " + ", ".join(s.units), 24, "#CBD5E1", right_align=True)
 
     for i, (key, v) in enumerate(s.kpis.items()):
         x = 76 + (i % 2) * 840
         y = 276 + (i // 2) * 164
         draw.rounded_rectangle((x, y, x + 804, y + 140), radius=12, fill="#FFFFFF", outline="#C8D7DC", width=2)
         draw.rectangle((x, y, x + 804, y + 8), fill="#087F83" if i % 2 == 0 else "#D4B46C")
-        line(x + 28, y + 24, labels_en[key], 26, "#46606E")
-        line(x + 28, y + 66, "Unavailable" if v is None else str(v), 44, "#10233D")
+        if en:
+            draw_text(x + 28, y + 24, labels[key], 26, "#46606E")
+            draw_text(x + 28, y + 66, display(v, True), 44, "#10233D")
+        else:
+            draw_text(x + 776, y + 24, labels[key], 26, "#46606E", right_align=True)
+            draw_text(x + 776, y + 66, display(v, False), 44, "#10233D", right_align=True)
 
     if s.spec.chart != "none" and "occupancy" in s.spec.metrics:
         fac_table = next((t for t in s.tables if t.key == "facilities"), None)
         if fac_table:
             idx = 1 + list(dict.fromkeys(s.spec.metrics)).index("occupancy")
             draw.rounded_rectangle((76, 622, 1724, 910), radius=12, fill="#FFFFFF", outline="#C8D7DC", width=2)
-            line(104, 638, "Facility Weighted Occupancy (%)", 28, "#10233D")
+            chart_title = "Facility Weighted Occupancy (%)" if en else "الإشغال المرجّح حسب المنشأة (%)"
+            draw_text(104 if en else 1696, 638, chart_title, 28, "#10233D", right_align=not en)
             for i, row in enumerate(fac_table.rows[:4]):
                 y = 696 + i * 50
-                line(104, y, str(row[0]), 23, "#10233D")
+                draw_text(104, y, str(row[0]), 23, "#10233D")
                 draw.rectangle((310, y + 10, 1430, y + 32), fill="#E5EEF1")
                 v = row[idx]
                 if v is not None:
                     draw.rectangle((310, y + 10, 310 + int(1120 * float(v) / 100), y + 32), fill="#087F83")
-                line(1465, y, "Unavailable" if v is None else f"{v}%", 23, "#10233D")
+                draw_text(1465, y, display(v, en) if v is None else f"{v}%", 23, "#10233D")
 
-    line(76, 946, f"Synthetic demonstration dataset | Approved version {s.spec.version}", 25, "#385466")
-    line(76, 996, "SHA-256  " + s.evidence_sha256, 20, "#46606E")
+    if en:
+        draw_text(76, 946, f"{s.source_note} | Version {s.spec.version}", 23, "#385466")
+        draw_text(76, 996, "SHA-256  " + s.evidence_sha256, 20, "#46606E")
+    else:
+        draw_text(1724, 944, f"{s.source_note} | الإصدار {s.spec.version}", 23, "#385466", right_align=True)
+        draw_text(1724, 996, "SHA-256  " + s.evidence_sha256, 20, "#46606E", right_align=True)
     buf = BytesIO()
     img.save(buf, format="PNG")
     return buf.getvalue()

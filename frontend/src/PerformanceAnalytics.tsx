@@ -351,9 +351,16 @@ export function PerformanceAnalytics({ data, facilities, onOpenFacility, onFilte
                       </th>
                       {row.cells.slice(offset, offset + days.length).map(cell => {
                         const tone = heatmapTone(cell)
+                        const cellText = cell.status === 'valid'
+                          ? pct(cell.occupancy_pct)
+                          : cell.status === 'zero_capacity'
+                            ? '0b'
+                            : cell.status === 'invalid'
+                              ? '!'
+                              : '—'
                         const label = cell.status === 'valid'
-                          ? `${row.id} · ${cell.day} · ${pct(cell.occupancy_pct)} (${val(cell.occupied)}/${val(cell.beds)})`
-                          : `${row.id} · ${cell.day} · ${cell.status}`
+                          ? `${row.id} · ${cell.day} · ${cellText} (${val(cell.occupied)}/${val(cell.beds)})`
+                          : `${row.id} · ${cell.day} · ${cell.status} ${cellText}`
                         return (
                           <td key={cell.day}>
                             <button
@@ -363,13 +370,7 @@ export function PerformanceAnalytics({ data, facilities, onOpenFacility, onFilte
                               aria-label={label}
                               onClick={() => (cell.line !== null ? onInspectLines([cell.line]) : onFilterDay(cell.day))}
                             >
-                              {cell.status === 'valid'
-                                ? num(Math.round(cell.occupancy_pct ?? 0))
-                                : cell.status === 'zero_capacity'
-                                  ? '0b'
-                                  : cell.status === 'invalid'
-                                    ? '!'
-                                    : '—'}
+                              {cellText}
                             </button>
                           </td>
                         )

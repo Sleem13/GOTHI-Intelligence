@@ -61,7 +61,7 @@ export function SessionGate({ children }: { children: (session: Session, signOut
           type="button"
           className="lang-toggle"
           onClick={toggleLocale}
-          aria-label={t('التبديل إلى اللغة الإنجليزية', 'Switch interface to Arabic')}
+          title={t('Switch interface to English', 'التبديل إلى العربية')}
           lang={locale === 'ar' ? 'en' : 'ar'}
         >
           {locale === 'ar' ? 'English' : 'العربية'}

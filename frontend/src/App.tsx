@@ -264,10 +264,10 @@ export function Workspace({ session, signOut }: { session: Session; signOut: () 
             type="button"
             className="lang-toggle"
             onClick={toggleLocale}
-            aria-label={t('التبديل إلى اللغة الإنجليزية', 'Switch interface to Arabic')}
+            title={t('Switch interface to English', 'التبديل إلى العربية')}
             lang={locale === 'ar' ? 'en' : 'ar'}
           >
-            {locale === 'ar' ? 'EN' : 'عربي'}
+            {locale === 'ar' ? 'English' : 'العربية'}
           </button>
           <details className="profile"><summary role="button"><span className="avatar"><Icon name="person" /></span>
             <span><bdi>{user.username}</bdi><small>{locale === 'ar' ? roleLabel[user.role] : roleLabelEn[user.role]}</small></span><Icon name="chevron" /></summary><div>

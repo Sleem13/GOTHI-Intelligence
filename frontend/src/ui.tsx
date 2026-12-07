@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Issue, Page, Scope } from './api'
+import { useLocale } from './i18n'
 
 const numberFormat = new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 2 })
 const dateTimeFormat = new Intl.DateTimeFormat('ar-EG', {
@@ -23,50 +24,53 @@ const glyphs = {
   menu: <path d="M4 6h16M4 12h16M4 18h16"/>,
   overview: <><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></>,
   import: <><path d="M12 16V3m-5 5 5-5 5 5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></>,
-  quality: <><path d="M12 22s7-3 7-9V5l-7-3-7 3v8c0 6 7 9 7 9Z"/><path d="m9 12 2 2 4-4"/></>,
-  activity: <path d="M3 16l5-5 4 3 7-8m-4 0h4v4"/>,
-  check: <><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></>,
-  warning: <><path d="M10.3 4.9 3 18a1.5 1.5 0 0 0 1.3 2.2h15.4A1.5 1.5 0 0 0 21 18L13.7 4.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 3h.01"/></>,
-  calendar: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4"/></>,
+  quality: <><path d="M12 3 4 7v5c0 5 3.4 8.5 8 9 4.6-.5 8-4 8-9V7l-8-4Z"/><path d="m9 12 2 2 4-4"/></>,
+  flask: <path d="M9 3h6m-5 0v5L5 19a2 2 0 0 0 1.8 2h10.4A2 2 0 0 0 19 19L14 8V3"/>,
+  activity: <path d="M3 12h4l3-7 4 14 3-7h4"/>,
+  check: <><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></>,
+  warning: <><path d="M12 3 2.5 19.5a1 1 0 0 0 .9 1.5h17.2a1 1 0 0 0 .9-1.5L12 3Z"/><path d="M12 9v5m0 3.5v.5"/></>,
+  calendar: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></>,
   plus: <path d="M12 5v14M5 12h14"/>,
-  flask: <><path d="M9 3h6m-5 0v7l-5 8a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-8V3M8 15h8"/></>,
-  left: <path d="m14 7-5 5 5 5"/>,
-  right: <path d="m10 7 5 5-5 5"/>,
+  left: <path d="m15 6-6 6 6 6"/>,
+  right: <path d="m9 6 6 6-6 6"/>,
 }
-export function Icon({ name }: { name: keyof typeof glyphs }) {
-  return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">{glyphs[name]}</svg>
+export type IconName = keyof typeof glyphs
+
+export function Icon({ name }: { name: IconName }) {
+  return <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{glyphs[name]}</svg>
+}
+
+export function Dates({ scope }: { scope: Pick<Scope, 'start' | 'end'> }) {
+  return <span className="dates"><bdi>{scope.start}</bdi> – <bdi>{scope.end}</bdi></span>
 }
 
 export function Status({ children }: { children: ReactNode }) {
-  return <p className="status" role="status">{typeof children === 'string' && /^(جارٍ|Loading)/.test(children) &&
-    <span className="skeleton-line" aria-hidden="true"/>}{children}</p>
+  return <p className="notice" role="status">{children}</p>
 }
+
 export function Failure({ children, retry }: { children: ReactNode; retry?: () => void }) {
-  return <div className="failure" role="alert">
-    <span>{children}</span>
-    {retry && <button className="button secondary" onClick={retry}>إعادة المحاولة</button>}
+  const { t } = useLocale()
+  return <div className="notice error" role="alert"><Icon name="warning"/><span>{children}</span>
+    {retry && <button className="button secondary" onClick={retry}>{t('إعادة المحاولة', 'Retry')}</button>}
   </div>
 }
 
-export function Dates({ scope }: { scope: Scope }) {
-  return <span className="date-range"><bdi>{scope.start}</bdi><span>إلى</span><bdi>{scope.end}</bdi></span>
-}
-
-export function Pagination<T>({ page, change, label }: { page: Page<T>; change: (offset: number) => void; label: string }) {
+export function Pagination({ label, page, change }: { label: string; page: Page<unknown>; change: (offset: number) => void }) {
+  const { t, num } = useLocale()
   if (page.total <= page.limit) return null
   return <nav className="pagination" aria-label={label}>
-    <button className="button secondary" onClick={() => change(page.offset - page.limit)} disabled={page.offset === 0}>
-      <Icon name="right"/> السابق
+    <button className="button secondary" onClick={() => change(Math.max(0, page.offset - page.limit))} disabled={page.offset === 0}>
+      <Icon name="right"/> {t('السابق', 'Previous')}
     </button>
-    <span>{n(page.offset + 1)}–{n(Math.min(page.offset + page.limit, page.total))} من {n(page.total)}</span>
+    <span>{num(page.offset + 1)}–{num(Math.min(page.offset + page.limit, page.total))} {t('من', 'of')} {num(page.total)}</span>
     <button className="button secondary" onClick={() => change(page.offset + page.limit)} disabled={page.offset + page.limit >= page.total}>
-      التالي <Icon name="left"/>
+      {t('التالي', 'Next')} <Icon name="left"/>
     </button>
   </nav>
 }
 
-const issues: Record<Issue['code'], string> = {
+const issuesAr: Record<Issue['code'], string> = {
   missing_value: 'قيمة مفقودة',
   unknown_unit: 'وحدة خارج النطاق',
   invalid_date: 'تاريخ غير صالح',
@@ -77,13 +81,28 @@ const issues: Record<Issue['code'], string> = {
   occupied_exceeds_capacity: 'الإشغال يتجاوز السعة',
   duplicate_unit_day: 'سجل وحدة ويوم مكرر',
 }
+const issuesEn: Record<Issue['code'], string> = {
+  missing_value: 'Missing value',
+  unknown_unit: 'Unit outside scope',
+  invalid_date: 'Invalid date',
+  date_out_of_scope: 'Date outside scope',
+  invalid_integer: 'Whole number required',
+  negative_value: 'Negative value',
+  value_too_large: 'Value exceeds limit',
+  occupied_exceeds_capacity: 'Occupied exceeds capacity',
+  duplicate_unit_day: 'Duplicate unit/day record',
+}
 export const columns = { unit: 'الوحدة', day: 'التاريخ', beds: 'الأسرة', occupied: 'الأسرة المشغولة' }
+export const columnsEn = { unit: 'Unit', day: 'Date', beds: 'Beds', occupied: 'Occupied Beds' }
 
 export function IssueTable({ items }: { items: Issue[] }) {
-  if (!items.length) return <Status>لا توجد مشاكل تحقق.</Status>
-  return <Table label="مشاكل التحقق" headers={['سطر المصدر', 'المشكلة', 'الحقل']}>
+  const { locale, t, num } = useLocale()
+  const issueMap = locale === 'en' ? issuesEn : issuesAr
+  const colMap = locale === 'en' ? columnsEn : columns
+  if (!items.length) return <Status>{t('لا توجد مشاكل تحقق.', 'No validation issues.')}</Status>
+  return <Table label={t('مشاكل التحقق', 'Validation Issues')} headers={locale === 'en' ? ['Source Line', 'Issue', 'Field'] : ['سطر المصدر', 'المشكلة', 'الحقل']}>
     {items.map(issue => <tr key={issue.line + issue.code + issue.field}>
-      <td>{n(issue.line)}</td><td>{issues[issue.code]}</td><td>{issue.field ? columns[issue.field] : '—'}</td>
+      <td>{num(issue.line)}</td><td>{issueMap[issue.code]}</td><td>{issue.field ? colMap[issue.field] : '—'}</td>
     </tr>)}
   </Table>
 }

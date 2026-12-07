@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 import time
 from unittest.mock import patch
 from urllib.error import URLError
-from urllib.request import urlopen
+from urllib.request import ProxyHandler, build_opener
 
 from fastapi.testclient import TestClient
 
@@ -63,15 +63,16 @@ def stop(process: subprocess.Popen) -> None:
 def serve(stack: ExitStack, command: list[str], env: dict[str, str], check_url: str) -> None:
     process = subprocess.Popen(command, cwd=ROOT, env=env)
     stack.callback(stop, process)
+    opener = build_opener(ProxyHandler({}))
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
         if process.poll() is not None:
             raise RuntimeError("Rehearsal server exited during startup.")
         try:
-            with urlopen(check_url, timeout=1) as response:
+            with opener.open(check_url, timeout=1) as response:
                 if response.status == 200:
                     return
-        except (URLError, TimeoutError):
+        except (URLError, TimeoutError, OSError):
             time.sleep(0.2)
     raise RuntimeError("Rehearsal server failed its readiness check.")
 
