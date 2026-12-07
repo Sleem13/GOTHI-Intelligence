@@ -14,5 +14,12 @@ The owner manages visibility for `Sleem13/GOTHI-Intelligence`; the publication a
 
 Classify blockers by the activity affected. Identify and attempt safe remediation, continue independent work, and document limitations and unresolved risks. Escalate genuine security or confidentiality risks, missing permissions, destructive changes, expenses, or material scope changes. Final stable release, tags, and integration into `main` require separate owner acceptance and review. Sprint 4 is the final implementation sprint for this PoV. Keep the feature freeze and use `v0.1.0-rc.2` as the proposed candidate.
 
+## Multi-agent collaboration & GitHub continuity
+- Treat GitHub (`Sleem13/GOTHI-Intelligence`) as the shared source of truth for all reviewed and published work across Gemini, Codex, Claude, and other authorized coding agents.
+- Before starting or pushing work, inspect `git status`, `git branch -vv`, `git worktree list --porcelain`, and fetch remote refs (`git -c http.sslBackend=openssl fetch --all --tags --prune` on Windows proxy environments).
+- Never overwrite, reset, clean, auto-stash, or discard uncommitted work in another agent's worktree or branch. Record cross-worktree work in `WORKTREE_RECONCILIATION_REPORT.md` and `HANDOFF.md`.
+- Keep `HANDOFF.md` updated at every verified checkpoint with exact branch, commit SHA, executed checks, Draft PR / issue references, and open owner decisions.
+- Never merge into `develop` or `main`, force-push, delete branches/worktrees, or bypass branch protection. Publish only verified commits to dedicated feature branches and route integration through Draft PRs targeting `develop`.
+
 ## Output
 Provide changed files, commands executed, actual test results, known limitations and next recommended task. Keep Arabic user-facing text RTL and English technical identifiers stable.

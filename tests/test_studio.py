@@ -102,9 +102,10 @@ def test_bilingual_english_exports_with_performance_and_findings(client_factory,
 def test_arabic_shaper_joins_letters_and_preserves_ltr_runs():
     from backend.gothi.arabic_shape import shape_rtl_for_pillow
 
-    shaped = shape_rtl_for_pillow("الإشغال 75.68% | DEMO-A")
+    shaped = shape_rtl_for_pillow("الإشغال 75.68% | DEMO-A | -12.35")
     assert "75.68%" in shaped
     assert "DEMO-A" in shaped
+    assert "-12.35" in shaped
     assert any(0xFE70 <= ord(c) <= 0xFEFF for c in shaped)
     assert shape_rtl_for_pillow("GOTHI Intelligence 2026") == "GOTHI Intelligence 2026"
 

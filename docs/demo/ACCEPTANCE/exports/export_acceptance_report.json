@@ -8,7 +8,7 @@
       "format": "xlsx",
       "file": "GOTHI_Executive_Performance_Report_AR.xlsx",
       "bytes": 358463,
-      "sha256": "845eb5f65d7e6e315180f5bb9b13c330c81b90bde8375df9f5554b84ea053bce",
+      "sha256": "37244191b46b3b5d3820a16d6b365cdd74c0b325d004d8fd75630e5b039388f8",
       "sheets": [
         "Executive Dashboard",
         "KPI Summary",
@@ -32,15 +32,15 @@
       "language": "ar",
       "format": "pdf",
       "file": "GOTHI_Executive_Performance_Report_AR.pdf",
-      "bytes": 472824,
-      "sha256": "d9abb7c0542def2c4e2f56e36555c9cba80e73683f496d8653088918d7e5181e"
+      "bytes": 472825,
+      "sha256": "0df8d198f2f3adb2d220cefcb9b14bcb8499a50b8625326e245393f1a4e784ae"
     },
     {
       "language": "ar",
       "format": "pptx",
       "file": "GOTHI_Executive_Presentation_AR.pptx",
-      "bytes": 410622,
-      "sha256": "2fd4a114de4be36bf31595671dbd842c3aeb6866d2cff7314f2dc42ad8932e8f",
+      "bytes": 410584,
+      "sha256": "5443f1123b47bc7c821e6f0d23b634f760b0108de05c7d9144e4c63aa046ebdf",
       "slides": 12,
       "charts": 2,
       "tables": 6,
@@ -51,21 +51,21 @@
       "format": "svg",
       "file": "GOTHI_Executive_Infographic_AR.svg",
       "bytes": 2960,
-      "sha256": "23c741945e58fedc9333664b9249481848338c9c33c4386e66a8c21372690c6b"
+      "sha256": "ef8ba41f035531bd006b656f4f13ad639884a80183314fb564024e009ea97764"
     },
     {
       "language": "ar",
       "format": "png",
       "file": "GOTHI_Executive_Infographic_AR.png",
-      "bytes": 118802,
-      "sha256": "047e6310789210533e6dac59df43604b26fac0d4ec440b22b28341530c95d411"
+      "bytes": 119242,
+      "sha256": "02c9268d3cc56e2d6fe1e656c03f722161463d47677427fc5876deabc3bb0f42"
     },
     {
       "language": "en",
       "format": "xlsx",
       "file": "GOTHI_Executive_Performance_Report_EN.xlsx",
-      "bytes": 357098,
-      "sha256": "d841f3537a589d01fd6abd64f0b3e43741da5e0bf6185b259c7415a40cb87258",
+      "bytes": 357100,
+      "sha256": "e58e0c6f0888cbbf4f5f19b55a58f9f366d438b2480809a0f6c154084f27cd81",
       "sheets": [
         "Executive Dashboard",
         "KPI Summary",
@@ -89,15 +89,15 @@
       "language": "en",
       "format": "pdf",
       "file": "GOTHI_Executive_Performance_Report_EN.pdf",
-      "bytes": 434753,
-      "sha256": "7421681836009548b460902b870e30645b307bb48633845281291793b6bedb1a"
+      "bytes": 434760,
+      "sha256": "fc78a0bd35f6c75edcdc4627474b14a6338cb9bd2b640fa681d8be5bb25f072b"
     },
     {
       "language": "en",
       "format": "pptx",
       "file": "GOTHI_Executive_Presentation_EN.pptx",
-      "bytes": 408951,
-      "sha256": "9442bbbc2e726bb5ae2cbf35f01bc4f64b7baccfa8dc2080973118b66488f5e4",
+      "bytes": 408946,
+      "sha256": "a1ef0be4a12aae00cde8d9c530f098a81f0fbc7274d70413c4ae65cc0b2ffed1",
       "slides": 12,
       "charts": 2,
       "tables": 6,
@@ -108,14 +108,14 @@
       "format": "svg",
       "file": "GOTHI_Executive_Infographic_EN.svg",
       "bytes": 2871,
-      "sha256": "d84eb4991b378423c599101f3b3318c3a9fafa9f395b20343b5f848601258df2"
+      "sha256": "95da954c9fb9a8737864a1560cbc1e6fcfa548cb3aeab0dc63a5833efcb2c030"
     },
     {
       "language": "en",
       "format": "png",
       "file": "GOTHI_Executive_Infographic_EN.png",
-      "bytes": 119109,
-      "sha256": "4efd5e478367eb42415cf530c6e033612d643b5b51a259d0493b902c7f72468a"
+      "bytes": 119540,
+      "sha256": "24a2fdceb8c675866b53ffbb6b0da3247f92c22b3214070c1972a33daa74d029"
     }
   ]
 }

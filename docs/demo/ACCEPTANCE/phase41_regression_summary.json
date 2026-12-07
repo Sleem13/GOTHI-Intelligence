@@ -1,0 +1,86 @@
+{
+  "base_commit": "5f44d62d368268384ce2a73ea64e9d8d37726e12",
+  "environment": {
+    "os": "Windows-11-10.0.26200-SP0",
+    "python": "3.12.10"
+  },
+  "gates": [
+    {
+      "gate": "pip_check",
+      "command": "C:\\Users\\RA\\.gemini\\antigravity\\scratch\\GOTHI-Intelligence\\.venv\\Scripts\\python.exe -m pip check",
+      "exit_code": 0,
+      "duration_s": 1.76,
+      "tail": "No broken requirements found."
+    },
+    {
+      "gate": "pytest_full",
+      "command": "C:\\Users\\RA\\.gemini\\antigravity\\scratch\\GOTHI-Intelligence\\.venv\\Scripts\\python.exe -m pytest -q",
+      "exit_code": 0,
+      "duration_s": 180.24,
+      "tail": "........................................................................ [ 79%]\n...................                                                      [100%]\n91 passed in 176.47s (0:02:56)"
+    },
+    {
+      "gate": "copilot_eval",
+      "command": "C:\\Users\\RA\\.gemini\\antigravity\\scratch\\GOTHI-Intelligence\\.venv\\Scripts\\python.exe -m scripts.evaluate_copilot",
+      "exit_code": 0,
+      "duration_s": 11.11,
+      "tail": "  \"verified_material_values\": 312,\n  \"passing\": 98,\n  \"numeric_passed\": 38,\n  \"evidence_cases_verified\": 70,\n  \"expected_negative_passed\": 24,\n  \"ar\": 46,\n  \"failures\": []\n}"
+    },
+    {
+      "gate": "integrity_audit",
+      "command": "C:\\Users\\RA\\.gemini\\antigravity\\scratch\\GOTHI-Intelligence\\.venv\\Scripts\\python.exe -m scripts.verify_phase41_integrity",
+      "exit_code": 0,
+      "duration_s": 1.69,
+      "tail": "        \"charts\": 2,\n        \"tables\": 6,\n        \"speaker_notes\": 12,\n        \"out_of_bounds_shapes\": 0\n      }\n    }\n  }\n}"
+    },
+    {
+      "gate": "frontend_lint",
+      "command": "C:\\Program Files\\nodejs\\npm.CMD --prefix frontend run lint",
+      "exit_code": 0,
+      "duration_s": 12.56,
+      "tail": "npm notice run gothi-intelligence@1.0.0 lint\nnpm notice run eslint ."
+    },
+    {
+      "gate": "frontend_typecheck",
+      "command": "C:\\Program Files\\nodejs\\npm.CMD --prefix frontend run typecheck",
+      "exit_code": 0,
+      "duration_s": 10.02,
+      "tail": "npm notice run gothi-intelligence@1.0.0 typecheck\nnpm notice run tsc --noEmit"
+    },
+    {
+      "gate": "frontend_test",
+      "command": "C:\\Program Files\\nodejs\\npm.CMD --prefix frontend test",
+      "exit_code": 0,
+      "duration_s": 31.17,
+      "tail": "\n\u001b[2mEnvironment \u001b[22m \u001b[33mjsdom was created 12 times\u001b[39m\u001b[2m \u00b7 48.43s total, 62% of tracked time\u001b[22m\n\u001b[2m            \u001b[22m \u001b[2mcreate it once per worker with \u001b[22m\u001b[33mpool: 'vmThreads'\u001b[39m\u001b[2m (keeps per-file isolation) or \u001b[22m\u001b[33misolate: false\u001b[39m\u001b[2m (shares it across files)\u001b[22m\n\u001b[2m            \u001b[22m \u001b[2mlearn more: https://vitest.dev/guide/improving-performance#test-environments\u001b[22m\n\n\nnpm notice run gothi-intelligence@1.0.0 test\nnpm notice run vitest run"
+    },
+    {
+      "gate": "frontend_build",
+      "command": "C:\\Program Files\\nodejs\\npm.CMD --prefix frontend run build",
+      "exit_code": 0,
+      "duration_s": 1.86,
+      "tail": "dist/assets/VisualAnalytics-ClYWgj3L.js                             11.34 kB \u2502 gzip:   4.10 kB\ndist/assets/PerformanceAnalytics-I9JTpXGN.js                        16.43 kB \u2502 gzip:   5.09 kB\ndist/assets/index-m9Hn-kUC.js                                      356.19 kB \u2502 gzip: 105.83 kB\n\n\u001b[32m\u2713 built in 457ms\u001b[39m\n\nnpm notice run gothi-intelligence@1.0.0 build\nnpm notice run vite build"
+    },
+    {
+      "gate": "rehearse_ui",
+      "command": "C:\\Users\\RA\\.gemini\\antigravity\\scratch\\GOTHI-Intelligence\\.venv\\Scripts\\python.exe -m scripts.rehearse_ui --next-generation --ui-port 5173 --browser C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe --screenshots docs/demo/ACCEPTANCE/rehearse_ui",
+      "exit_code": 0,
+      "duration_s": 46.75,
+      "tail": "\u001b[32m\u279c\u001b[39m  \u001b[1mLocal\u001b[22m:   \u001b[36mhttp://127.0.0.1:\u001b[1m5173\u001b[22m/\u001b[39m\nPASS: 16-step executive rehearsal; 6 viewports; 37 axe scans; PDF/XLSX signatures; 0 page errors.\n\nINFO:     Started server process [16216]\nINFO:     Waiting for application startup.\nINFO:     Application startup complete.\nINFO:     Uvicorn running on http://127.0.0.1:62610 (Press CTRL+C to quit)"
+    },
+    {
+      "gate": "rehearse_studio",
+      "command": "C:\\Users\\RA\\.gemini\\antigravity\\scratch\\GOTHI-Intelligence\\.venv\\Scripts\\python.exe -m scripts.rehearse_studio --browser C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe --output docs/demo/ACCEPTANCE/rehearse_studio",
+      "exit_code": 0,
+      "duration_s": 31.56,
+      "tail": "\u001b[32m\u279c\u001b[39m  \u001b[1mLocal\u001b[22m:   \u001b[36mhttp://127.0.0.1:\u001b[1m4173\u001b[22m/\u001b[39m\nPASS: authorized preview, actual native deck download, mobile width and automated accessibility.\n\nINFO:     Started server process [11996]\nINFO:     Waiting for application startup.\nINFO:     Application startup complete.\nINFO:     Uvicorn running on http://127.0.0.1:59757 (Press CTRL+C to quit)"
+    },
+    {
+      "gate": "rehearse_acceptance",
+      "command": "C:\\Users\\RA\\.gemini\\antigravity\\scratch\\GOTHI-Intelligence\\.venv\\Scripts\\python.exe -m scripts.rehearse_acceptance --browser C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe --output docs/demo/ACCEPTANCE",
+      "exit_code": 0,
+      "duration_s": 63.39,
+      "tail": "\u001b[32m\u279c\u001b[39m  \u001b[1mLocal\u001b[22m:   \u001b[36mhttp://127.0.0.1:\u001b[1m4173\u001b[22m/\u001b[39m\n{\"screenshots\":16,\"axe_checks\":16,\"serious_violations\":0,\"max_overflow_px\":0,\"console_errors\":1}\n{\"exports_verified\": 10, \"output\": \"C:\\\\Users\\\\RA\\\\.gemini\\\\antigravity\\\\scratch\\\\GOTHI-Intelligence\\\\docs\\\\demo\\\\ACCEPTANCE\"}\n\nINFO:     Started server process [19124]\nINFO:     Waiting for application startup.\nINFO:     Application startup complete.\nINFO:     Uvicorn running on http://127.0.0.1:59804 (Press CTRL+C to quit)"
+    }
+  ]
+}

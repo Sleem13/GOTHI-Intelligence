@@ -53,7 +53,7 @@ LAM_ALEF: dict[str, tuple[str, str]] = {
 }
 
 DIACRITICS = frozenset(chr(cp) for cp in range(0x064B, 0x0660))
-LTR_RUN = re.compile(r"%?[A-Za-z0-9][A-Za-z0-9_.:/%+\-, ]*[A-Za-z0-9%]|[A-Za-z0-9]")
+LTR_RUN = re.compile(r"%?[A-Za-z0-9][A-Za-z0-9_.:/%+\-, ]*[A-Za-z0-9%][+\-]?|%?[A-Za-z0-9][+\-]?")
 
 
 def _connects_next(ch: str) -> bool:

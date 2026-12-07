@@ -1,0 +1,117 @@
+{
+  "environment": {
+    "os": "Windows-11-10.0.26200-SP0",
+    "processor": "Intel64 Family 6 Model 78 Stepping 3, GenuineIntel",
+    "cpu_count": 4,
+    "python": "3.12.10",
+    "sqlite": "3.49.1"
+  },
+  "analytics_scale_scenarios": [
+    {
+      "facilities": 10,
+      "days": 90,
+      "rows": 900,
+      "median_ms": 7.1,
+      "p95_ms": 82.9,
+      "peak_traced_kib": 495.9
+    },
+    {
+      "facilities": 25,
+      "days": 90,
+      "rows": 2250,
+      "median_ms": 12.2,
+      "p95_ms": 111.14,
+      "peak_traced_kib": 1090.7
+    },
+    {
+      "facilities": 50,
+      "days": 90,
+      "rows": 4500,
+      "median_ms": 55.98,
+      "p95_ms": 311.96,
+      "peak_traced_kib": 2151.7
+    },
+    {
+      "facilities": 100,
+      "days": 90,
+      "rows": 9000,
+      "median_ms": 115.33,
+      "p95_ms": 1789.65,
+      "peak_traced_kib": 4384.1
+    }
+  ],
+  "api_and_exports": {
+    "api_command_view_sequential_20": {
+      "median_ms": 17.97,
+      "p95_ms": 30.2
+    },
+    "api_command_view_concurrent_8x3": {
+      "requests": 24,
+      "errors": 0,
+      "median_ms": 45.49,
+      "p95_ms": 1071.63
+    },
+    "export_render_timings": [
+      {
+        "language": "ar",
+        "format": "xlsx",
+        "render_ms": 478.2,
+        "bytes": 358466
+      },
+      {
+        "language": "ar",
+        "format": "pdf",
+        "render_ms": 1070.62,
+        "bytes": 472809
+      },
+      {
+        "language": "ar",
+        "format": "pptx",
+        "render_ms": 448.97,
+        "bytes": 410620
+      },
+      {
+        "language": "ar",
+        "format": "svg",
+        "render_ms": 0.12,
+        "bytes": 2960
+      },
+      {
+        "language": "ar",
+        "format": "png",
+        "render_ms": 159.61,
+        "bytes": 119458
+      },
+      {
+        "language": "en",
+        "format": "xlsx",
+        "render_ms": 239.29,
+        "bytes": 357100
+      },
+      {
+        "language": "en",
+        "format": "pdf",
+        "render_ms": 986.69,
+        "bytes": 434740
+      },
+      {
+        "language": "en",
+        "format": "pptx",
+        "render_ms": 480.91,
+        "bytes": 408960
+      },
+      {
+        "language": "en",
+        "format": "svg",
+        "render_ms": 0.06,
+        "bytes": 2871
+      },
+      {
+        "language": "en",
+        "format": "png",
+        "render_ms": 83.98,
+        "bytes": 119749
+      }
+    ]
+  }
+}
