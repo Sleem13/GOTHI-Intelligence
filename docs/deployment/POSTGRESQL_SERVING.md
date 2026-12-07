@@ -92,3 +92,14 @@ Verify readiness (`GET /ready`, header `X-Gothi-Storage-Backend: postgresql`):
     --output docs/demo/ACCEPTANCE/postgres_vs_sqlite_benchmark.json
   ```
 - **GitHub Actions CI:** `.github/workflows/ci.yml` (`postgres-migration` job on `ubuntu-24.04`) spins up an isolated ephemeral PostgreSQL server via `initdb`/`pg_ctl`, runs `scripts/verify_postgres_migration.py`, executes `pytest -q tests/test_postgres_serving.py`, and runs `scripts/benchmark_postgres_vs_sqlite.py`.
+
+---
+
+## 6. Lifecycle Hardening & CI Run #38 Remediation
+
+- **Confirmed Root Cause (CI Run #38, commit `a432994`):**
+  1. Concurrent test/benchmark workers previously opened nested `with TestClient(app)` contexts on the same FastAPI `app`, causing the first finished worker to run `lifespan` shutdown and close the shared `ConnectionPool` (`psycopg_pool.PoolClosed`) while sibling threads were still active.
+  2. `PostgresRuns._ensure_pool()` and `close()` lacked a `threading.Lock`, allowing concurrent initialization races and GC-time `ConnectionPool.__del__` warnings (`RuntimeError: cannot join current thread`).
+  3. `api.py` `lifespan` did not close the store if `studio_api.initialize()` or `identity.initialize()` failed after `runs.migrate()`.
+- **Implemented Fix:** Added double-checked `threading.Lock` synchronization, idempotent `open()`/`close()`, and `pool_stats()` in `PostgresRuns`; moved `try ... finally: runs.close()` in `api.py` to cover the entire startup sequence; refactored concurrent integration tests and `scripts/benchmark_postgres_vs_sqlite.py` to run a single local loopback `uvicorn` ASGI lifespan with independent `_LoopbackClient` workers; and added `!.env.postgres.example` to `.gitignore` so the placeholder environment template is safely tracked.
+- **Current Verification Status:** Local unit & lifecycle regression tests pass (`8 passed, 1 skipped` in `test_postgres_serving.py` + `test_operational_integrity.py`) and local SQLite single-lifespan baseline is recorded in `docs/demo/ACCEPTANCE/postgres_vs_sqlite_benchmark.json` (`30.33 ms` seq p50 / `34.71 ms` p95; `292.06 ms` conc p50 / `1,816.75 ms` p95 / `2,628.68 ms` p99 at 8T×4=32, `32/32` audits complete). Live PostgreSQL integration & side-by-side benchmark remain **NOT VERIFIED locally** (no local PostgreSQL/Docker daemon) and are verified by the GitHub Actions `postgres-migration` job on `feature/postgresql-serving-adapter`.

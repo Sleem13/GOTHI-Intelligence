@@ -3,15 +3,25 @@
 from __future__ import annotations
 
 import concurrent.futures
+import http.cookiejar
+import json
 import os
-import sqlite3
+import socket
+import threading
+import time
+import urllib.error
+import urllib.request
+from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from secrets import token_urlsafe
 from uuid import uuid4
 
 import pytest
+import uvicorn
 from fastapi.testclient import TestClient
 
+from backend.gothi import api as api_mod
 from backend.gothi.api import create_app
 from backend.gothi.db_adapter import (
     is_postgres,
@@ -30,6 +40,101 @@ from scripts.migrate_sqlite_to_postgres_serving import migrate_sqlite_to_serving
 
 class _FakePgDb:
     dialect = "postgresql"
+
+
+@dataclass
+class _HttpResp:
+    status_code: int
+    headers: dict[str, str]
+    body: bytes
+
+    def json(self):
+        return json.loads(self.body.decode("utf-8"))
+
+    @property
+    def text(self) -> str:
+        return self.body.decode("utf-8", errors="replace")
+
+
+class _LoopbackClient:
+    """Dependency-free loopback HTTP client bypassing proxy env vars."""
+
+    def __init__(self, base_url: str, *, cookies: dict[str, str] | None = None, timeout: float = 15.0):
+        self.base_url = base_url.rstrip("/")
+        self.timeout = timeout
+        self.headers: dict[str, str] = {}
+        self._jar = http.cookiejar.CookieJar()
+        self._opener = urllib.request.build_opener(
+            urllib.request.ProxyHandler({}),
+            urllib.request.HTTPCookieProcessor(self._jar),
+        )
+        self._extra_cookies = dict(cookies or {})
+
+    @property
+    def cookies(self) -> dict[str, str]:
+        out = dict(self._extra_cookies)
+        for c in self._jar:
+            out[c.name] = c.value
+        return out
+
+    def _request(self, method: str, path: str, *, json_body=None, content: bytes | None = None, headers=None) -> _HttpResp:
+        hdrs = dict(self.headers)
+        if headers:
+            hdrs.update(headers)
+        if self._extra_cookies and "Cookie" not in hdrs:
+            hdrs["Cookie"] = "; ".join(f"{k}={v}" for k, v in self._extra_cookies.items())
+        data = content
+        if json_body is not None:
+            data = json.dumps(json_body).encode("utf-8")
+            hdrs.setdefault("Content-Type", "application/json")
+        req = urllib.request.Request(self.base_url + path, data=data, headers=hdrs, method=method)
+        try:
+            with self._opener.open(req, timeout=self.timeout) as resp:
+                return _HttpResp(resp.status, dict(resp.headers.items()), resp.read())
+        except urllib.error.HTTPError as err:
+            return _HttpResp(err.code, dict(err.headers.items()), err.read())
+
+    def get(self, path: str, **kw) -> _HttpResp:
+        return self._request("GET", path, **kw)
+
+    def post(self, path: str, *, json=None, content=None, headers=None) -> _HttpResp:
+        return self._request("POST", path, json_body=json, content=content, headers=headers)
+
+    def put(self, path: str, *, json=None, content=None, headers=None) -> _HttpResp:
+        return self._request("PUT", path, json_body=json, content=content, headers=headers)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+
+@contextmanager
+def _serve_app(app):
+    """Run one FastAPI app lifespan on a loopback ephemeral port for real concurrent HTTP tests."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+
+    config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
+    server = uvicorn.Server(config)
+    server.install_signal_handlers = lambda: None  # type: ignore[method-assign]
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 15.0
+    while not server.started:
+        if not thread.is_alive():
+            raise RuntimeError("Local ASGI test server exited before startup completed.")
+        if time.monotonic() > deadline:
+            server.should_exit = True
+            raise TimeoutError("Timed out waiting for local ASGI test server startup.")
+        time.sleep(0.02)
+    try:
+        yield f"http://127.0.0.1:{port}"
+    finally:
+        server.should_exit = True
+        thread.join(timeout=15.0)
 
 
 # ---------------------------------------------------------------------------
@@ -108,6 +213,63 @@ def test_pg_ddl_converts_identity_and_types():
     assert "DOUBLE PRECISION" in converted
 
 
+def test_lifespan_closes_store_when_startup_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Regression test: startup failure after migrate() must still close the store/pool."""
+    closed = []
+    app = create_app(tmp_path / "fail_startup.sqlite3")
+    original_close = app.state.run_store.close
+
+    def _track_close():
+        closed.append(True)
+        original_close()
+
+    monkeypatch.setattr(app.state.run_store, "close", _track_close)
+    monkeypatch.setattr(
+        api_mod.Identity,
+        "initialize",
+        lambda self: (_ for _ in ()).throw(RuntimeError("simulated startup failure")),
+    )
+    with pytest.raises(RuntimeError, match="simulated startup failure"):
+        with TestClient(app):
+            pass
+    assert closed == [True]
+
+
+def test_postgres_store_pool_creation_and_close_are_thread_safe(monkeypatch: pytest.MonkeyPatch):
+    """Regression test: concurrent _ensure_pool() creates exactly one pool and close() is idempotent."""
+    created: list[object] = []
+    closed: list[object] = []
+
+    class _FakePool:
+        def __init__(self, **kwargs):
+            time.sleep(0.02)
+            self.kwargs = kwargs
+            created.append(self)
+
+        def get_stats(self):
+            return {"pool_size": 2, "pool_available": 2}
+
+        def close(self):
+            closed.append(self)
+
+    import psycopg_pool
+
+    monkeypatch.setattr(psycopg_pool, "ConnectionPool", _FakePool)
+    store = PostgresRuns(PostgresConfig(dsn="postgresql://u:p@127.0.0.1:5432/gothi_syn"))
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        pools = list(pool.map(lambda _: store._ensure_pool(), range(8)))
+
+    assert len(created) == 1
+    assert all(p is created[0] for p in pools)
+    assert store.pool_stats() == {"pool_size": 2, "pool_available": 2}
+
+    store.close()
+    store.close()
+    assert len(closed) == 1
+    assert store.pool_stats() == {}
+
+
 # ---------------------------------------------------------------------------
 # Live PostgreSQL integration tests (executed when GOTHI_TEST_POSTGRES_URL is set)
 # ---------------------------------------------------------------------------
@@ -142,7 +304,7 @@ def test_postgres_serving_end_to_end_concurrency_rollback_and_migration(tmp_path
         finally:
             store.close()
 
-        # 2. Run full FastAPI serving workflow against PostgreSQL.
+        # 2. Run full FastAPI serving workflow against PostgreSQL under a SINGLE ASGI lifespan.
         admin_pw = token_urlsafe(24)
         reviewer_pw = token_urlsafe(24)
         monkeypatch.setenv("GOTHI_DB_BACKEND", "postgresql")
@@ -152,59 +314,69 @@ def test_postgres_serving_end_to_end_concurrency_rollback_and_migration(tmp_path
         monkeypatch.setenv("GOTHI_BOOTSTRAP_PASSWORD", admin_pw)
 
         app = create_app()
-        with TestClient(app) as admin, TestClient(app) as reviewer:
-            ready_resp = admin.get("/ready")
-            ready = check(ready_resp)
-            assert ready == {"status": "ready", "mode": "synthetic_only", "schema": 4}
-            assert ready_resp.headers.get("X-Gothi-Storage-Backend") == "postgresql"
+        with _serve_app(app) as base_url:
+            with (
+                _LoopbackClient(base_url, timeout=15.0) as admin,
+                _LoopbackClient(base_url, timeout=15.0) as reviewer,
+            ):
+                ready_resp = admin.get("/ready")
+                ready = check(ready_resp)
+                assert ready == {"status": "ready", "mode": "synthetic_only", "schema": 4}
+                assert ready_resp.headers.get("X-Gothi-Storage-Backend") == "postgresql"
 
-            sign_in(admin, "pg-admin", admin_pw)
-            run = check(admin.post("/v1/runs/import", headers=HEADERS, content=BODY), 201)
-            draft = check(admin.post("/v1/reports", json={"run_id": run["id"]}), 201)
-            report_path = f"/v1/reports/{draft['report_id']}/1"
-            check(admin.post(report_path + "/submit"))
+                sign_in(admin, "pg-admin", admin_pw)
+                run = check(admin.post("/v1/runs/import", headers=HEADERS, content=BODY), 201)
+                draft = check(admin.post("/v1/reports", json={"run_id": run["id"]}), 201)
+                report_path = f"/v1/reports/{draft['report_id']}/1"
+                check(admin.post(report_path + "/submit"))
 
-            rev_user = check(
-                admin.post(
-                    "/v1/governance/users",
-                    json={"username": "pg-reviewer", "role": "reviewer", "password": reviewer_pw},
-                ),
-                201,
-            )
-            check(admin.put(f"/v1/copilot/facilities/{rev_user['id']}", json={"facilities": ["DEMO-A", "DEMO-B"]}))
-            sign_in(reviewer, "pg-reviewer", reviewer_pw)
-            check(reviewer.post(report_path + "/review/approve", json={}))
+                rev_user = check(
+                    admin.post(
+                        "/v1/governance/users",
+                        json={"username": "pg-reviewer", "role": "reviewer", "password": reviewer_pw},
+                    ),
+                    201,
+                )
+                check(admin.put(f"/v1/copilot/facilities/{rev_user['id']}", json={"facilities": ["DEMO-A", "DEMO-B"]}))
+                sign_in(reviewer, "pg-reviewer", reviewer_pw)
+                check(reviewer.post(report_path + "/review/approve", json={}))
 
-            # 3. Verify concurrent /v1/command/view requests + complete audit writes.
-            with app.state.run_store.transaction() as db:
-                before_audit = db.execute(
-                    "SELECT COUNT(*) FROM governance_audit WHERE action='command.view'"
-                ).fetchone()[0]
+                # 3. Verify concurrent /v1/command/view requests against the single live ASGI server.
+                with app.state.run_store.transaction() as db:
+                    before_audit = db.execute(
+                        "SELECT COUNT(*) FROM governance_audit WHERE action='command.view'"
+                    ).fetchone()[0]
 
-            cookies = dict(admin.cookies)
+                cookies = dict(admin.cookies)
 
-            def _hit(_: int) -> int:
-                with TestClient(app, cookies=cookies) as worker:
-                    resp = worker.get(f"/v1/command/view?report_id={draft['report_id']}&version=1")
-                    return resp.status_code
+                def _hit(_: int) -> int:
+                    with _LoopbackClient(base_url, cookies=cookies, timeout=15.0) as worker:
+                        resp = worker.get(f"/v1/command/view?report_id={draft['report_id']}&version=1")
+                        return resp.status_code
 
-            with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
-                statuses = list(pool.map(_hit, range(24)))
-            assert all(code == 200 for code in statuses)
+                with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+                    statuses = list(pool.map(_hit, range(24)))
+                assert all(code == 200 for code in statuses)
 
-            with app.state.run_store.transaction() as db:
-                after_audit = db.execute(
-                    "SELECT COUNT(*) FROM governance_audit WHERE action='command.view'"
-                ).fetchone()[0]
-            assert after_audit - before_audit == 24
+                stats = app.state.run_store.pool_stats()
+                assert stats.get("pool_size", 0) >= 1
 
-            # 4. Verify append-only audit trigger blocks UPDATE and DELETE.
-            with pytest.raises(psycopg.errors.RaiseException):
-                with app.state.run_store.transaction(write=True) as db:
-                    db.execute("UPDATE governance_audit SET outcome='tampered'")
-            with pytest.raises(psycopg.errors.RaiseException):
-                with app.state.run_store.transaction(write=True) as db:
-                    db.execute("DELETE FROM governance_audit")
+                with app.state.run_store.transaction() as db:
+                    after_audit = db.execute(
+                        "SELECT COUNT(*) FROM governance_audit WHERE action='command.view'"
+                    ).fetchone()[0]
+                assert after_audit - before_audit == 24
+
+                # 4. Verify append-only audit trigger blocks UPDATE and DELETE.
+                with pytest.raises(psycopg.errors.RaiseException):
+                    with app.state.run_store.transaction(write=True) as db:
+                        db.execute("UPDATE governance_audit SET outcome='tampered'")
+                with pytest.raises(psycopg.errors.RaiseException):
+                    with app.state.run_store.transaction(write=True) as db:
+                        db.execute("DELETE FROM governance_audit")
+
+        # After server shutdown, pool must be cleanly closed.
+        assert app.state.run_store.pool_stats() == {}
 
         # 5. Verify SQLite -> PostgreSQL serving migration and identity sequence sync.
         sqlite_path = tmp_path / "source.sqlite3"
@@ -223,10 +395,11 @@ def test_postgres_serving_end_to_end_concurrency_rollback_and_migration(tmp_path
         # Ensure subsequent runtime audit writes on migrated schema succeed without PK collision.
         monkeypatch.setenv("GOTHI_PG_SCHEMA", mig_schema)
         mig_app = create_app()
-        with TestClient(mig_app) as mig_client:
-            sign_in(mig_client, "sq-admin", sqlite_pw)
-            runs_page = check(mig_client.get("/v1/runs"))
-            assert runs_page["total"] == 1
+        with _serve_app(mig_app) as mig_url:
+            with _LoopbackClient(mig_url, timeout=15.0) as mig_client:
+                sign_in(mig_client, "sq-admin", sqlite_pw)
+                runs_page = check(mig_client.get("/v1/runs"))
+                assert runs_page["total"] == 1
     finally:
         with psycopg.connect(dsn, autocommit=True) as conn:
             conn.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")

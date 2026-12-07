@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import re
+import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -139,6 +140,7 @@ class PostgresRuns(SqliteRuns):
     def __init__(self, config: PostgresConfig):
         self.config = config
         self.path = None  # type: ignore[assignment]
+        self._lock = threading.Lock()
         self._pool: Any = None
 
     @classmethod
@@ -146,42 +148,58 @@ class PostgresRuns(SqliteRuns):
         return cls(PostgresConfig.from_env())
 
     def _ensure_pool(self):
-        if self._pool is not None:
-            return self._pool
-        try:
-            from psycopg_pool import ConnectionPool
-        except ImportError as exc:
-            raise RuntimeError(
-                "PostgreSQL serving mode requires psycopg[binary] and psycopg_pool "
-                "(install requirements-postgres.txt)."
-            ) from exc
+        pool = self._pool
+        if pool is not None:
+            return pool
+        with self._lock:
+            if self._pool is not None:
+                return self._pool
+            try:
+                from psycopg_pool import ConnectionPool
+            except ImportError as exc:
+                raise RuntimeError(
+                    "PostgreSQL serving mode requires psycopg[binary] and psycopg_pool "
+                    "(install requirements-postgres.txt)."
+                ) from exc
 
-        schema = self.config.schema
-        lock_ms = self.config.lock_timeout_ms
-        stmt_ms = self.config.statement_timeout_ms
+            schema = self.config.schema
+            lock_ms = self.config.lock_timeout_ms
+            stmt_ms = self.config.statement_timeout_ms
 
-        def _configure(conn: Any) -> None:
-            conn.autocommit = True
-            conn.execute(f"SET search_path TO {schema}, pg_catalog")
-            conn.execute(f"SET lock_timeout = '{lock_ms}ms'")
-            conn.execute(f"SET statement_timeout = '{stmt_ms}ms'")
-            conn.execute("SET application_name = 'gothi_serving'")
-            conn.autocommit = False
+            def _configure(conn: Any) -> None:
+                conn.autocommit = True
+                conn.execute(f"SET search_path TO {schema}, pg_catalog")
+                conn.execute(f"SET lock_timeout = '{lock_ms}ms'")
+                conn.execute(f"SET statement_timeout = '{stmt_ms}ms'")
+                conn.execute("SET application_name = 'gothi_serving'")
+                conn.autocommit = False
 
-        self._pool = ConnectionPool(
-            conninfo=self.config.dsn,
-            min_size=self.config.pool_min,
-            max_size=self.config.pool_max,
-            timeout=self.config.pool_timeout,
-            configure=_configure,
-            open=True,
-        )
-        return self._pool
+            pool = ConnectionPool(
+                conninfo=self.config.dsn,
+                min_size=self.config.pool_min,
+                max_size=self.config.pool_max,
+                timeout=self.config.pool_timeout,
+                configure=_configure,
+                open=True,
+            )
+            self._pool = pool
+            return pool
+
+    def open(self) -> None:
+        self._ensure_pool()
+
+    def pool_stats(self) -> dict[str, int | float]:
+        pool = self._pool
+        if pool is None:
+            return {}
+        return dict(pool.get_stats())
 
     def close(self) -> None:
-        if self._pool is not None:
-            self._pool.close()
+        with self._lock:
+            pool = self._pool
             self._pool = None
+        if pool is not None:
+            pool.close()
 
     @contextmanager
     def transaction(self, *, write: bool = False) -> Iterator[PgConnection]:

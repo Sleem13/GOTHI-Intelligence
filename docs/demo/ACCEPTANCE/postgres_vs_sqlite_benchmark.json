@@ -8,32 +8,34 @@
   "benchmarks": {
     "sqlite": {
       "backend": "sqlite",
+      "lifecycle": "single_loopback_uvicorn_asgi_server",
       "sequential": {
         "calls": 20,
         "errors": 0,
-        "median_ms": 33.81,
-        "p95_ms": 51.75,
-        "p99_ms": 53.24,
-        "throughput_rps": 28.23,
-        "peak_traced_kib": 247.6
+        "median_ms": 30.33,
+        "p95_ms": 34.71,
+        "p99_ms": 35.85,
+        "throughput_rps": 32.59,
+        "peak_traced_kib": 927.8
       },
       "concurrent": {
         "threads": 8,
         "total_calls": 32,
         "errors": 0,
-        "median_ms": 1027.48,
-        "p95_ms": 1453.42,
-        "p99_ms": 1705.96,
-        "throughput_rps": 6.58,
-        "peak_traced_kib": 1127.0,
+        "median_ms": 292.06,
+        "p95_ms": 1816.75,
+        "p99_ms": 2628.68,
+        "throughput_rps": 11.64,
+        "peak_traced_kib": 2785.5,
         "expected_audit_events": 32,
         "recorded_audit_events": 32,
         "audit_complete": true
       },
+      "pool_stats": {},
       "export_render_ms_ar": {
-        "xlsx": 257.91,
-        "pdf": 926.75,
-        "pptx": 264.37
+        "xlsx": 220.85,
+        "pdf": 928.69,
+        "pptx": 269.18
       }
     },
     "postgresql": {

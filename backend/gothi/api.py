@@ -104,10 +104,10 @@ def create_app(db_path: Path | None = None, *, provider: Provider | None = None)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
-        await run_in_threadpool(runs.migrate)
-        await run_in_threadpool(studio_api.initialize, runs)
-        await run_in_threadpool(identity.initialize)
         try:
+            await run_in_threadpool(runs.migrate)
+            await run_in_threadpool(studio_api.initialize, runs)
+            await run_in_threadpool(identity.initialize)
             yield
         finally:
             await run_in_threadpool(runs.close)
