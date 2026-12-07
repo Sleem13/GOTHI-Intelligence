@@ -22,6 +22,7 @@ import time
 import tracemalloc
 import urllib.error
 import urllib.request
+from collections.abc import Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -37,10 +38,26 @@ from backend.gothi.studio_render import render
 from scripts.evaluate_sprint02 import BODY, HEADERS, check, sign_in
 
 
+class _CaseInsensitiveHeaders(Mapping[str, str]):
+    """Case-insensitive HTTP response headers preserving RFC 9110 semantics."""
+
+    def __init__(self, items):
+        self._store: dict[str, str] = {k.lower(): v for k, v in items}
+
+    def __getitem__(self, key: str) -> str:
+        return self._store[key.lower()]
+
+    def __iter__(self):
+        return iter(self._store)
+
+    def __len__(self) -> int:
+        return len(self._store)
+
+
 @dataclass
 class _HttpResp:
     status_code: int
-    headers: dict[str, str]
+    headers: _CaseInsensitiveHeaders
     body: bytes
 
     def json(self):
@@ -85,9 +102,9 @@ class _LoopbackClient:
         req = urllib.request.Request(self.base_url + path, data=data, headers=hdrs, method=method)
         try:
             with self._opener.open(req, timeout=self.timeout) as resp:
-                return _HttpResp(resp.status, dict(resp.headers.items()), resp.read())
+                return _HttpResp(resp.status, _CaseInsensitiveHeaders(resp.headers.items()), resp.read())
         except urllib.error.HTTPError as err:
-            return _HttpResp(err.code, dict(err.headers.items()), err.read())
+            return _HttpResp(err.code, _CaseInsensitiveHeaders(err.headers.items()), err.read())
 
     def get(self, path: str, **kw) -> _HttpResp:
         return self._request("GET", path, **kw)

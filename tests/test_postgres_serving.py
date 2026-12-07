@@ -7,10 +7,13 @@ import http.cookiejar
 import json
 import os
 import socket
+import sys
 import threading
 import time
+import types
 import urllib.error
 import urllib.request
+from collections.abc import Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -42,10 +45,26 @@ class _FakePgDb:
     dialect = "postgresql"
 
 
+class _CaseInsensitiveHeaders(Mapping[str, str]):
+    """Case-insensitive HTTP response headers preserving RFC 9110 semantics."""
+
+    def __init__(self, items):
+        self._store: dict[str, str] = {k.lower(): v for k, v in items}
+
+    def __getitem__(self, key: str) -> str:
+        return self._store[key.lower()]
+
+    def __iter__(self):
+        return iter(self._store)
+
+    def __len__(self) -> int:
+        return len(self._store)
+
+
 @dataclass
 class _HttpResp:
     status_code: int
-    headers: dict[str, str]
+    headers: _CaseInsensitiveHeaders
     body: bytes
 
     def json(self):
@@ -90,9 +109,9 @@ class _LoopbackClient:
         req = urllib.request.Request(self.base_url + path, data=data, headers=hdrs, method=method)
         try:
             with self._opener.open(req, timeout=self.timeout) as resp:
-                return _HttpResp(resp.status, dict(resp.headers.items()), resp.read())
+                return _HttpResp(resp.status, _CaseInsensitiveHeaders(resp.headers.items()), resp.read())
         except urllib.error.HTTPError as err:
-            return _HttpResp(err.code, dict(err.headers.items()), err.read())
+            return _HttpResp(err.code, _CaseInsensitiveHeaders(err.headers.items()), err.read())
 
     def get(self, path: str, **kw) -> _HttpResp:
         return self._request("GET", path, **kw)
@@ -252,9 +271,9 @@ def test_postgres_store_pool_creation_and_close_are_thread_safe(monkeypatch: pyt
         def close(self):
             closed.append(self)
 
-    import psycopg_pool
-
-    monkeypatch.setattr(psycopg_pool, "ConnectionPool", _FakePool)
+    fake_mod = types.ModuleType("psycopg_pool")
+    fake_mod.ConnectionPool = _FakePool  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "psycopg_pool", fake_mod)
     store = PostgresRuns(PostgresConfig(dsn="postgresql://u:p@127.0.0.1:5432/gothi_syn"))
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
@@ -268,6 +287,20 @@ def test_postgres_store_pool_creation_and_close_are_thread_safe(monkeypatch: pyt
     store.close()
     assert len(closed) == 1
     assert store.pool_stats() == {}
+
+
+def test_loopback_client_headers_are_case_insensitive(tmp_path: Path):
+    """Regression test: _LoopbackClient resolves lowercase and mixed-case HTTP headers identically."""
+    app = create_app(tmp_path / "hdr_case.sqlite3")
+    with _serve_app(app) as base_url:
+        with _LoopbackClient(base_url, timeout=15.0) as client:
+            resp = client.get("/ready")
+            assert resp.status_code == 200
+            assert resp.headers.get("x-gothi-storage-backend") == "sqlite"
+            assert resp.headers.get("X-Gothi-Storage-Backend") == "sqlite"
+            assert resp.headers.get("X-GOTHI-STORAGE-BACKEND") == "sqlite"
+            assert "x-request-id" in resp.headers
+            assert "X-Request-ID" in resp.headers
 
 
 # ---------------------------------------------------------------------------
