@@ -15,6 +15,7 @@ from .approval_integrity import verify_approval
 from .audit import record
 from .contracts import QualityIssue, RowEvidence, RunSummary, UnitDayGap
 from .core import compute_metrics
+from .db_adapter import json_array_each_sql, json_extract_text, json_param_each_sql
 from .facility_registry import REGISTRY
 from .governance_api import Member
 from .identity import AccessError
@@ -30,20 +31,27 @@ def unavailable():
 def source_choices(db, grants, executive):
     # Filter by facility before LIMIT so hidden resources never displace visible choices.
     args = (json.dumps(grants),)
+    run_start = json_extract_text(db, "summary", ("scope", "start"))
+    run_end = json_extract_text(db, "summary", ("scope", "end"))
+    run_units = json_array_each_sql(db, "summary", ("scope", "expected_units"))
+    grant_each = json_param_each_sql(db)
     runs = [] if executive else [
         {"id": row[0], "start": row[1], "end": row[2]} for row in db.execute(
-            """SELECT id,summary->>'$.scope.start',summary->>'$.scope.end' FROM runs
-               WHERE status='analyzed' AND EXISTS (
-                 SELECT 1 FROM json_each(summary,'$.scope.expected_units')
-                 WHERE value IN (SELECT value FROM json_each(?)))
-               ORDER BY created_at DESC,id DESC LIMIT 100""", args)]
+            f"""SELECT id,{run_start},{run_end} FROM runs
+                WHERE status='analyzed' AND EXISTS (
+                  SELECT 1 FROM ({run_units}) AS _ru
+                  WHERE _ru.value IN ({grant_each}))
+                ORDER BY created_at DESC,id DESC LIMIT 100""", args)]
+    rep_start = json_extract_text(db, "snapshot", ("run", "scope", "start"))
+    rep_end = json_extract_text(db, "snapshot", ("run", "scope", "end"))
+    rep_units = json_array_each_sql(db, "snapshot", ("run", "scope", "expected_units"))
     reports = [
         {"report_id": row[0], "version": row[1], "start": row[2], "end": row[3]} for row in db.execute(
-            """SELECT report_id,version,snapshot->>'$.run.scope.start',snapshot->>'$.run.scope.end'
-               FROM report_versions WHERE status='APPROVED' AND NOT EXISTS (
-                 SELECT 1 FROM json_each(snapshot,'$.run.scope.expected_units')
-                 WHERE value NOT IN (SELECT value FROM json_each(?)))
-               ORDER BY created_at DESC,report_id,version DESC LIMIT 100""", args)]
+            f"""SELECT report_id,version,{rep_start},{rep_end}
+                FROM report_versions WHERE status='APPROVED' AND NOT EXISTS (
+                  SELECT 1 FROM ({rep_units}) AS _rv
+                  WHERE _rv.value NOT IN ({grant_each}))
+                ORDER BY created_at DESC,report_id,version DESC LIMIT 100""", args)]
     return runs, reports
 
 
@@ -91,11 +99,13 @@ def project(db, user, grants, run_id, report_id, version, requested, start, end)
             if kind != "issue" or full:
                 evidence[kind].append(schemas[kind].model_validate_json(payload))
         rows, issues, gaps = evidence["row"], evidence["issue"], evidence["gap"]
+        alert_unit = json_extract_text(db, "evidence", ("unit",))
+        unit_param = json_param_each_sql(db)
         alerts = ({"code": code, "evidence": json.loads(payload)} for code, payload in db.execute(
-            """SELECT code,evidence FROM alerts WHERE run_id=? AND
-               (json_extract(evidence,'$.unit') IN (SELECT value FROM json_each(?))
-                OR (? AND json_extract(evidence,'$.unit') IS NULL))
-               ORDER BY created_at DESC,id DESC""", (str(run_id), json.dumps(sorted(units)), full)))
+            f"""SELECT code,evidence FROM alerts WHERE run_id=? AND
+                ({alert_unit} IN ({unit_param})
+                 OR (CAST(? AS INTEGER) = 1 AND {alert_unit} IS NULL))
+                ORDER BY created_at DESC,id DESC""", (str(run_id), json.dumps(sorted(units)), 1 if full else 0)))
     days = [start + timedelta(days=i) for i in range((end-start).days + 1)]
     profile, trend = [], []
     visible = None

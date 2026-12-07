@@ -1,2 +1,3 @@
-# Optional local PostgreSQL migration driver, excluded from the serving API.
+# Optional PostgreSQL serving and migration drivers.
 psycopg[binary]==3.2.13
+psycopg-pool==3.2.6

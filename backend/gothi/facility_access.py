@@ -5,6 +5,7 @@ import json
 import sqlite3
 
 from .contracts import DEMO_UNITS, Unit
+from .db_adapter import run_visible_sql
 from .identity import AccessError, User
 
 
@@ -41,6 +42,6 @@ REPORT_VISIBLE = """json_array_length(v.snapshot, '$.run.scope.expected_units') 
 
 
 def require_run(db: sqlite3.Connection, actor: str, run_id: UUID) -> None:
-    if not db.execute("SELECT 1 FROM runs WHERE id=? AND status='analyzed' AND " + RUN_VISIBLE,
+    if not db.execute("SELECT 1 FROM runs WHERE id=? AND status='analyzed' AND " + run_visible_sql(db),
                       (str(run_id), grant_json(db, actor))).fetchone():
         raise AccessError(404, "run_not_found", "The synthetic run was not found.")

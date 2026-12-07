@@ -1,0 +1,44 @@
+{
+  "environment": {
+    "os": "Windows-11-10.0.26200-SP0",
+    "python": "3.12.10",
+    "cpu_count": 4
+  },
+  "data_classification": "synthetic_demonstration",
+  "benchmarks": {
+    "sqlite": {
+      "backend": "sqlite",
+      "sequential": {
+        "calls": 20,
+        "errors": 0,
+        "median_ms": 33.81,
+        "p95_ms": 51.75,
+        "p99_ms": 53.24,
+        "throughput_rps": 28.23,
+        "peak_traced_kib": 247.6
+      },
+      "concurrent": {
+        "threads": 8,
+        "total_calls": 32,
+        "errors": 0,
+        "median_ms": 1027.48,
+        "p95_ms": 1453.42,
+        "p99_ms": 1705.96,
+        "throughput_rps": 6.58,
+        "peak_traced_kib": 1127.0,
+        "expected_audit_events": 32,
+        "recorded_audit_events": 32,
+        "audit_complete": true
+      },
+      "export_render_ms_ar": {
+        "xlsx": 257.91,
+        "pdf": 926.75,
+        "pptx": 264.37
+      }
+    },
+    "postgresql": {
+      "status": "NOT VERIFIED",
+      "reason": "No local PostgreSQL server DSN supplied (--postgres-dsn or GOTHI_TEST_POSTGRES_URL)."
+    }
+  }
+}

@@ -1,0 +1,22 @@
+# Reproducible local disposable PostgreSQL 16 service for synthetic GOTHI Intelligence development & testing.
+# Strictly loopback-bound (127.0.0.1). Never use default credentials or synthetic mode for real institutional data.
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${GOTHI_PG_PORT:-5432}:5432"
+    environment:
+      POSTGRES_DB: ${GOTHI_PG_DB:-gothi_synthetic}
+      POSTGRES_USER: ${GOTHI_PG_USER:-gothi_dev}
+      POSTGRES_PASSWORD: ${GOTHI_PG_PASSWORD:?Set GOTHI_PG_PASSWORD in your local .env before starting}
+    volumes:
+      - gothi_pg_synthetic_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${GOTHI_PG_USER:-gothi_dev} -d ${GOTHI_PG_DB:-gothi_synthetic}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  gothi_pg_synthetic_data:

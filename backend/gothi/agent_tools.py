@@ -15,6 +15,7 @@ from .agent_scope import ScopedRun, active_actor, facilities, reference, resolve
 from .alerts import alert_list, load_policy
 from .contracts import QualityIssue, RowEvidence, RunSummary, Unit, UnitDayGap
 from .core import compute_metrics
+from .db_adapter import json_array_each_sql, json_extract_text, json_param_each_sql
 from .identity import ALL, STAFF, WRITE, AccessError, Role, User, permit
 from .intake import MAX_ROWS
 from .kpis import registry
@@ -73,14 +74,17 @@ def visible_runs(store: SqliteRuns, granted: tuple[Unit, ...], selection: Select
     start = selection.start.isoformat() if selection.start else None
     end = selection.end.isoformat() if selection.end else None
     with store.transaction() as db:
+        run_units = json_array_each_sql(db, "summary", ("scope", "expected_units"))
+        param_each = json_param_each_sql(db)
+        run_start = json_extract_text(db, "summary", ("scope", "start"))
+        run_end = json_extract_text(db, "summary", ("scope", "end"))
         rows = db.execute(
-            """SELECT summary FROM runs WHERE status='analyzed'
-               AND EXISTS (SELECT 1 FROM json_each(summary,'$.scope.expected_units') AS unit
-                           JOIN json_each(?) AS granted ON granted.value=unit.value)
-               AND NOT EXISTS (SELECT value FROM json_each(?) EXCEPT
-                               SELECT value FROM json_each(summary,'$.scope.expected_units'))
-               AND (? IS NULL OR (json_extract(summary,'$.scope.start')<=? AND json_extract(summary,'$.scope.end')>=?))
-               ORDER BY created_at DESC,id DESC LIMIT ?""",
+            f"""SELECT summary FROM runs WHERE status='analyzed'
+                AND EXISTS (SELECT 1 FROM ({run_units}) AS unit
+                            JOIN ({param_each}) AS granted ON granted.value=unit.value)
+                AND NOT EXISTS ({param_each} EXCEPT {run_units})
+                AND (CAST(? AS TEXT) IS NULL OR ({run_start}<=? AND {run_end}>=?))
+                ORDER BY created_at DESC,id DESC LIMIT ?""",
             (json.dumps(granted), json.dumps(selection.facilities), start, start, end, SUMMARY_LIMIT),
         ).fetchall()
     references = []
@@ -100,18 +104,19 @@ def visible_reports(reports: Reports, actor: User, granted: tuple[Unit, ...],
         start = selection.start.isoformat() if selection.start else None
         end = selection.end.isoformat() if selection.end else None
         with reports.store.transaction() as db:
+            rep_units = json_array_each_sql(db, "v.snapshot", ("run", "scope", "expected_units"))
+            param_each = json_param_each_sql(db)
+            rep_start = json_extract_text(db, "v.snapshot", ("run", "scope", "start"))
+            rep_end = json_extract_text(db, "v.snapshot", ("run", "scope", "end"))
             rows = db.execute(
-                """SELECT v.report_id,v.version FROM report_versions AS v JOIN reports AS r ON r.id=v.report_id
-                   WHERE (? IN ('admin','reviewer') OR r.owner_id=? OR v.status IN ('APPROVED','SUPERSEDED'))
-                     AND (? IS NULL OR v.status=?)
-                     AND NOT EXISTS (SELECT value FROM json_each(v.snapshot,'$.run.scope.expected_units') EXCEPT
-                                     SELECT value FROM json_each(?))
-                     AND (?=0 OR (SELECT COUNT(*) FROM json_each(v.snapshot,'$.run.scope.expected_units'))=?)
-                     AND NOT EXISTS (SELECT value FROM json_each(?) EXCEPT
-                                     SELECT value FROM json_each(v.snapshot,'$.run.scope.expected_units'))
-                     AND (? IS NULL OR (json_extract(v.snapshot,'$.run.scope.start')=?
-                                        AND json_extract(v.snapshot,'$.run.scope.end')=?))
-                   ORDER BY v.created_at DESC,v.report_id,v.version DESC LIMIT ?""",
+                f"""SELECT v.report_id,v.version FROM report_versions AS v JOIN reports AS r ON r.id=v.report_id
+                    WHERE (? IN ('admin','reviewer') OR r.owner_id=? OR v.status IN ('APPROVED','SUPERSEDED'))
+                      AND (CAST(? AS TEXT) IS NULL OR v.status=?)
+                      AND NOT EXISTS ({rep_units} EXCEPT {param_each})
+                      AND (?=0 OR (SELECT COUNT(*) FROM ({rep_units}) AS _rc)=?)
+                      AND NOT EXISTS ({param_each} EXCEPT {rep_units})
+                      AND (CAST(? AS TEXT) IS NULL OR ({rep_start}=? AND {rep_end}=?))
+                    ORDER BY v.created_at DESC,v.report_id,v.version DESC LIMIT ?""",
                 (actor.role, actor.id, status, status, json.dumps(granted), len(selection.facilities),
                  len(selection.facilities), json.dumps(selection.facilities), start, start, end, SUMMARY_LIMIT),
             ).fetchall()

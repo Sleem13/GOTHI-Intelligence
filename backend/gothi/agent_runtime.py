@@ -14,6 +14,7 @@ from .agent_scope import active_actor, facilities, resolve_run, visible_report
 from .agent_tools import TOOLS, TOOL_LIMIT, ToolContext, run_read_tool, visible_reports, visible_runs
 from .agent_verify import verify
 from .audit import now, record
+from .db_adapter import storage_error_types
 from .identity import WRITE, AccessError, User, permit
 from .reporting import Reports
 from .storage import SqliteRuns
@@ -120,7 +121,7 @@ class AgentRuntime:
                    (run.state, run.model_dump_json(), expires, str(run.id)))
 
     def read(self, db: sqlite3.Connection, identifier: str, actor: str | None = None) -> tuple[Execution, Selection, float]:
-        row = db.execute("SELECT payload,selection,expires FROM agent_executions WHERE id=? AND (? IS NULL OR actor=?)",
+        row = db.execute("SELECT payload,selection,expires FROM agent_executions WHERE id=? AND (CAST(? AS TEXT) IS NULL OR actor=?)",
                          (identifier, actor, actor)).fetchone()
         if not row:
             raise AccessError(404, "execution_not_found", "Execution unavailable in your scope.")
@@ -133,7 +134,7 @@ class AgentRuntime:
             active_actor(db, actor.id)
             self.expire(db)
             total, own = db.execute(
-                "SELECT COUNT(*),SUM(actor=?) FROM agent_executions WHERE state='QUEUED' OR worker_active=1",
+                "SELECT COUNT(*),SUM(CASE WHEN actor=? THEN 1 ELSE 0 END) FROM agent_executions WHERE state='QUEUED' OR worker_active=1",
                 (actor.id,),
             ).fetchone()
             if total >= MAX_PENDING or (own or 0) >= MAX_PER_ACTOR:
@@ -204,7 +205,7 @@ class AgentRuntime:
                 "evidence": "rejected" if exc.code == "evidence_invalid" else "not_applicable",
                 "error": exc.code, "answer": answer(queued.language, "refused" if refused else "scope_required" if no_scope else "failed"),
             })
-        except (ValueError, sqlite3.Error):
+        except (ValueError, *storage_error_types()):
             result = result.model_copy(update={"state": "FAILED", "error": "execution_failed",
                                              "evidence": "rejected", "answer": answer(queued.language, "failed")})
         result = result.model_copy(update={"tools": tuple(tools), "duration_ms": round((perf_counter() - started) * 1000, 2)})
@@ -301,7 +302,7 @@ class AgentRuntime:
         except AccessError as exc:
             outcome = "refused" if exc.status in {403, 404} else "failed"
             raise
-        except (ValueError, sqlite3.Error):
+        except (ValueError, *storage_error_types()):
             outcome = "failed"
             raise
         finally:

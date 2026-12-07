@@ -83,5 +83,8 @@ jobs:
           initdb -D "$pgdir/data" --auth-local=peer --auth-host=scram-sha-256 --no-locale --encoding=UTF8
           pg_ctl -D "$pgdir/data" -l "$pgdir/server.log" -o "-k '$PGHOST' -p $PGPORT -c listen_addresses=''" -w start
           trap 'pg_ctl -D "$pgdir/data" -m fast -w stop' EXIT
-          for db in gothi_rehearsal gothi_restored gothi_rollback; do createdb "$db"; done
+          for db in gothi_rehearsal gothi_restored gothi_rollback gothi_serving; do createdb "$db"; done
           python -m scripts.verify_postgres_migration
+          export GOTHI_TEST_POSTGRES_URL="postgresql://?host=$PGHOST&port=$PGPORT&dbname=gothi_serving"
+          python -m pytest -q tests/test_postgres_serving.py
+          python -m scripts.benchmark_postgres_vs_sqlite --postgres-dsn "$GOTHI_TEST_POSTGRES_URL"

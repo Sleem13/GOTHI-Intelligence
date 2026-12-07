@@ -30,8 +30,9 @@ from .governance_api import Staff, Writer, router
 from .identity import AccessError, Identity
 from .intake import MAX_BYTES, IntakeError, file_too_large
 from .contracts import DEMO_UNITS
+from .db_adapter import storage_error_types
 from .facility_access import require_units
-from .storage import RunNotFound, SqliteRuns, local_database_path
+from .storage import RunNotFound, SqliteRuns, create_store, local_database_path
 from .workflow import Workflow, demo_workflow, import_workflow
 
 
@@ -97,15 +98,19 @@ Import = Annotated[Workflow, Depends(read_import)]
 
 
 def create_app(db_path: Path | None = None, *, provider: Provider | None = None) -> FastAPI:
-    runs = SqliteRuns(db_path if db_path is not None else local_database_path())
+    runs = create_store(db_path)
     identity = Identity(runs)
+    db_errors = storage_error_types()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         await run_in_threadpool(runs.migrate)
         await run_in_threadpool(studio_api.initialize, runs)
         await run_in_threadpool(identity.initialize)
-        yield
+        try:
+            yield
+        finally:
+            await run_in_threadpool(runs.close)
 
     application = FastAPI(title="GOTHI Intelligence | Synthetic PoV", version="2.0.0", lifespan=lifespan,
                           docs_url=None, redoc_url=None)
@@ -124,7 +129,7 @@ def create_app(db_path: Path | None = None, *, provider: Provider | None = None)
                 request.state.token, request.state.user = await run_in_threadpool(identity.authorize, request)
             except AccessError as exc:
                 response = error_response(exc.status, exc.code, str(exc))
-            except sqlite3.Error:
+            except db_errors:
                 response = error_response(503, "storage_unavailable", "The local run database is unavailable.")
             else:
                 response = await call_next(request)
@@ -148,7 +153,7 @@ def create_app(db_path: Path | None = None, *, provider: Provider | None = None)
 
         try:
             await run_in_threadpool(audit_rejection)
-        except sqlite3.Error:
+        except db_errors:
             return error_response(503, "storage_unavailable", "The local run database is unavailable.")
         return error_response(exc.status, exc.code, str(exc))
 
@@ -168,9 +173,10 @@ def create_app(db_path: Path | None = None, *, provider: Provider | None = None)
     async def not_found(_: Request, __: RunNotFound):
         return error_response(404, "run_not_found", "The synthetic run was not found.")
 
-    @application.exception_handler(sqlite3.Error)
-    async def storage_error(_: Request, __: sqlite3.Error):
-        return error_response(503, "storage_unavailable", "The local run database is unavailable. Check it and retry.")
+    for _err_cls in db_errors:
+        @application.exception_handler(_err_cls)
+        async def storage_error(_: Request, __: BaseException):
+            return error_response(503, "storage_unavailable", "The local run database is unavailable. Check it and retry.")
 
     @application.exception_handler(ClientDisconnect)
     async def interrupted(_: Request, __: ClientDisconnect):
@@ -184,13 +190,14 @@ def create_app(db_path: Path | None = None, *, provider: Provider | None = None)
             <p>Run the interactive workflow from the local Arabic dashboard. See README.md for API examples.</p></html>"""
 
     @application.get("/ready")
-    def ready():
+    def ready(response: Response):
         try:
             with runs.transaction() as db:
-                if db.execute("PRAGMA user_version").fetchone() == (4,):
+                if runs.schema_version(db) == 4:
                     db.execute("SELECT digest FROM approval_seals LIMIT 1").fetchone()
-                    return {"status":"ready", "mode":"synthetic_only", "schema":4}
-        except sqlite3.Error:
+                    response.headers["X-Gothi-Storage-Backend"] = runs.backend_name
+                    return {"status": "ready", "mode": "synthetic_only", "schema": 4}
+        except db_errors:
             pass
         return error_response(503, "storage_unavailable", "Storage readiness check failed.")
 

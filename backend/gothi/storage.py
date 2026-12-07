@@ -13,7 +13,8 @@ from uuid import UUID, uuid4
 from .alerts import detect, load_policy, persist
 from .audit import record
 from .contracts import AuditEvent, Contract, Page, RunDetail, RunSummary
-from .facility_access import RUN_VISIBLE, grant_json, require_run, require_units
+from .db_adapter import run_visible_sql
+from .facility_access import grant_json, require_run, require_units
 from .migrations import MIGRATION_2, MIGRATION_3, MIGRATION_4
 from .workflow import Workflow
 
@@ -55,8 +56,17 @@ def local_database_path() -> Path:
 
 
 class SqliteRuns:
+    backend_name = "sqlite"
+
     def __init__(self, path: Path):
         self.path = path
+
+    def close(self) -> None:
+        return None
+
+    def schema_version(self, db: sqlite3.Connection) -> int:
+        row = db.execute("PRAGMA user_version").fetchone()
+        return int(row[0]) if row else 0
 
     @contextmanager
     def transaction(self, *, write: bool = False) -> Iterator[sqlite3.Connection]:
@@ -141,7 +151,7 @@ class SqliteRuns:
 
     def list(self, limit: int, offset: int, *, actor: str | None = None) -> Page[RunSummary]:
         with self.transaction() as connection:
-            where = " FROM runs WHERE status = 'analyzed'" + (" AND " + RUN_VISIBLE if actor is not None else "")
+            where = " FROM runs WHERE status = 'analyzed'" + (" AND " + run_visible_sql(connection) if actor is not None else "")
             args = (grant_json(connection, actor),) if actor is not None else ()
             total = connection.execute("SELECT COUNT(*)" + where, args).fetchone()[0]
             records = connection.execute(
@@ -179,3 +189,18 @@ class SqliteRuns:
             ).fetchall()
         return Page[model](items=tuple(model.model_validate_json(record[0]) for record in records),
                            total=total, limit=limit, offset=offset)
+
+
+def create_store(db_path: Path | None = None) -> SqliteRuns:
+    """Create the configured persistence store (SQLite by default, PostgreSQL when env-configured)."""
+    if db_path is not None:
+        return SqliteRuns(db_path)
+    backend = os.environ.get("GOTHI_DB_BACKEND", "").strip().lower()
+    dsn = os.environ.get("GOTHI_DATABASE_URL", "").strip()
+    if backend == "postgresql" or (not backend and dsn):
+        from .postgres_store import PostgresRuns
+
+        return PostgresRuns.from_env()
+    if backend and backend != "sqlite":
+        raise ValueError(f"Unsupported GOTHI_DB_BACKEND: {backend!r}. Use 'sqlite' or 'postgresql'.")
+    return SqliteRuns(local_database_path())

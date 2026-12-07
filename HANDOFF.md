@@ -1,7 +1,8 @@
 # GOTHI Intelligence — Agent Continuation & Handoff Guide
 
 **Last Updated:** 2026-12-07
-**Active Feature Branch:** `feature/institutional-production-readiness`
+**Phase 4.1–4.2 Release Candidate Branch:** `feature/institutional-production-readiness` (`6f109cb`, pushed to `origin`; CI Run #36 `success` on `8fcd5f7`)
+**Active Phase 5.1 Branch:** `feature/postgresql-serving-adapter` (derived from `6f109cb`)
 **Active Worktree Path:** `C:\Users\RA\.gemini\antigravity\scratch\GOTHI-Intelligence`
 **Primary Checkout (Untouched):** `C:\Users\RA\OneDrive\Documents\GitHub\GOTHI-Intelligence` (on `codex/readme-executive-guide` with prior uncommitted WIP preserved)
 **Base Integration Commit:** `c15542fb2aa36dcda644b7eb5cc66c5f399260e4` (local merge of `develop` + Draft PRs #7, #8, #9)
@@ -37,6 +38,7 @@ Existing ADRs (`ADR-001` through `ADR-019`) remain intact in `docs/DECISIONS.md`
 - **ADR-021 — Bilingual Arabic (RTL) / English (LTR) UI (`frontend/src/i18n.tsx`) and Executive Export Studio (`studio_contract.py`, `studio_api.py`, `studio_render.py`).**
 - **ADR-022 — Zero-dependency Arabic PNG contextual shaping (`backend/gothi/arabic_shape.py`) with Presentation Forms-B, Lam-Alef ligatures, bracket mirroring, and LTR run preservation (including `%` and negative numbers like `-12.35`).**
 - **ADR-023 — Sequential full-suite release-candidate verification (`scripts/run_phase41_regression.py`), independent integrity audit (`scripts/verify_phase41_integrity.py`), synthetic scale benchmarking (`scripts/benchmark_scale.py`), SHA-256 artifact manifest (`ACCEPTANCE_ARTIFACT_MANIFEST.json`), and multi-agent GitHub continuity.**
+- **ADR-024 — Dual-backend SQLite/PostgreSQL serving persistence (`backend/gothi/db_adapter.py`, `backend/gothi/postgres_store.py`, `backend/gothi/storage.py`) with `psycopg_pool`, advisory-locked v1–v4 migrations & staging rollback, PostgreSQL append-only audit triggers, and synthetic SQLite→PostgreSQL serving transfer.**
 
 ---
 
@@ -50,7 +52,9 @@ Existing ADRs (`ADR-001` through `ADR-019`) remain intact in `docs/DECISIONS.md`
 - [x] **Arabic PNG Shaping:** Added pure-Python Presentation Forms-B shaper (`backend/gothi/arabic_shape.py`) and fixed trailing `%` and negative-number (`-12.35`) edge cases with regression tests in `tests/test_studio.py`.
 - [x] **Real-Browser Rehearsals & Export Acceptance Package:** Ran `scripts/rehearse_ui.py --next-generation`, `scripts/rehearse_studio.py`, and `scripts/rehearse_acceptance.py` in Chrome across Arabic RTL and English LTR (`1920×1080`, `1440×900`, `1366×768`, `768×1024`), captured 16 screenshots with 0 serious WCAG violations and 0 px horizontal overflow, generated and verified 10 bilingual exports (`docs/demo/ACCEPTANCE/exports/`), visually inspected PDFs and PNGs, and authored `INSTITUTIONAL_ACCEPTANCE_REPORT.md`, `PRODUCTION_READINESS_MATRIX.md`, and `UI_UX_VALIDATION_REPORT.md`.
 - [x] **Phase 4.1 Release Candidate Assurance:** Completed 6-worktree audit (`WORKTREE_RECONCILIATION_REPORT.md`), independent analytics/export/Arabic-shaping integrity audit (`scripts/verify_phase41_integrity.py`), synthetic 10→100 facility scale benchmark (`scripts/benchmark_scale.py`, `PERFORMANCE_BENCHMARK_REPORT.md`), 11-gate sequential final-commit regression (`scripts/run_phase41_regression.py`), SHA-256 artifact manifest (`ACCEPTANCE_ARTIFACT_MANIFEST.json`), desktop Office checklist (`OFFICE_MANUAL_ACCEPTANCE_CHECKLIST.md`), institutional infrastructure blueprint (`INSTITUTIONAL_INFRASTRUCTURE_PLAN.md`), and release candidate package (`RELEASE_CANDIDATE_REPORT.md`).
-- [x] **Documentation & Multi-Agent Continuity Synchronized:** Updated `AGENTS.md`, `docs/PLAN.md`, `docs/DECISIONS.md` (`ADR-020`–`ADR-023`), and this `HANDOFF.md`.
+- [x] **Phase 4.2 Unified Integration Traceability:** Verified PRs #7, #8, #9 are direct Git ancestors of `8fcd5f7`, recorded independently confirmed GitHub Actions Run #36 (`success`), and authored `PR_INTEGRATION_TRACEABILITY_MATRIX.md` (committed & pushed at `6f109cb`).
+- [x] **Phase 5.1 PostgreSQL Serving Persistence (`feature/postgresql-serving-adapter`):** Implemented `db_adapter.py`, `postgres_store.py` (`psycopg_pool`, advisory-locked v1–v4 migrations & rollback, append-only audit triggers), dialect normalization across existing modules, `migrate_sqlite_to_postgres_serving.py`, `docker-compose.postgres.yml`, `.env.postgres.example`, `tests/test_postgres_serving.py`, `scripts/benchmark_postgres_vs_sqlite.py`, `docs/deployment/POSTGRESQL_SERVING.md`, and live PostgreSQL CI verification in `.github/workflows/ci.yml`. Verified `pip check`, `95 passed, 1 skipped` pytest, `98/98` Copilot eval, `verify_phase41_integrity`, and local SQLite baseline benchmark (`33.81 ms` seq median vs `1,027.48 ms` 8-thread concurrent median, `32/32` audits complete).
+- [x] **Documentation & Multi-Agent Continuity Synchronized:** Updated `AGENTS.md`, `docs/PLAN.md`, `docs/DECISIONS.md` (`ADR-020`–`ADR-024`), `PRODUCTION_READINESS_MATRIX.md`, and this `HANDOFF.md`.
 
 ---
 

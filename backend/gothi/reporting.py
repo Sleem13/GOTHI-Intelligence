@@ -15,7 +15,8 @@ from .approval_integrity import seal, verify_approval
 from .audit import now, record
 from .contracts import Contract, Metrics, QualityIssue, RowEvidence, RunSummary, UnitDayGap
 from .core import compute_metrics
-from .facility_access import REPORT_VISIBLE, grant_json, require_run
+from .db_adapter import report_visible_sql
+from .facility_access import grant_json, require_run
 from .identity import AccessError, User
 from .kpis import BlockingCode, Definition, Policy, registry
 from .storage import RunNotFound, SqliteRuns
@@ -133,7 +134,7 @@ class Reports:
                 """SELECT v.report_id,v.version,v.author_id,v.run_id,v.created_at,v.status
                    FROM report_versions AS v JOIN reports AS r ON r.id=v.report_id
                    WHERE (? IN ('admin','reviewer') OR r.owner_id=? OR v.status IN ('APPROVED','SUPERSEDED'))
-                     AND (? IS NULL OR v.status=?) AND """ + REPORT_VISIBLE + """
+                     AND (CAST(? AS TEXT) IS NULL OR v.status=?) AND """ + report_visible_sql(db) + """
                    ORDER BY v.created_at DESC,v.report_id,v.version DESC LIMIT ? OFFSET ?""",
                 (user.role, user.id, status, status, grant_json(db, user.id), limit, offset),
             ).fetchall()
@@ -142,7 +143,7 @@ class Reports:
     def load(self, db: sqlite3.Connection, report_id: str, version: int, user: User) -> tuple[Version, str, str]:
         row = db.execute(
             """SELECT v.report_id,v.version,v.author_id,v.run_id,v.created_at,v.status,v.snapshot,r.owner_id
-               FROM report_versions AS v JOIN reports AS r ON r.id=v.report_id WHERE report_id=? AND version=? AND """ + REPORT_VISIBLE,
+               FROM report_versions AS v JOIN reports AS r ON r.id=v.report_id WHERE report_id=? AND version=? AND """ + report_visible_sql(db),
             (report_id, version, grant_json(db, user.id)),
         ).fetchone()
         if row is None or (user.role not in {"admin", "reviewer"} and row[7] != user.id and row[5] not in RELEASED):

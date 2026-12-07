@@ -11,6 +11,7 @@ from fastapi import APIRouter, Request, Response
 from .agent_scope import active_actor,facilities
 from .audit import now,record
 from .command_api import unavailable
+from .db_adapter import is_postgres
 from .governance_api import Member
 from .identity import AccessError
 from .reporting import Reports
@@ -37,13 +38,21 @@ def download_name(fmt: str, language: str) -> str:
 
 def initialize(store):
     with store.transaction(write=True) as db:
-        db.execute("""CREATE TABLE IF NOT EXISTS studio_jobs_v1(
-            id TEXT PRIMARY KEY, actor TEXT NOT NULL REFERENCES users(id), state TEXT NOT NULL
-            CHECK(state IN ('queued','generating','completed','cancelled','failed')),
-            created INTEGER NOT NULL, expires INTEGER NOT NULL, spec TEXT NOT NULL,
-            snapshot TEXT NOT NULL, artifact BLOB, digest TEXT)""")
-        if "started_at" not in {row[1] for row in db.execute("PRAGMA table_info(studio_jobs_v1)")}:
-            db.execute("ALTER TABLE studio_jobs_v1 ADD COLUMN started_at INTEGER")
+        if is_postgres(db):
+            db.execute("""CREATE TABLE IF NOT EXISTS studio_jobs_v1(
+                id TEXT PRIMARY KEY, actor TEXT NOT NULL REFERENCES users(id), state TEXT NOT NULL
+                CHECK(state IN ('queued','generating','completed','cancelled','failed')),
+                created BIGINT NOT NULL, expires BIGINT NOT NULL, spec TEXT NOT NULL,
+                snapshot TEXT NOT NULL, artifact BYTEA, digest TEXT, started_at BIGINT)""")
+            db.execute("ALTER TABLE studio_jobs_v1 ADD COLUMN IF NOT EXISTS started_at BIGINT")
+        else:
+            db.execute("""CREATE TABLE IF NOT EXISTS studio_jobs_v1(
+                id TEXT PRIMARY KEY, actor TEXT NOT NULL REFERENCES users(id), state TEXT NOT NULL
+                CHECK(state IN ('queued','generating','completed','cancelled','failed')),
+                created INTEGER NOT NULL, expires INTEGER NOT NULL, spec TEXT NOT NULL,
+                snapshot TEXT NOT NULL, artifact BLOB, digest TEXT)""")
+            if "started_at" not in {row[1] for row in db.execute("PRAGMA table_info(studio_jobs_v1)")}:
+                db.execute("ALTER TABLE studio_jobs_v1 ADD COLUMN started_at INTEGER")
         db.execute("CREATE INDEX IF NOT EXISTS studio_actor ON studio_jobs_v1(actor,created)")
         db.execute("CREATE INDEX IF NOT EXISTS studio_expiry ON studio_jobs_v1(expires)")
 
@@ -146,7 +155,8 @@ def router(store):
         with store.transaction(write=True) as db:
             state,snap,digest=get(db,user.id,job)
             if state!="completed":raise AccessError(409,"studio_state","Output is unavailable.")
-            data=db.execute("SELECT artifact FROM studio_jobs_v1 WHERE id=?",(str(job),)).fetchone()[0]
+            raw_data=db.execute("SELECT artifact FROM studio_jobs_v1 WHERE id=?",(str(job),)).fetchone()[0]
+            data=bytes(raw_data) if raw_data is not None else b""
             if not data or sha256(data).hexdigest()!=digest:raise unavailable()
             record(db,user.id,request.state.correlation,"studio.download",str(job),
                    sha256=digest,format=snap.spec.format,language=snap.spec.language)
