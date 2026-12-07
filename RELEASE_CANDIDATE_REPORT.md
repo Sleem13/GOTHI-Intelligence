@@ -79,8 +79,11 @@ Executed sequentially in a single uninterrupted run via `scripts/run_phase41_reg
 
 ## 6. Publication & CI Verification Notes
 
-- **Authorized Branch Push Command:**
-  ```powershell
-  git -c http.sslBackend=openssl push -u origin feature/institutional-production-readiness
-  ```
-- **Remote CI Requirement:** After pushing `feature/institutional-production-readiness` and opening the Draft PR targeting `develop`, verify GitHub Actions workflows (`.github/workflows/ci.yml`) pass on the exact published commit SHA before requesting owner review.
+- **Published Branch:** `origin/feature/institutional-production-readiness`
+- **Independently Confirmed GitHub Actions CI:**
+  - **Commit:** `8fcd5f7592f068e0717be5cc8d03dddeb93dfa8f`
+  - **Workflow:** `Sprint checks` — Run `#36`
+  - **Status / Conclusion:** `completed` / `success`
+  - **Run URL:** https://github.com/Sleem13/GOTHI-Intelligence/actions/runs/47883924230
+- **Open Upstream PRs (Preserved — Not Merged or Closed):** PR #7 (Institutional Operational Readiness), PR #8 (Advanced Visual Intelligence), PR #9 (Reporting and Presentation Studio). See [PR_INTEGRATION_TRACEABILITY_MATRIX.md](PR_INTEGRATION_TRACEABILITY_MATRIX.md) for full capability traceability and unified Draft PR description.
+- **Draft PR URL:** https://github.com/Sleem13/GOTHI-Intelligence/pull/new/feature/institutional-production-readiness (target: `develop`).
