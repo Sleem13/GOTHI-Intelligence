@@ -116,3 +116,50 @@ Implemented in `frontend/src/InstitutionalDataHub.tsx`, `frontend/src/institutio
   - Phase B implements the **Institutional Data Foundation (`v5`)** and **REC-CC-01 reconciliation** only; Phase C (Critical Care KPI calculation engine, Facility × Specialty matrices, 4-category findings, `.docx`/`.pptx`/`.pdf`/`.xlsx` institutional templates) intentionally awaits Phase B CI and owner acceptance.
   - Waiting-list (`DOC-02`) and equipment fault (`DOC-03`) structured extractors are recognized in preflight preview and deferred to Phase E per phased plan.
   - Local workstation lacks PostgreSQL/Docker; live PostgreSQL `v5` forward/rollback/registry verification executes via GitHub Actions `postgres-migration` job upon push.
+
+---
+
+## 9. Checkpoint B2 Addendum — Product Refocusing, Simplified IA & 4-Viewport Visual Acceptance
+
+### 9.1 Scope & Product Refocusing Deliverables
+- **New / Updated Specifications:**
+  - `docs/institutional/PRODUCT_SCOPE.md`
+  - `docs/institutional/FEATURE_DISPOSITION_MATRIX.md`
+  - `docs/institutional/DESIGN_SYSTEM.md`
+  - `docs/institutional/DASHBOARD_SPEC.md`
+  - `docs/institutional/UI_WORKFLOW_SPEC.md`
+  - `docs/institutional/IMPLEMENTATION_BACKLOG.md`
+- **Navigation Simplification (21 sidebar views → 6 business + 2 supporting + contextual Copilot):**
+  - **6 Primary Business Sections (all roles):** `الرئيسية` (Executive Overview), `الأنشطة الطبية` (Medical Activity), `الرعايات` (Critical Care), `قوائم الانتظار` (Waiting Lists), `الأجهزة والأعطال` (Equipment Intelligence), `التقارير والمتابعة` (Reporting & Follow-up).
+  - **2 Role-Gated Supporting Workspaces:** `إدارة ومراجعة البيانات` (staff only; consolidates Phase B Data Hub, legacy `/v1` datasets/import, and Data Quality) and `الإعدادات والصلاحيات` (admin only; consolidates Users/Permissions, KPI Registry, Audit Trail, System Diagnostics/`AgentControl`, and About).
+  - **Contextual Top-Bar Controls:** `المساعد الذكي` (contextual Copilot accessible from any business page with return-to-workspace navigation) and `وضع العرض` (Executive Presentation Mode).
+  - **Zero Working Backend / Security Components Removed:** All existing `/v1/*` and `/v2/*` endpoints, RBAC boundaries, governance policies, audit trails, and exports remain 100% preserved.
+
+### 9.2 Implemented Institutional Design System & Workspace Components
+- `frontend/src/institutionalTheme.css` — Navy (`#102737`), Clinical Teal (`#08676A`), Restrained Gold (`#B89648`), bundled `IBM Plex Sans Arabic`, RTL-first + LTR logical properties, responsive grids, and Executive Presentation Mode (`data-presentation="true"`).
+- `frontend/src/InstitutionalPrimitives.tsx` — `SectionHeader`, `SubTabBar`, `DataStatusStrip`, `ExecutiveKpiCard`, `ProvenanceChip`, `DomainUnavailablePanel`, `ClinicalContextBanner`.
+- `frontend/src/ExecutiveOverview.tsx` — Answers all 8 executive questions strictly from verified snapshots/runs + staff `/v2` status, includes direct `ReportingStudio` launcher (`إعداد تقرير أو عرض تنفيذي`), and exposes sub-tabs for Run Snapshot and Capacity/Facilities Analytics.
+- `frontend/src/DomainWorkspaces.tsx` — Critical Care live Phase B readiness workspace (wired to `/v2/*` with filters, clinical-context mortality guardrail, and explicit C1 KPI gate), Medical Activity reusable 9-service domain blueprint (honest Phase D unavailable state), Waiting Lists & Equipment Intelligence honest Phase E unavailable states, and 4-category Institutional Findings Board (`السلبيات هامة وعاجلة`, `السلبيات المزمنة`, `السلبيات هامة وغير عاجلة`, `الإيجابيات`).
+
+### 9.3 Checkpoint B2 Executed Verification & 4-Viewport Visual Acceptance
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Frontend lint | `npm --prefix frontend run lint` | **PASS** — `0 errors` |
+| Frontend typecheck | `npm --prefix frontend run typecheck` | **PASS** — `0 errors` (`tsc --noEmit`) |
+| Frontend unit & component tests | `npm --prefix frontend test` | **PASS** — **14 test files, 35 tests passed** (incl. `InstitutionalShell.test.tsx`) |
+| Frontend production build | `npm --prefix frontend run build` | **PASS** — built in `382 ms` |
+| Checkpoint B2 4-viewport Chrome QA | `python -m scripts.rehearse_b2_redesign --browser "...\chrome.exe" --output docs/demo/PHASE_B2/screenshots` | **PASS** — 5 screenshots across `1920×1080`, `1440×900`, `1366×768`, `768×1024`; **0 px overflow**; **0 WCAG 2.1 AA violations** (`violations: []`); 0 console/network errors |
+| Full Executive & Visual CI Rehearsal | `python -m scripts.rehearse_ui --visual --browser "...\chrome.exe"` | **PASS** — `16-step executive rehearsal; 6 viewports; 42 axe scans; PDF/XLSX signatures; 0 page errors.` |
+| Studio Export CI Rehearsal | `python -m scripts.rehearse_studio --browser "...\chrome.exe" --output <temp>` | **PASS** — `authorized preview, actual native deck download, mobile width and automated accessibility.` |
+| Phase B Data Hub Rehearsal | `python -m scripts.rehearse_phase_b --browser "...\chrome.exe" --output docs/demo/PHASE_B/screenshots` | **PASS** — 4 screenshots, 0 serious axe violations, 0 px overflow |
+| Python dependency check | `python -m pip check` | **PASS** — `No broken requirements found.` |
+| Full backend regression suite | `python -m pytest -q` | **PASS** — **109 passed, 1 skipped** in `85.48s` |
+
+### 9.4 Captured Checkpoint B2 Synthetic Screenshots (`docs/demo/PHASE_B2/screenshots/`)
+1. [01_EXECUTIVE_OVERVIEW_1920_AR.png](docs/demo/PHASE_B2/screenshots/01_EXECUTIVE_OVERVIEW_1920_AR.png) — `1920×1080` Arabic RTL Executive Overview (6-item executive nav, KPI cards, trend & facility charts, domain readiness, approved reports + Studio).
+2. [02_PRESENTATION_MODE_1440_AR.png](docs/demo/PHASE_B2/screenshots/02_PRESENTATION_MODE_1440_AR.png) — `1440×900` Arabic RTL Executive Presentation Mode (`data-presentation="true"`).
+3. [03_EXECUTIVE_OVERVIEW_1440_EN.png](docs/demo/PHASE_B2/screenshots/03_EXECUTIVE_OVERVIEW_1440_EN.png) — `1440×900` English LTR Executive Overview.
+4. [04_TABLET_FINDINGS_768_AR.png](docs/demo/PHASE_B2/screenshots/04_TABLET_FINDINGS_768_AR.png) — `768×1024` Tablet Arabic RTL Reporting & Follow-up (4-category institutional findings board + responsive drawer nav).
+5. [05_CRITICAL_CARE_1366_AR.png](docs/demo/PHASE_B2/screenshots/05_CRITICAL_CARE_1366_AR.png) — `1366×768` Arabic RTL Critical Care Readiness (Admin 6+2 nav, live Phase B `/v2` counts, 3×2 filter grid, clinical-context mortality guardrail, honest C1 KPI gate).
+6. Visual QA JSON report: [b2_visual_qa_report.json](docs/demo/PHASE_B2/screenshots/b2_visual_qa_report.json).

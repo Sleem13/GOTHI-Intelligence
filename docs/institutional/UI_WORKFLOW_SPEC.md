@@ -1,44 +1,51 @@
 # Institutional UI & Workspace Workflow Specification
 
-**Phase:** A — Institutional Discovery & Architecture  
-**Design Continuity [Confirmed Requirement]:** Incrementally extend the existing bilingual Arabic (RTL) / English (LTR) React + TypeScript + Vite application (`frontend/src/i18n.tsx`, `CommandWorkspace.tsx`, `PerformanceAnalytics.tsx`, `ReportingStudio.tsx`, `QualityView.tsx`, `Copilot.tsx`, `Governance.tsx`) using the established GOTHI Signature Design System (Navy `#102737`, Teal `#087F83`, Gold `#D4B46C`, bundled local `Noto Sans Arabic`, zero third-party CDNs, WCAG AA accessibility, `prefers-reduced-motion`).
+**Phase:** B2 — Product Refocusing & Simplified Information Architecture (superseding Phase A 10-item sidebar with the refined 6 + 2 + Contextual Copilot architecture)  
+**Design Continuity [Confirmed Requirement]:** Built on the existing bilingual Arabic (RTL) / English (LTR) React + TypeScript + Vite application (`frontend/src/i18n.tsx`, `institutionalTheme.css`, `InstitutionalPrimitives.tsx`, `CommandWorkspace.tsx`, `ReportingStudio.tsx`, `InstitutionalDataHub.tsx`, `Copilot.tsx`, `Governance.tsx`) using the GOTHI Institutional Design System (Navy `#102737`, Clinical Teal `#08676A`, Restrained Gold `#B89648`, bundled local `IBM Plex Sans Arabic`, zero external CDNs, WCAG AA accessibility, `prefers-reduced-motion`).
 
 ---
 
-## 1. Ten-Workspace Information Architecture **[Confirmed Requirement]**
+## 1. Simplified Information Architecture (6 Business + 2 Supporting + Contextual Copilot) **[Confirmed Requirement]**
 
-Map the 10 required institutional workspaces directly onto existing components (reuse + targeted extension, zero full rebuild):
+To eliminate technical sprawl and serve the actual Technical Office and Executive workflow, top-level navigation is consolidated into **six primary business sections**, **two role-gated supporting workspaces**, and a **contextual Copilot**:
 
-| # | Workspace (EN / AR) | Existing Base Component(s) | Phase | Core Functional Views & Evidence-Linked Controls |
+### Primary Business Sections (`القطاعات المؤسسية` / `Institutional Domains`)
+
+| # | Navigation Section (AR / EN) | Purpose & Sub-Tabs | Roles | Current Phase Status |
 | --- | --- | --- | --- | --- |
-| 1 | **Executive Command Center** (`مركز القيادة التنفيذي`) | `CommandWorkspace.tsx`, `PerformanceAnalytics.tsx`, `Geography.tsx` | Existing → C–E | Approved-snapshot KPI header cards across active domains, network completeness & pending approvals badge, interactive Egypt geospatial selector, top-level urgent/chronic findings feed, one-click provenance drawer. |
-| 2 | **Institutional Data Hub** (`مركز البيانات المؤسسي`) | `ImportView.tsx` | B | Monthly collection completeness calendar (period × expected facility × template family), drag-and-drop `.xlsx` preflight & template recognition card, version history table with SHA-256 digests, hidden-sheet & schema-drift preview before committing batch. |
-| 3 | **Data Quality & Reconciliation** (`جودة البيانات والمطابقة`) | `QualityView.tsx` | B–C | Split-screen workbench: (Tab A) Validation & Quarantine issues (`spreadsheet_error_cell`, `subtotal_checksum_mismatch`, `occupancy_exceeds_100_pct`, `unknown_facility_alias` mapper); (Tab B) Cross-Source Reconciliation Queue mirroring `مراجعة البيانات` (Source A cell vs Source B cell, signed diff, `% diff`, policy recommendation, manual decision + justification form, revision history). |
-| 4 | **Medical Activity Intelligence** (`ذكاء الأنشطة الطبية`) | New view extending `PerformanceAnalytics.tsx` patterns | D | Facility / Reporting-Group selector (supporting combined multi-branch toggle), 22-domain monthly trend table (Jan–current + H1 avg + prior-year avg), MoM & vs-H1 variance badges, linked equipment/waiting-list cross-checks. |
-| 5 | **Critical Care Intelligence** (`ذكاء الرعايات المركزة والمتوسطة`) | New Phase C vertical-slice workspace | **C (Priority 1)** | Care-type switcher (`المركزة` / `المتوسطة` / Side-by-Side), active vs inactive bed strip, admissions clustered column chart (Current vs H1 avg), 22-month area trend, 4-bucket financial coverage doughnut (`مجاني / نفقة / تأمين / نقدي`), **interactive Facility × Specialty occupancy heatmap matrix** (`DOC-08` Slides 5 & 7) with `>100%` warning markers, ranked facility scorecards (occupancy, mortality with mandatory clinical-context banner, ALOS, bed turnover), cell-level provenance inspector. |
-| 6 | **Waiting List Intelligence** (`ذكاء قوائم الانتظار`) | New Phase E workspace | E | 11-specialty completed vs waiting stacked/paired charts, clearance ratio & target achievement bands (once targets ratified), explicit `NA` (not offered) vs `0` visual distinction, wait-duration distribution chart, Master-vs-Waiting-List reconciliation link. |
-| 7 | **Equipment & Service Availability** (`جاهزية الأجهزة وتوافر الخدمات`) | New Phase E workspace | E | Service-stopped alert cards, faults-without-backup priority table, downtime duration histogram, department/modality availability matrix; **`T3` serial numbers and procurement prices strictly masked by default** (revealed only for authorized biomedical admin role with audit log). |
-| 8 | **Findings & Follow-Up** (`الملاحظات والمتابعة المؤسسية`) | New Phase C/E workspace | C → E | Four-tab institutional board matching `DOC-06` Table 1 (`السلبيات هامة وعاجلة`, `السلبيات المزمنة`, `السلبيات هامة وغير عاجلة`, `الإيجابيات`), recurrence badge (`Occurred in N prior months`), inline Evidence Card (observed metric, reference value, source cell), Hospital Clarification thread panel, Follow-Up Action tracker (owner, due date, closure verification). |
-| 9 | **Official Reporting Studio** (`استوديو التقارير الرسمية`) | `Reporting.tsx`, `ReportingStudio.tsx` | C → E | Unified report review (`DRAFT → SUBMITTED → APPROVED → SUPERSEDED`) + export generator bound strictly to one `calculation_snapshot_id`. One-click preview and download of editable `.docx`, `.pdf`, `.xlsx`, and `.pptx` (`DOC-06/07/08` templates) in Arabic RTL or English LTR with visible SHA-256 seal verification badge. |
-| 10 | **Institutional AI Copilot** (`المساعد الذكي المؤسسي`) | `Copilot.tsx`, `AgentControl.tsx` | C → E | Scoped Q&A + Draft Finding Assistant + Reconciliation Anomaly Explainer. Displays deterministic tool trace, source cell citations, explicit `DRAFT — REQUIRES HUMAN REVIEW` banners on any generated narrative, and mandatory confirmation button before creating draft findings or reports. |
+| 1 | **`الرئيسية` / `Executive Overview`** | Default landing workspace. Sub-tabs: (a) `نظرة تنفيذية` answering all 8 executive questions + approved Studio launcher; (b) `اللقطة التنفيذية` (approved report snapshot or active run overview); (c) `تحليلات السعة والمنشآت` (`CommandWorkspace`: capacity simulation, coverage quality, facility directory, briefing, secondary geographic lens). | All roles | **Live (B2)** → Expanded in C2 |
+| 2 | **`الأنشطة الطبية` / `Medical Activity`** | Reusable domain dashboard architecture for Outpatient, Emergency, Inpatient, Surgery, Radiology, Laboratories, Dialysis, Endoscopy, and Neonatal activity. | All roles | **Blueprint + Honest Unavailable State (B2)** → Live in Phase D |
+| 3 | **`الرعايات` / `Critical Care`** | **Priority #1 Domain.** Intensive & intermediate care filters, live Phase B `/v2` source intake & `REC-CC-01` reconciliation readiness cards, clinical-context mortality notice, and structured C1 deterministic KPI blueprint. | All roles (raw `/v2` queues staff-only) | **Phase B Readiness Live (B2)** → Full KPI Engine in Checkpoint C1 |
+| 4 | **`قوائم الانتظار` / `Waiting Lists`** | Waiting-list completion, specialty demand, and target achievement tracking (`إحصائية قوائم الانتظار`). | All roles | **Honest Unavailable State (B2)** → Live in Phase E |
+| 5 | **`الأجهزة والأعطال` / `Equipment Intelligence`** | Medical equipment faults (`الأعطال`), downtime analysis, and service availability with `T3` serial/cost masking. | All roles | **Honest Unavailable State (B2)** → Live in Phase E |
+| 6 | **`التقارير والمتابعة` / `Reporting & Follow-up`** | Consolidated workspace with sub-tabs: (a) `التقارير الرسمية` (Reporting + Studio `.xlsx`/`.docx`/`.pdf`/`.pptx`); (b) `المراجعة والاعتماد` (`admin`/`reviewer`); (c) `النتائج والمتابعة` (4-category institutional findings board + operational alerts). | All roles (queue/alerts role-gated) | **Live Reports/Queue/Alerts + C3 Findings Blueprint (B2)** → Full Findings CRUD in C3 |
+
+### Supporting Workspaces (`التشغيل والحوكمة` / `Operations & Governance` — Role-Gated)
+
+| # | Navigation Section (AR / EN) | Consolidated Sub-Tabs | Roles | Current Phase Status |
+| --- | --- | --- | --- | --- |
+| 7 | **`إدارة ومراجعة البيانات` / `Data Management & Reconciliation`** | (a) `مركز البيانات والمطابقة` (Phase B Institutional Data Hub: source registration, Excel preflight, facility alias mapping, quarantined rows, `REC-CC-01` queue, cell provenance); (b) `مجموعات البيانات والاستيراد` (`/v1` saved datasets + CSV/XLSX import); (c) `جودة البيانات` (`QualityView`). | `admin`, `analyst`, `reviewer` (**Hidden from `executive`**) | **Live (Phase B1 + B2)** |
+| 8 | **`الإعدادات والصلاحيات` / `Administration & Permissions`** | (a) `المستخدمون والصلاحيات` (`Administration`); (b) `دليل المؤشرات` (`RegistryView`); (c) `سجل التدقيق` (`AuditView`); (d) `التشخيص والقدرات الذكية` (`AgentControl` — developer/ops diagnostics moved out of normal navigation); (e) `عن المنصة` (`About`). | `admin` only (**Hidden from non-admins**) | **Live (B2)** |
+
+### Contextual Top-Bar Controls
+
+- **`المساعد الذكي` / `AI Copilot`:** Accessible from the top header on any business page; opens the governed Copilot workspace pre-seeded with the active workspace context and provides a clear button to return to the previous business section.
+- **`عرض تقديمي` / `Presentation Mode`:** Toggles clean executive presentation layout (`data-presentation="true"`) hiding chrome and optimizing whitespace/typography for leadership reviews.
+- **`English` / `العربية`:** Instant bidirectional RTL ↔ LTR toggle.
+- **Role-Scoped Profile Menu:** Displays username, Arabic/English role title, and `خروج` / `Sign out`.
 
 ---
 
 ## 2. Mandatory UX, RTL & Provenance Interaction Rules **[Confirmed Requirement]**
 
-1. **Universal Provenance Drawer (`EvidenceDrawer.tsx` Upgrade):** Clicking ANY numeric KPI card, matrix cell, chart data point, or finding opens a slide-over Provenance Drawer showing:
-   - Exact formula, numerator, denominator, and KPI definition version + approval status (`Provisional` / `Approved`).
-   - Exact source workbook version (SHA-256 prefix), sheet name, cell coordinate(s), raw cell text, and any reconciliation override decision.
-   - Calculation snapshot ID and seal status.
+1. **Universal Provenance Inspection:** Clicking any KPI provenance chip, evidence button, or reconciliation cell opens provenance metadata (source document version, SHA-256 prefix, sheet name, cell coordinate, raw text, and approval status).
 2. **Explicit Semantic Rendering (Never Ambiguous Blank/Zero):**
    - `reported_zero` → `0` or `0.00%`
-   - `zero_denominator` → `—` with tooltip `"غير محدد (المقام = 0) / Undefined (zero denominator)"`
-   - `not_applicable` → `غير متوفر / N/A` muted chip (never `0`)
-   - `inactive_capacity` → `غير مفعل / Inactive` amber badge showing inactive bed count
-   - `occupancy_exceeds_100_pct` → exact computed % (e.g., `103.23%`) with amber warning icon linking to clarification status
-   - `missing` → `بيانات ناقصة / Missing` rose badge
-3. **Clinical Context Guardrail Banner:** Every view displaying `CC_MORTALITY_RATE_PCT` MUST render a persistent informational banner in Arabic/English stating that crude mortality percentages are descriptive operational indicators that require clinical case-mix and severity review and do not represent standalone quality-of-care conclusions.
-4. **Role-Aware Navigation:**
-   - `executive` sees approved-snapshot workspaces only (Command Center, Critical Care, Medical Activity, Waiting Lists, Equipment Summary, Approved Findings, Official Reporting Studio downloads, Read-Only Copilot); Data Hub & raw Reconciliation edit queues are hidden server- and client-side.
-   - `facility_contributor` sees own-facility clarifications, own-facility quality/reconciliation items, and follow-up actions only.
-5. **Bilingual RTL/LTR Fidelity:** Arabic RTL default (`dir="rtl"`), clean English LTR toggle (`dir="ltr"`), tabular numerals (`font-variant-numeric: tabular-nums`), accessible HTML data-table fallback for every SVG/canvas chart, responsive desktop + tablet + mobile layouts (`0 px` horizontal overflow).
+   - `zero_denominator` → `—` with explicit label `"غير محدد (المقام = 0) / Undefined (zero denominator)"`
+   - `not_applicable` → `غير متوفر / N/A` muted chip
+   - `inactive_capacity` → `غير مفعل / Inactive` amber badge
+   - `missing` → `بيانات ناقصة / Missing` alert badge
+   - Unimplemented domains → Explicit `DomainUnavailablePanel` (never zero-filled fake charts)
+3. **Clinical Context Guardrail Banner:** Every Critical Care view displaying or referencing mortality metrics renders a persistent bilingual clinical-context notice.
+4. **Authorization Isolation:** Both client navigation and backend FastAPI endpoints enforce strict role boundaries (`executive` cannot access `/v1/runs`, `/v2/batches`, `/v2/reconciliation/issues`, or `/v1/governance/users`; non-admins cannot access `الإعدادات والصلاحيات` or `AgentControl`).
+5. **Visual Acceptance Requirements:** Verified in real Chromium across `1920×1080`, `1440×900`, `1366×768`, and `768×1024` (tablet) in both Arabic RTL and English LTR with `0 px` horizontal overflow and `0` serious/critical WCAG 2.1 AA violations.

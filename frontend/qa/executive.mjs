@@ -76,7 +76,42 @@ async function logout() {
 async function navigate(name) {
   const menu = button('التنقل')
   if (await menu.isVisible() && await menu.getAttribute('aria-expanded') === 'false') await menu.click()
-  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name, exact: true }).click()
+  const nav = page.getByRole('navigation', { name: 'التنقل الرئيسي' })
+  if (name === 'المساعد الذكي') {
+    await page.locator('.topline-actions').getByRole('button', { name: 'المساعد الذكي', exact: true }).click()
+    return
+  }
+  const routes = {
+    'الرئيسية': ['الرئيسية', 'اللقطة التنفيذية'],
+    'مركز القيادة': ['الرئيسية', 'تحليلات السعة والمنشآت', 'مركز القيادة'],
+    'تحليل السعة': ['الرئيسية', 'تحليلات السعة والمنشآت', 'تحليل السعة'],
+    'جودة التغطية': ['الرئيسية', 'تحليلات السعة والمنشآت', 'جودة التغطية'],
+    'دليل المنشآت': ['الرئيسية', 'تحليلات السعة والمنشآت', 'دليل المنشآت'],
+    'الذكاء الجغرافي': ['الرئيسية', 'تحليلات السعة والمنشآت', 'الذكاء الجغرافي'],
+    'الموجز التنفيذي': ['الرئيسية', 'تحليلات السعة والمنشآت', 'الموجز التنفيذي'],
+    'مركز التقارير': ['التقارير والمتابعة', 'التقارير الرسمية'],
+    'المراجعة والاعتماد': ['التقارير والمتابعة', 'المراجعة والاعتماد'],
+    'التنبيهات': ['التقارير والمتابعة', 'النتائج والمتابعة'],
+    'إدارة البيانات': ['إدارة ومراجعة البيانات', 'مجموعات البيانات'],
+    'جودة البيانات': ['إدارة ومراجعة البيانات', 'جودة البيانات'],
+    'الإدارة والحوكمة': ['الإعدادات والصلاحيات', 'المستخدمون والصلاحيات'],
+    'التحليلات والمؤشرات': ['الإعدادات والصلاحيات', 'دليل المؤشرات'],
+    'سجل التدقيق': ['الإعدادات والصلاحيات', 'سجل التدقيق'],
+    'مركز العمليات الذكية': ['الإعدادات والصلاحيات', 'التشخيص والقدرات الذكية'],
+    'عن المشروع': ['الإعدادات والصلاحيات', 'عن المنصة'],
+  }
+  const steps = routes[name]
+  if (!steps) {
+    await nav.getByRole('button', { name, exact: true }).click()
+    return
+  }
+  await nav.getByRole('button', { name: steps[0], exact: true }).click()
+  if (steps[1]) {
+    await page.locator('.inst-subtabs').getByRole('button', { name: steps[1], exact: true }).click()
+  }
+  if (steps[2]) {
+    await page.locator('.cmd-tabs').getByRole('button', { name: steps[2], exact: true }).click()
+  }
 }
 async function importExercise(filename, valid, quarantined) {
   await navigate('إدارة البيانات')
@@ -276,8 +311,16 @@ try {
   await button('طي القائمة').click()
   await visible(button('توسيع القائمة'))
   await button('توسيع القائمة').click()
-  for (const name of ['التحليلات والمؤشرات','التنبيهات','سجل التدقيق','الإدارة والحوكمة','عن المشروع']) {
-    await navigate(name); await visible(heading(name)); await inspect(name,false)
+  for (const [name, locator] of [
+    ['التحليلات والمؤشرات', page.locator('.definition-row').first()],
+    ['التنبيهات', page.getByRole('heading', { name: 'تصنيفات الملاحظات والمتابعة المؤسسية' })],
+    ['سجل التدقيق', page.getByRole('table', { name: 'سجل التدقيق' })],
+    ['الإدارة والحوكمة', page.getByLabel('اسم الحساب الاصطناعي')],
+    ['عن المشروع', page.getByRole('heading', { name: 'المنظومة الذكية للتحليل المؤسسي ودعم اتخاذ القرار' })],
+  ]) {
+    await navigate(name)
+    await visible(locator)
+    await inspect(name, false)
   }
   await logout()
   await login('reviewer')

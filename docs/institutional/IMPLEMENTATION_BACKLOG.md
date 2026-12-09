@@ -1,7 +1,7 @@
-# Institutional Transformation Implementation Backlog (Phases B–F)
+# Institutional Transformation Implementation Backlog (Checkpoints B1–F)
 
-**Phase:** A — Institutional Discovery & Architecture  
-**Sequencing Rule [Confirmed Requirement]:** Execute one independently reviewable phase per feature branch. Do NOT begin Phase B shared-database migrations until: (1) Owner reviews and approves this Phase A discovery checkpoint, and (2) `feature/postgresql-serving-adapter` (`ed00037`) passes remote GitHub Actions `postgres-migration` CI verification.
+**Updated:** Checkpoint B2 — Product Refocusing & Executive Dashboard Redesign  
+**Sequencing Rule [Confirmed Requirement]:** Execute incrementally through verified checkpoints without compromising Phase B data foundations, security boundaries, or regression gates. Do NOT merge into `develop` or `main` or process real institutional data without separate owner authorization.
 
 ---
 
@@ -9,62 +9,77 @@
 
 | ID | Task | Status | Evidence |
 | --- | --- | --- | --- |
-| `GATE-01` | Confirm remote GitHub Actions `Sprint checks` (`backend`, `frontend`, `postgres-migration`) pass on `feature/postgresql-serving-adapter` (`ed00037`). | **DONE** | GitHub Actions Run #40 (`success`, 8/8 live PG tests, 32/32 audit completeness). |
-| `GATE-02` | Confirm GitHub Actions CI on Phase A discovery baseline (`c4358e0`). | **DONE** | GitHub Actions Run #41 (`success`, all 3 jobs passed). |
+| `GATE-01` | Remote GitHub Actions `Sprint checks` (`backend`, `frontend`, `postgres-migration`) pass on `feature/postgresql-serving-adapter` (`ed00037`). | **DONE** | GitHub Actions Run #40 (`success`, 8/8 live PG tests, 32/32 audit completeness). |
+| `GATE-02` | Remote GitHub Actions CI passes on Phase A discovery baseline (`c4358e0`). | **DONE** | GitHub Actions Run #41 (`success`, all 3 jobs passed). |
 | `GATE-03` | Reconcile `ed00037` + `c4358e0` into dedicated branch `feature/institutional-data-foundation`. | **DONE** | Integration commit `1bdd6848f8002c2b07f4ee0207469a23cd4ba7db`. |
 
 ---
 
-## Phase B — Institutional Data Foundation (`feature/institutional-data-foundation` — Implemented, Pending Remote CI & Owner Review)
+## Checkpoint B1 — Integrated Data Foundation (`feature/institutional-data-foundation`)
 
 | ID | Work Item | Key Deliverables | Status |
 | --- | --- | --- | --- |
-| `PB-01` | Dedicated SQL Migration Framework (`v5`) & `RunStore` Protocol | `db_adapter.py` (`RunStore`, `load_sql_migration`), `BaseRunStore` in `storage.py`, explicit `sql/sqlite/v5_foundation.sql`, `sql/postgres/v5_foundation.sql`, and `v5_foundation_rollback.sql`. | **DONE** |
-| `PB-02` | Facility Registry, Alias Resolver & `facility_grants_v2` | `institutional_registry.py`, normalized Arabic alias collision guard, reporting groups, fail-closed cross-facility access control, `/v2/facilities`, `/v2/reporting-groups`, `/v2/facility-aliases`, `/v2/periods`, `/v2/grants/{actor_id}`. | **DONE** |
-| `PB-03` | Hardened Institutional Excel Intake & Template Recognizer | `institutional_intake.py` (configurable archive/sheet/row/cell/timeout limits, hard reject macros/external links/DTDs/encrypted ZIPs, anchor-based merged-header extraction, 9-state semantics, missing-formula-cache preservation, `row_grain` double-count prevention, duplicate file/record checks). | **DONE** |
-| `PB-04` | Bilingual Institutional Data Hub UI (`/v2/*`) | `InstitutionalDataHub.tsx`, `institutionalApi.ts`, `institutionalHub.css`, Vitest test, and real-browser Chrome RTL/LTR rehearsal (`scripts/rehearse_phase_b.py`). | **DONE** |
-| `PB-05` | Reconciliation Foundation (`REC-CC-01`) | `institutional_reconciliation.py`, `/v2/reconciliation/{run,issues,decide}`, scoped Critical Care Master authority policy, mandatory decision reasons, append-only `reconciliation_decisions`, zero silent overwrites. | **DONE** |
+| `PB-01` | Dedicated SQL Migration Framework (`v5`) & `RunStore` Protocol | `db_adapter.py`, `BaseRunStore`, dialect-specific `v5_foundation.sql` + rollback for SQLite and PostgreSQL. | **DONE** (`821af10`) |
+| `PB-02` | Database-Backed Facility Registry, Alias Resolver & `facility_grants_v2` | `institutional_registry.py`, Arabic normalization, alias collision guard, cross-facility access control, `/v2/facilities`, `/v2/reporting-groups`, `/v2/facility-aliases`, `/v2/periods`, `/v2/grants/{actor_id}`. | **DONE** (`821af10`) |
+| `PB-03` | Hardened Institutional Excel Intake & Template Recognizer | `institutional_intake.py` (configurable archive/sheet/row/cell/timeout limits, macro/link/DTD/encrypted ZIP rejection, anchor-based merged-header extraction, 9-state semantics, missing-formula-cache preservation, `row_grain` double-count prevention). | **DONE** (`821af10`) |
+| `PB-04` | Bilingual Institutional Data Hub UI (`/v2/*`) | `InstitutionalDataHub.tsx`, `institutionalApi.ts`, `institutionalHub.css`, Vitest + Chrome RTL/LTR verification. | **DONE** (`821af10`) |
+| `PB-05` | Reconciliation Foundation (`REC-CC-01`) | `institutional_reconciliation.py`, `/v2/reconciliation/{run,issues,decide}`, scoped Critical Care Master authority, append-only `reconciliation_decisions`, zero silent overwrites. | **DONE** (`821af10`) |
 
 ---
 
-## Phase C — First Vertical Slice: Critical & Intermediate Care Intelligence (`feature/critical-care-vertical-slice`)
+## Checkpoint B2 — Product Refocusing, Simplified IA & Institutional Design System (`feature/institutional-data-foundation`)
+
+| ID | Work Item | Key Deliverables | Status |
+| --- | --- | --- | --- |
+| `PB2-01` | Product Scope, Feature Disposition & Design Specifications | `PRODUCT_SCOPE.md`, `FEATURE_DISPOSITION_MATRIX.md`, `DESIGN_SYSTEM.md`, `DASHBOARD_SPEC.md`, updated `UI_WORKFLOW_SPEC.md` & `IMPLEMENTATION_BACKLOG.md`. | **DONE** |
+| `PB2-02` | Institutional Design System & Reusable Dashboard Primitives | `institutionalTheme.css` (Navy `#102737`, Teal `#08676A`, Gold `#B89648`, Presentation Mode, responsive grids) + `InstitutionalPrimitives.tsx` (`ExecutiveKpiCard`, `SectionHeader`, `SubTabBar`, `DataStatusStrip`, `DomainUnavailablePanel`, `ProvenanceChip`). | **IN PROGRESS** |
+| `PB2-03` | Simplified 6 + 2 Business Navigation & Contextual Copilot | Refactor `App.tsx` to 6 business sections + 2 role-gated supporting workspaces + contextual header Copilot + Presentation Mode; relocate `AgentControl` to Admin diagnostics and `Geography` to secondary sub-lens. | **IN PROGRESS** |
+| `PB2-04` | Redesigned Executive Overview & Domain Workspace Shells | `ExecutiveOverview.tsx` (8 executive questions, live data backing, Studio launcher) + `DomainWorkspaces.tsx` (Critical Care B2 readiness shell wired to `/v2/*`, Medical Activity reusable blueprint, honest unavailable states for Waiting Lists & Equipment, consolidated Reporting & Follow-up). | **IN PROGRESS** |
+| `PB2-05` | Multi-Viewport Visual Acceptance & Regression Verification | Real Chromium QA at `1920×1080`, `1440×900`, `1366×768`, and `768×1024` (AR RTL + EN LTR, role boundaries, keyboard nav, filters, drill-down, 0 overflow, 0 serious axe violations) + full Vitest, Pytest, `rehearse_ui --visual`, and `rehearse_studio` green. | **PENDING** |
+
+---
+
+## Checkpoint C1 — Critical Care Deterministic KPI Engine & Dashboard (`feature/critical-care-vertical-slice`)
 
 | ID | Work Item | Key Deliverables | Independent Verification Gate |
 | --- | --- | --- | --- |
-| `PC-01` | Schema Migration `v6` (Critical Care, KPI Registry, Snapshots, Findings, Clarifications) | Additive `v6_critical_care.sql` (`capacity_observations`, `admission_discharge_observations`, `kpi_definitions`, `calculation_snapshots`, `calculated_kpi_results`, `analyst_findings`, `institutional_clarifications`, `follow_up_actions`). | SQLite + PostgreSQL CI migration, rollback, and immutability tests. |
-| `PC-02` | Deterministic Critical Care KPI Engine & Snapshot Sealer | `backend/gothi/critical_care_kpis.py`: compute all 13 Critical Care KPIs + H1/MoM comparisons + Facility × Specialty occupancy matrix + `>100%` anomaly flags + zero-denominator `NULL` handling; freeze & SHA-256-seal `calculation_snapshots`. | Exact match against independent golden oracle (`tests/fixtures/institutional_critical_care_synthetic.json` + expanded multi-month synthetic fixture). |
-| `PC-03` | Critical Care Intelligence Workspace UI | Bilingual RTL/LTR workspace: `مركزة`/`متوسطة` toggle, active/inactive bed strip, Current vs H1 column chart, 22-month area trend, 4-coverage doughnut, interactive Facility × Specialty heatmap matrix, clinical-context mortality banner, universal cell-level Provenance Drawer. | Vitest + Playwright/Chrome RTL/LTR rehearsal (0 serious axe violations, 0 px overflow). |
-| `PC-04` | 4-Category Institutional Findings & Hospital Clarification Loop | Findings CRUD (`السلبيات هامة وعاجلة`, `المزمنة`, `هامة وغير عاجلة`, `الإيجابيات`), recurrence counter, `facility_contributor` clarification response workflow, reviewer two-person approval. | Authorization boundary tests proving `facility_contributor` cannot read peer hospitals or approve reports. |
-| `PC-05` | Critical Care Official Reporting Studio (`.pptx`, `.xlsx`, `.pdf`, `.docx`) | Native 8-slide 12-chart PowerPoint deck (`DOC-08` blueprint), analytical Excel workbook with `مراجعة البيانات` reconciliation tab (`DOC-05` blueprint), official Word & PDF reports (`DOC-06`/`DOC-07` findings + tables) rendered from ONE approved snapshot. | Automated numeric parity test (UI JSON == XLSX == DOCX == PDF == PPTX) + desktop Office RTL checklist. |
-| `PC-06` | Scoped Institutional Copilot Tools for Critical Care | Read-only deterministic tools (`critical_care_kpis`, `reconciliation_summary`, `draft_finding_proposal`) integrated into `agent_runtime.py` with mandatory confirmation before draft creation. | Bilingual evaluation corpus verifying zero fabricated metrics and strict facility isolation. |
+| `PC1-01` | Schema Migration `v6` (Critical Care, KPI Registry, Snapshots) | Additive `v6_critical_care.sql` (`capacity_observations`, `admission_discharge_observations`, `kpi_definitions`, `calculation_snapshots`, `calculated_kpi_results`). | SQLite + PostgreSQL CI migration, rollback, and immutability tests. |
+| `PC1-02` | Deterministic Critical Care KPI Engine & Snapshot Sealer | `critical_care_kpis.py` computing all 13 Critical Care KPIs + H1/MoM comparisons + Facility × Specialty occupancy matrix + `>100%` flags + zero-denominator `NULL` semantics. | Exact match against independent synthetic golden oracle. |
+| `PC1-03` | Full Critical Care Dashboard UI | Wire `CriticalCareWorkspace` to `/v2/critical-care/analytics`, Facility × Specialty heatmap matrix, financial coverage breakdown, historical trend comparison, and provisional KPI badges. | Vitest + 4-viewport Chromium RTL/LTR acceptance. |
+
+---
+
+## Checkpoint C2 — Executive Overview Connected to Approved Institutional Snapshots
+
+| ID | Work Item | Key Deliverables | Independent Verification Gate |
+| --- | --- | --- | --- |
+| `PC2-01` | Institutional Executive Snapshot Aggregator API | `/v2/executive/overview` aggregating approved calculation snapshots, monthly facility submission matrix, and cross-domain readiness status. | Role isolation + deterministic numeric parity tests. |
+| `PC2-02` | Live Executive Overview Integration | Upgrade `ExecutiveOverview.tsx` to read approved `/v2` snapshots alongside backward-compatible `/v1` approved reports. | Zero fabricated metrics; Chromium multi-viewport visual verification. |
+
+---
+
+## Checkpoint C3 — Evidence Drill-Down, Institutional Findings & Official Reporting
+
+| ID | Work Item | Key Deliverables | Independent Verification Gate |
+| --- | --- | --- | --- |
+| `PC3-01` | Universal Cell-Level Provenance Drawer | Upgrade `EvidenceDrawer.tsx` so every KPI card, chart point, and matrix cell opens formula + numerator/denominator + workbook/sheet/cell provenance. | Keyboard accessibility + provenance accuracy tests. |
+| `PC3-02` | 4-Category Findings & Hospital Clarification Workflow | `analyst_findings`, `institutional_clarifications`, `follow_up_actions` endpoints and interactive UI in `التقارير والمتابعة` with two-person review and `facility_contributor` isolation. | Cross-facility denial & approval workflow tests. |
+| `PC3-03` | Snapshot-Bound Official Reporting Studio (`.xlsx`, `.docx`, `.pdf`, `.pptx`) | Official Critical Care report & 8-slide executive deck templates generated from one sealed `calculation_snapshot_id`. | Automated numeric parity test (UI JSON == XLSX == DOCX == PDF == PPTX). |
 
 ---
 
 ## Phase D — Medical Activity Analysis (`feature/medical-activity-intelligence`)
 
-| ID | Work Item | Key Deliverables | Independent Verification Gate |
-| --- | --- | --- | --- |
-| `PD-01` | Full 28-Section `DOC-01` Anchor Extractor | Extend `institutional_intake.py` to all 28 sections of `الإحصاء الأم` (`الخارجى` through `التطوير والانجازات`) with section checksums and `NA`/`غير مفعل` semantics. | Synthetic 28-section workbook test suite + checksum verification. |
-| `PD-02` | Multi-Branch Reporting Group Analytics & 22-Domain Engine | Deterministic rollup of branch facilities into reporting groups (e.g., combined teaching hospital pairs) + 14-column historical matrix (Jan–Current + H1 avg + prior-year avg). | Zero double-counting proof comparing branch sum vs group report. |
-| `PD-03` | Medical Activity Intelligence UI & Official Word/PDF/Excel Report | Interactive 22-domain monthly workbench + exact `DOC-04`/`DOC-06`/`DOC-07` export templates (4-category findings Table 1 + 156-row activity Table 2). | Bilingual browser rehearsal + numeric parity verification. |
+- Full 28-section `الإحصاء الأم` anchor extractor (`PD-01`), multi-branch reporting group rollup engine (`PD-02`), and live activation of the `الأنشطة الطبية` reusable dashboard + official Word/PDF/Excel report (`PD-03`).
 
 ---
 
 ## Phase E — Waiting Lists, Equipment Faults & Follow-Up (`feature/waiting-lists-equipment`)
 
-| ID | Work Item | Key Deliverables | Independent Verification Gate |
-| --- | --- | --- | --- |
-| `PE-01` | Schema Migration `v7` & `T3` Restricted Asset Vault | Additive `v7_waiting_equipment.sql` (`waiting_list_observations`, `waiting_list_targets`, `equipment_registry_refs`, `equipment_restricted_vault`, `equipment_fault_events`, `service_availability_observations`). | RBAC/masking test verifying `T3` serials/prices never leak to executive APIs, exports, or AI tools. |
-| `PE-02` | Waiting-List Extractor, Reconciliation (`REC-WL-01`) & Intelligence UI | Merged-pair unpivoting (`DOC-02`), `NA` preservation, target achievement bands (once ratified), wait-duration bands, Master vs Waiting-List reconciliation. | Synthetic golden test covering `NA`, `0`, target achievement, and multi-branch alignment. |
-| `PE-03` | Schema-Drift Equipment Fault Extractor & Service Availability UI | Per-sheet semantic header mapper for `DOC-03`, inverted `غير متوقف` boolean normalization, stale-banner detector, downtime calculator, Equipment Inventory reconciliation (`REC-EQ-01` once missing source supplied). | Synthetic multi-sheet schema-drift & polarity-inversion test suite. |
-| `PE-04` | End-to-End Follow-Up & Chronic Recurrence Monitoring | Cross-month recurrence detection linking repeated issues into chronic candidate alerts (human review required), action closure workflow, overdue tracking. | Multi-period synthetic regression test. |
+- Schema `v7` & `T3` restricted equipment vault (`PE-01`), Waiting-List extractor & `REC-WL-01` (`PE-02`), schema-drift Equipment Fault extractor & availability dashboard (`PE-03`), and cross-month chronic recurrence monitoring (`PE-04`).
 
 ---
 
-## Phase F — Institutional Acceptance & Controlled Pilot (`feature/institutional-pilot-acceptance`)
+## Phase F — Institutional Acceptance & Controlled Pilot
 
-| ID | Work Item | Dependency | Acceptance Gate |
-| --- | --- | --- | --- |
-| `PF-01` | Institutional Security & Infrastructure Integration (Track B) | GOTHI IT & InfoSec | OIDC/SSO + MFA, TLS 1.3 reverse proxy, KMS encrypted PG + automated `pgBackRest` backups, external WORM/SIEM audit sink, penetration test. |
-| `PF-02` | Authorized Shadow-Mode Parallel Run (Critical Care First) | Technical Office + Owner | 2–3 consecutive monthly cycles run in parallel with manual Excel/PPTX workflow; 100% verified arithmetic parity on reconciled inputs; documented time & quality measurements. |
-| `PF-03` | Formal Pilot Sign-Off & Production Cutover Governance | Institutional Owner | Written sign-off on KPI dictionary, RBAC matrix, SOPs, DR restore drill, and controlled rollout to authorized users. |
+- Track B security & infrastructure integration (`PF-01`), authorized shadow-mode parallel run (`PF-02`), and formal institutional pilot sign-off (`PF-03`).

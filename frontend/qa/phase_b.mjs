@@ -64,8 +64,8 @@ try {
   await page.waitForSelector('#workspace-nav')
   page.on('console', msg => { if (msg.type() === 'error') results.console_errors.push(msg.text()) })
 
-  // Open Institutional Data Hub
-  await page.click('#workspace-nav button[aria-label="مركز البيانات المؤسسي"]')
+  // Open Institutional Data Hub inside Data Management & Reconciliation
+  await page.click('#workspace-nav button[aria-label="إدارة ومراجعة البيانات"]')
   await page.waitForSelector('.hub-cards')
   await page.waitForTimeout(400)
   await audit(page, 'Data Hub Intake (AR RTL)', '01_DATA_HUB_INTAKE_AR.png')
