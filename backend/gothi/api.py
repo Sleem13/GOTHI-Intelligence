@@ -30,8 +30,10 @@ from .governance_api import Staff, Writer, router
 from .identity import AccessError, Identity
 from .intake import MAX_BYTES, IntakeError, file_too_large
 from .contracts import DEMO_UNITS
-from .db_adapter import storage_error_types
+from .db_adapter import CURRENT_SCHEMA_VERSION, storage_error_types
 from .facility_access import require_units
+from .institutional_api import router as institutional_router
+from .institutional_intake import InstitutionalIntakeError
 from .storage import RunNotFound, SqliteRuns, create_store, local_database_path
 from .workflow import Workflow, demo_workflow, import_workflow
 
@@ -124,7 +126,7 @@ def create_app(db_path: Path | None = None, *, provider: Provider | None = None)
             response = error_response(400, "invalid_host", "Use the local application address.")
         elif request.method not in {"GET", "HEAD", "OPTIONS"} and request.headers.get("origin") not in ORIGINS:
             response = error_response(403, "invalid_origin", "Use the local application to create runs.")
-        elif request.url.path.startswith("/v1/") and request.url.path != "/v1/session/login":
+        elif request.url.path.startswith(("/v1/", "/v2/")) and request.url.path != "/v1/session/login":
             try:
                 request.state.token, request.state.user = await run_in_threadpool(identity.authorize, request)
             except AccessError as exc:
@@ -149,6 +151,20 @@ def create_app(db_path: Path | None = None, *, provider: Provider | None = None)
         def audit_rejection():
             with runs.transaction(write=True) as db:
                 record(db, request.state.user.id, request.state.correlation, "data.validation_rejected",
+                       outcome="rejected", code=exc.code)
+
+        try:
+            await run_in_threadpool(audit_rejection)
+        except db_errors:
+            return error_response(503, "storage_unavailable", "The local run database is unavailable.")
+        return error_response(exc.status, exc.code, str(exc))
+
+    @application.exception_handler(InstitutionalIntakeError)
+    async def institutional_intake_error(request: Request, exc: InstitutionalIntakeError):
+        def audit_rejection():
+            actor = getattr(getattr(request.state, "user", None), "id", None)
+            with runs.transaction(write=True) as db:
+                record(db, actor, request.state.correlation, "institutional.validation_rejected",
                        outcome="rejected", code=exc.code)
 
         try:
@@ -193,10 +209,11 @@ def create_app(db_path: Path | None = None, *, provider: Provider | None = None)
     def ready(response: Response):
         try:
             with runs.transaction() as db:
-                if runs.schema_version(db) == 4:
+                if runs.schema_version(db) == CURRENT_SCHEMA_VERSION:
                     db.execute("SELECT digest FROM approval_seals LIMIT 1").fetchone()
+                    db.execute("SELECT id FROM facilities LIMIT 1").fetchone()
                     response.headers["X-Gothi-Storage-Backend"] = runs.backend_name
-                    return {"status": "ready", "mode": "synthetic_only", "schema": 4}
+                    return {"status": "ready", "mode": "synthetic_only", "schema": CURRENT_SCHEMA_VERSION}
         except db_errors:
             pass
         return error_response(503, "storage_unavailable", "Storage readiness check failed.")
@@ -254,6 +271,7 @@ def create_app(db_path: Path | None = None, *, provider: Provider | None = None)
     application.include_router(command_router(runs))
     application.include_router(router(runs, identity))
     application.include_router(copilot_router(AgentRuntime(runs, provider if provider is not None else configured_provider())))
+    application.include_router(institutional_router)
     return application
 
 

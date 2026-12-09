@@ -13,7 +13,7 @@ from uuid import UUID, uuid4
 from .alerts import detect, load_policy, persist
 from .audit import record
 from .contracts import AuditEvent, Contract, Page, RunDetail, RunSummary
-from .db_adapter import run_visible_sql
+from .db_adapter import CURRENT_SCHEMA_VERSION, RunStore, load_sql_migration, run_visible_sql
 from .facility_access import grant_json, require_run, require_units
 from .migrations import MIGRATION_2, MIGRATION_3, MIGRATION_4
 from .workflow import Workflow
@@ -55,53 +55,22 @@ def local_database_path() -> Path:
     return root / "GOTHI-Intelligence" / "synthetic-runs.sqlite3"
 
 
-class SqliteRuns:
-    backend_name = "sqlite"
+class BaseRunStore:
+    """Shared dialect-agnostic run/evidence repository operations over transaction()."""
 
-    def __init__(self, path: Path):
-        self.path = path
+    backend_name: str = "base"
 
     def close(self) -> None:
         return None
 
-    def schema_version(self, db: sqlite3.Connection) -> int:
-        row = db.execute("PRAGMA user_version").fetchone()
-        return int(row[0]) if row else 0
+    def transaction(self, *, write: bool = False):  # pragma: no cover - implemented by concrete stores
+        raise NotImplementedError
 
-    @contextmanager
-    def transaction(self, *, write: bool = False) -> Iterator[sqlite3.Connection]:
-        with closing(sqlite3.connect(self.path, timeout=5, isolation_level=None)) as connection:
-            connection.execute("PRAGMA foreign_keys = ON")
-            with connection:
-                connection.execute("BEGIN IMMEDIATE" if write else "BEGIN")
-                yield connection
+    def migrate(self) -> None:  # pragma: no cover - implemented by concrete stores
+        raise NotImplementedError
 
-    def migrate(self) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self.transaction(write=True) as connection:
-            version = connection.execute("PRAGMA user_version").fetchone()[0]
-            if version == 0:
-                for statement in MIGRATION_1:
-                    connection.execute(statement)
-                version = 1
-            if version == 1:
-                for statement in MIGRATION_2:
-                    connection.execute(statement)
-                version = 2
-            if version == 2:
-                for statement in MIGRATION_3:
-                    connection.execute(statement)
-                version = 3
-            if version == 3:
-                from .approval_integrity import seal
-                for statement in MIGRATION_4:
-                    connection.execute(statement)
-                for report_id, number, raw in connection.execute(
-                    "SELECT report_id,version,snapshot FROM report_versions WHERE status IN ('APPROVED','SUPERSEDED')"
-                ):
-                    seal(connection, report_id, number, raw, "migration_baseline")
-            elif version != 4:
-                raise RuntimeError("Unsupported local database schema version.")
+    def schema_version(self, db) -> int:  # pragma: no cover - implemented by concrete stores
+        raise NotImplementedError
 
     def create(self, workflow: Workflow, actor: str | None = None, correlation: str | None = None) -> RunDetail:
         if actor is not None:
@@ -191,7 +160,58 @@ class SqliteRuns:
                            total=total, limit=limit, offset=offset)
 
 
-def create_store(db_path: Path | None = None) -> SqliteRuns:
+class SqliteRuns(BaseRunStore):
+    backend_name = "sqlite"
+
+    def __init__(self, path: Path):
+        self.path = path
+
+    def schema_version(self, db: sqlite3.Connection) -> int:
+        row = db.execute("PRAGMA user_version").fetchone()
+        return int(row[0]) if row else 0
+
+    @contextmanager
+    def transaction(self, *, write: bool = False) -> Iterator[sqlite3.Connection]:
+        with closing(sqlite3.connect(self.path, timeout=5, isolation_level=None)) as connection:
+            connection.execute("PRAGMA foreign_keys = ON")
+            with connection:
+                connection.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+                yield connection
+
+    def migrate(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.transaction(write=True) as connection:
+            version = connection.execute("PRAGMA user_version").fetchone()[0]
+            if version == 0:
+                for statement in MIGRATION_1:
+                    connection.execute(statement)
+                version = 1
+            if version == 1:
+                for statement in MIGRATION_2:
+                    connection.execute(statement)
+                version = 2
+            if version == 2:
+                for statement in MIGRATION_3:
+                    connection.execute(statement)
+                version = 3
+            if version == 3:
+                from .approval_integrity import seal
+                for statement in MIGRATION_4:
+                    connection.execute(statement)
+                for report_id, number, raw in connection.execute(
+                    "SELECT report_id,version,snapshot FROM report_versions WHERE status IN ('APPROVED','SUPERSEDED')"
+                ):
+                    seal(connection, report_id, number, raw, "migration_baseline")
+                version = 4
+            if version == 4:
+                for statement in load_sql_migration("sqlite", "v5_foundation.sql"):
+                    connection.execute(statement)
+                version = 5
+            if version != CURRENT_SCHEMA_VERSION:
+                raise RuntimeError("Unsupported local database schema version.")
+
+
+def create_store(db_path: Path | None = None) -> BaseRunStore:
     """Create the configured persistence store (SQLite by default, PostgreSQL when env-configured)."""
     if db_path is not None:
         return SqliteRuns(db_path)

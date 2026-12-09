@@ -3,6 +3,7 @@ import { createDemo, explainError, getRun, listRuns } from './api'
 import type { Run } from './api'
 import { Dashboard } from './Dashboard'
 import { ImportView } from './ImportView'
+import { InstitutionalDataHub } from './InstitutionalDataHub'
 import { QualityView } from './QualityView'
 import { Administration, AlertsView, AuditView, RegistryView } from './Governance'
 import { ExecutiveDashboard, Reporting } from './Reporting'
@@ -61,6 +62,11 @@ const views = {
     label: 'الرئيسية', labelEn: 'Overview', icon: 'overview',
     description: 'مؤشرات الأسرة والإشغال واكتمال البيانات ضمن النطاق المحدد.',
     descriptionEn: 'Core capacity, occupancy, and completeness indicators.',
+  },
+  dataHub: {
+    label: 'مركز البيانات المؤسسي', labelEn: 'Institutional Data Hub', icon: 'import',
+    description: 'تسجيل مصادر الإكسل، فحص القوالب، ربط المنشآت، ومراجعة طابور المطابقة REC-CC-01.',
+    descriptionEn: 'Source registration, template preflight, facility alias mapping, validation, and REC-CC-01 reconciliation.',
   },
   data: {
     label: 'إدارة البيانات', labelEn: 'Data Management', icon: 'storage',
@@ -130,14 +136,14 @@ const staff: Role[] = ['admin', 'analyst', 'reviewer']
 const editors: Role[] = ['admin', 'analyst']
 const access: Record<View, Role[]> = {
   capacity: all, coverage: all, command: all, directory: all, profile: all, map: all, brief: all,
-  overview: all, data: editors, import: editors, quality: staff, registry: all, reports: all,
+  overview: all, dataHub: staff, data: editors, import: editors, quality: staff, registry: all, reports: all,
   queue: ['admin', 'reviewer'], alerts: staff, audit: ['admin'], admin: ['admin'],
   copilot: all, agentControl: staff, about: all,
 }
 const navigationGroups: { label: string; labelEn: string; views: View[] }[] = [
   { label: 'غرفة القيادة', labelEn: 'Command Room', views: ['command', 'capacity', 'directory', 'coverage', 'map', 'brief'] },
   { label: 'مساحة العمل', labelEn: 'Workspace', views: ['overview', 'registry', 'copilot'] },
-  { label: 'البيانات', labelEn: 'Data', views: ['data', 'quality'] },
+  { label: 'البيانات', labelEn: 'Data', views: ['dataHub', 'data', 'quality'] },
   { label: 'التقارير والمتابعة', labelEn: 'Reporting', views: ['reports', 'queue', 'alerts'] },
   { label: 'الذكاء والتحكم', labelEn: 'Governance', views: ['agentControl', 'audit', 'admin', 'about'] },
 ]
@@ -287,6 +293,7 @@ export function Workspace({ session, signOut }: { session: Session; signOut: () 
           ask={c => { navigate('copilot'); setCopilotCtx(c); setPrompt(c.source.startsWith('report:') ? (locale === 'ar' ? 'اعرض حالة التقرير' : 'Show report status') : (locale === 'ar' ? 'ما نسبة الإشغال المرجّح؟' : 'What is the weighted occupancy?')) }}
           report={(report_id, version) => { navigate('reports'); setReportLink({ report_id, version }) }} />}
         {signOutError && <Failure>{signOutError}</Failure>}
+        {view === 'dataHub' && <InstitutionalDataHub role={user.role} />}
         {view === 'data' && <section className="panel detail-panel form-stack"><h2>{t('مجموعات البيانات', 'Datasets')}</h2>
           {history.loading && <Status>{t('جارٍ تحميل المجموعات…', 'Loading datasets…')}</Status>}
           {history.error && <Failure retry={history.retry}>{history.error}</Failure>}

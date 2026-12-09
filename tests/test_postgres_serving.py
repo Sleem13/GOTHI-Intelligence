@@ -323,17 +323,20 @@ def test_postgres_serving_end_to_end_concurrency_rollback_and_migration(tmp_path
     mig_schema = f"gothi_mig_{uuid4().hex[:10]}"
 
     try:
-        # 1. Verify migrations + rollback + re-migrate.
+        # 1. Verify migrations (v1..v5) + rollback (v5->v4->v2) + re-migrate.
         cfg = PostgresConfig(dsn=dsn, schema=schema, pool_min=2, pool_max=10)
         store = PostgresRuns(cfg)
         try:
             store.migrate()
             with store.transaction() as db:
-                assert store.schema_version(db) == 4
+                assert store.schema_version(db) == 5
+                assert db.execute("SELECT COUNT(*) FROM facilities").fetchone()[0] >= 3
+                assert db.execute("SELECT COUNT(*) FROM financial_coverage_categories").fetchone()[0] == 4
+            assert store.rollback_migration(4) == 4
             assert store.rollback_migration(2) == 2
             store.migrate()
             with store.transaction() as db:
-                assert store.schema_version(db) == 4
+                assert store.schema_version(db) == 5
         finally:
             store.close()
 
@@ -354,7 +357,7 @@ def test_postgres_serving_end_to_end_concurrency_rollback_and_migration(tmp_path
             ):
                 ready_resp = admin.get("/ready")
                 ready = check(ready_resp)
-                assert ready == {"status": "ready", "mode": "synthetic_only", "schema": 4}
+                assert ready == {"status": "ready", "mode": "synthetic_only", "schema": 5}
                 assert ready_resp.headers.get("X-Gothi-Storage-Backend") == "postgresql"
 
                 sign_in(admin, "pg-admin", admin_pw)
@@ -373,6 +376,24 @@ def test_postgres_serving_end_to_end_concurrency_rollback_and_migration(tmp_path
                 check(admin.put(f"/v1/copilot/facilities/{rev_user['id']}", json={"facilities": ["DEMO-A", "DEMO-B"]}))
                 sign_in(reviewer, "pg-reviewer", reviewer_pw)
                 check(reviewer.post(report_path + "/review/approve", json={}))
+
+                # 2b. Verify Phase B v5 institutional /v2 registry, alias collision & cross-facility grant on live PostgreSQL.
+                fac_pg = check(admin.post("/v2/facilities", json={
+                    "facility_code": "SYN-PG-NORTH",
+                    "name_ar": "مستشفى الشمال السحابي التجريبي",
+                    "name_en": "Synthetic PG North",
+                    "verification_status": "synthetic_fixture",
+                }), 201)
+                check(admin.post("/v2/facility-aliases", json={
+                    "raw_alias": "الشمال السحابي التجريبي",
+                    "source_family": "master_statistical_workbook",
+                    "facility_id": fac_pg["id"],
+                }), 201)
+                check(admin.post("/v2/periods", json={"period_key": "2026-10"}), 201)
+                # Reviewer has no v2 grant to SYN-PG-NORTH yet -> should see empty /v2/facilities list (fail-closed)
+                assert check(reviewer.get("/v2/facilities"))["items"] == []
+                check(admin.put(f"/v2/grants/{rev_user['id']}", json={"facility_ids": [fac_pg["id"]]}))
+                assert [f["id"] for f in check(reviewer.get("/v2/facilities"))["items"]] == [fac_pg["id"]]
 
                 # 3. Verify concurrent /v1/command/view requests against the single live ASGI server.
                 with app.state.run_store.transaction() as db:

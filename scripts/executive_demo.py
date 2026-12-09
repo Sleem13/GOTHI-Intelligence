@@ -17,6 +17,13 @@ REQUIRED_TABLES = {
         "report_versions", "review_decisions", "alerts", "alert_acknowledgments"},
     3: {"agent_executions", "agent_facility_grants"},
     4: {"approval_seals"},
+    5: {
+        "facilities", "reporting_groups", "reporting_group_members", "facility_aliases",
+        "facility_domain_participation", "departments", "medical_services", "medical_specialties",
+        "financial_coverage_categories", "reporting_periods", "facility_grants_v2",
+        "source_documents", "source_document_versions", "import_batches",
+        "raw_observations", "validated_observations", "reconciliation_issues", "reconciliation_decisions",
+    },
 }
 
 

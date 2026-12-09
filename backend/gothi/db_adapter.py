@@ -4,11 +4,105 @@ from __future__ import annotations
 
 import re
 import sqlite3
-from collections.abc import Iterable, Sequence
-from typing import Any
+from collections.abc import Iterable, Iterator, Sequence
+from contextlib import AbstractContextManager
+from pathlib import Path
+from typing import Any, Literal, Protocol, runtime_checkable
 
 _IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _COL_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$")
+_SQL_DIR = Path(__file__).resolve().parent / "sql"
+CURRENT_SCHEMA_VERSION = 5
+
+
+@runtime_checkable
+class DbConnection(Protocol):
+    def execute(self, sql: str, params: Sequence[Any] = ...) -> Any: ...
+    def executemany(self, sql: str, seq_of_params: Iterable[Sequence[Any]]) -> Any: ...
+
+
+@runtime_checkable
+class RunStore(Protocol):
+    backend_name: str
+
+    def close(self) -> None: ...
+    def schema_version(self, db: Any) -> int: ...
+    def transaction(self, *, write: bool = False) -> AbstractContextManager[Any]: ...
+    def migrate(self) -> None: ...
+    def require_scope(self, actor: str, units: Sequence[str]) -> None: ...
+
+
+def split_sql_statements(sql_text: str) -> tuple[str, ...]:
+    """Split a dialect SQL migration file into executable statements safely."""
+    statements: list[str] = []
+    buf: list[str] = []
+    i = 0
+    n = len(sql_text)
+    in_single = False
+    in_dollar = False
+    in_line_comment = False
+    while i < n:
+        ch = sql_text[i]
+        if in_line_comment:
+            if ch == "\n":
+                in_line_comment = False
+                buf.append(ch)
+            i += 1
+            continue
+        if in_dollar:
+            if sql_text.startswith("$$", i):
+                in_dollar = False
+                buf.append("$$")
+                i += 2
+                continue
+            buf.append(ch)
+            i += 1
+            continue
+        if in_single:
+            buf.append(ch)
+            if ch == "'":
+                if i + 1 < n and sql_text[i + 1] == "'":
+                    buf.append("'")
+                    i += 2
+                    continue
+                in_single = False
+            i += 1
+            continue
+        if ch == "-" and i + 1 < n and sql_text[i + 1] == "-":
+            in_line_comment = True
+            i += 2
+            continue
+        if ch == "'":
+            in_single = True
+            buf.append(ch)
+            i += 1
+            continue
+        if sql_text.startswith("$$", i):
+            in_dollar = True
+            buf.append("$$")
+            i += 2
+            continue
+        if ch == ";":
+            stmt = "".join(buf).strip()
+            if stmt:
+                statements.append(stmt)
+            buf = []
+            i += 1
+            continue
+        buf.append(ch)
+        i += 1
+    tail = "".join(buf).strip()
+    if tail:
+        statements.append(tail)
+    return tuple(statements)
+
+
+def load_sql_migration(dialect: Literal["sqlite", "postgres"], filename: str) -> tuple[str, ...]:
+    """Load and parse an explicit dialect-specific SQL migration file."""
+    path = _SQL_DIR / dialect / filename
+    if not path.is_file():
+        raise FileNotFoundError(f"Missing SQL migration file: {path}")
+    return split_sql_statements(path.read_text(encoding="utf-8"))
 
 
 def storage_error_types() -> tuple[type[BaseException], ...]:

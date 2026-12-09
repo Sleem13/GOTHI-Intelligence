@@ -16,9 +16,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from .db_adapter import PgConnection
+from .db_adapter import CURRENT_SCHEMA_VERSION, PgConnection, load_sql_migration
 from .migrations import MIGRATION_2, MIGRATION_3, MIGRATION_4
-from .storage import MIGRATION_1, SqliteRuns
+from .storage import MIGRATION_1, BaseRunStore
 
 _SCHEMA_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,62}$")
 _MIGRATION_LOCK_KEY = 407120260501  # Advisory transaction lock key for GOTHI schema migrations.
@@ -132,14 +132,13 @@ ROLLBACK_DDL: dict[int, tuple[str, ...]] = {
 }
 
 
-class PostgresRuns(SqliteRuns):
-    """Pooled PostgreSQL serving store implementing the exact SqliteRuns contract."""
+class PostgresRuns(BaseRunStore):
+    """Pooled PostgreSQL serving store implementing the shared RunStore contract."""
 
     backend_name = "postgresql"
 
     def __init__(self, config: PostgresConfig):
         self.config = config
-        self.path = None  # type: ignore[assignment]
         self._lock = threading.Lock()
         self._pool: Any = None
 
@@ -273,20 +272,31 @@ class PostgresRuns(SqliteRuns):
                 db.execute("INSERT INTO schema_migrations(version, applied_at) VALUES(4, ?)", (now_iso,))
                 version = 4
 
-            if version != 4:
+            if version == 4:
+                for ddl in load_sql_migration("postgres", "v5_foundation.sql"):
+                    db.execute(ddl)
+                db.execute("INSERT INTO schema_migrations(version, applied_at) VALUES(5, ?)", (now_iso,))
+                version = 5
+
+            if version != CURRENT_SCHEMA_VERSION:
                 raise RuntimeError(f"Unsupported PostgreSQL database schema version: {version}")
 
     def rollback_migration(self, target_version: int) -> int:
-        """Roll back schema migrations down to target_version (0..4) inside a single transaction."""
-        if not (0 <= target_version <= 4):
-            raise ValueError("target_version must be between 0 and 4.")
+        """Roll back schema migrations down to target_version (0..5) inside a single transaction."""
+        if not (0 <= target_version <= CURRENT_SCHEMA_VERSION):
+            raise ValueError(f"target_version must be between 0 and {CURRENT_SCHEMA_VERSION}.")
         with self.transaction(write=True) as db:
             db.execute("SELECT pg_advisory_xact_lock(?)", (_MIGRATION_LOCK_KEY,))
             current = self.schema_version(db)
             if target_version > current:
                 raise ValueError(f"Cannot roll back from v{current} to higher version v{target_version}.")
             for ver in range(current, target_version, -1):
-                for ddl in ROLLBACK_DDL[ver]:
+                statements = (
+                    load_sql_migration("postgres", "v5_foundation_rollback.sql")
+                    if ver == 5
+                    else ROLLBACK_DDL[ver]
+                )
+                for ddl in statements:
                     db.execute(ddl)
                 db.execute("DELETE FROM schema_migrations WHERE version = ?", (ver,))
             return self.schema_version(db)

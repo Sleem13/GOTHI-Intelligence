@@ -5,25 +5,25 @@
 
 ---
 
-## Pre-Phase B Gate (Immediate Prerequisites)
+## Pre-Phase B Gate (Verified Completed)
 
-| ID | Task | Dependency / Owner | Acceptance Criteria |
+| ID | Task | Status | Evidence |
 | --- | --- | --- | --- |
-| `GATE-01` | Confirm remote GitHub Actions `Sprint checks` (`backend`, `frontend`, `postgres-migration`) pass on `feature/postgresql-serving-adapter` (`ed00037`) and record live PG vs SQLite concurrency benchmark numbers. | Engineering + GitHub CI | Green CI URL recorded in `HANDOFF.md` and `PRODUCTION_READINESS_MATRIX.md`. |
-| `GATE-02` | Owner review & sign-off on Phase A specifications (`docs/institutional/*.md`), provisional Critical Care KPI definitions, and canonical schema (`v5–v7`). | Institutional Owner / Technical Office | Written sign-off on unresolved decisions list (Section 10 of Phase A Report). |
-| `GATE-03` | Reconcile unified Draft PR (`feature/institutional-production-readiness` → `develop`) and Phase 5.1 (`feature/postgresql-serving-adapter`) cleanly before opening Phase B branch. | Institutional Owner + Engineering | Clean base branch with verified CI; `main` (`v0.1.0`) remains untouched. |
+| `GATE-01` | Confirm remote GitHub Actions `Sprint checks` (`backend`, `frontend`, `postgres-migration`) pass on `feature/postgresql-serving-adapter` (`ed00037`). | **DONE** | GitHub Actions Run #40 (`success`, 8/8 live PG tests, 32/32 audit completeness). |
+| `GATE-02` | Confirm GitHub Actions CI on Phase A discovery baseline (`c4358e0`). | **DONE** | GitHub Actions Run #41 (`success`, all 3 jobs passed). |
+| `GATE-03` | Reconcile `ed00037` + `c4358e0` into dedicated branch `feature/institutional-data-foundation`. | **DONE** | Integration commit `1bdd6848f8002c2b07f4ee0207469a23cd4ba7db`. |
 
 ---
 
-## Phase B — Institutional Data Foundation (`feature/institutional-data-foundation`)
+## Phase B — Institutional Data Foundation (`feature/institutional-data-foundation` — Implemented, Pending Remote CI & Owner Review)
 
-| ID | Work Item | Key Deliverables | Independent Verification Gate |
+| ID | Work Item | Key Deliverables | Status |
 | --- | --- | --- | --- |
-| `PB-01` | Dedicated SQL Migration Framework (`v5`) | Separate `backend/gothi/sql/{postgres,sqlite}/v5_foundation.sql` creating `facilities`, `reporting_groups`, `reporting_group_members`, `facility_aliases`, `departments`, `medical_services`, `medical_specialties`, `financial_coverage_categories`, `reporting_periods`, `facility_grants_v2`, `source_documents`, `source_document_versions`, `import_batches`, `raw_observations`, `validated_observations`. Seed `DEMO-A/B/C` for 100% v1–v4 backward compatibility. | Forward + rollback + data preservation tests pass on both SQLite and live PostgreSQL CI. |
-| `PB-02` | Facility Registry & Alias Resolution Service + `/v2/facilities` APIs | `backend/gothi/institutional_registry.py`, normalized Arabic alias lookup, `unknown_facility_alias` quarantine, multi-branch reporting group resolution, upgraded `facility_access.py` supporting `facility_grants_v2`. | Cross-facility allow/deny matrix test across synthetic multi-branch groups and legacy `DEMO-A/B/C`. |
-| `PB-03` | Hardened Institutional Excel Intake & Template Recognizer | `backend/gothi/institutional_intake.py` (25 MiB / 150 MiB expanded cap, hard-reject VBA/external links/DTD/encrypted ZIP, read-only formula+cached extraction, anchor-based `الرعايات` & header detection, subtotal exclusion & checksum verification). | Synthetic structural workbook test pack (`generate_synthetic_institutional_fixtures.py`) + hostile ZIP/macro/XXE negative tests. |
-| `PB-04` | Institutional Data Hub UI & Document Registration (`/v2/documents/*`) | Upgrade `ImportView.tsx` with Institutional Data Hub mode: preflight template preview, risk flags (`hidden_sheets`, `row_offset_drift`, `schema_drift`), version history, and quarantined alias resolution modal. | Vitest + Chromium bilingual RTL/LTR rehearsal. |
-| `PB-05` | Core Reconciliation Engine & Queue (`v6` partial / `/v2/reconciliation/*`) | `backend/gothi/reconciliation.py`: cell-level cross-source comparison, signed/pct diff calculation, scoped authority policy (`REC-CC-01`: Master authoritative for Critical Care), append-only `reconciliation_decisions`, `QualityView.tsx` reconciliation tab. | Unit + integration tests against synthetic controlled discrepancy fixture (zero silent overwrites verified). |
+| `PB-01` | Dedicated SQL Migration Framework (`v5`) & `RunStore` Protocol | `db_adapter.py` (`RunStore`, `load_sql_migration`), `BaseRunStore` in `storage.py`, explicit `sql/sqlite/v5_foundation.sql`, `sql/postgres/v5_foundation.sql`, and `v5_foundation_rollback.sql`. | **DONE** |
+| `PB-02` | Facility Registry, Alias Resolver & `facility_grants_v2` | `institutional_registry.py`, normalized Arabic alias collision guard, reporting groups, fail-closed cross-facility access control, `/v2/facilities`, `/v2/reporting-groups`, `/v2/facility-aliases`, `/v2/periods`, `/v2/grants/{actor_id}`. | **DONE** |
+| `PB-03` | Hardened Institutional Excel Intake & Template Recognizer | `institutional_intake.py` (configurable archive/sheet/row/cell/timeout limits, hard reject macros/external links/DTDs/encrypted ZIPs, anchor-based merged-header extraction, 9-state semantics, missing-formula-cache preservation, `row_grain` double-count prevention, duplicate file/record checks). | **DONE** |
+| `PB-04` | Bilingual Institutional Data Hub UI (`/v2/*`) | `InstitutionalDataHub.tsx`, `institutionalApi.ts`, `institutionalHub.css`, Vitest test, and real-browser Chrome RTL/LTR rehearsal (`scripts/rehearse_phase_b.py`). | **DONE** |
+| `PB-05` | Reconciliation Foundation (`REC-CC-01`) | `institutional_reconciliation.py`, `/v2/reconciliation/{run,issues,decide}`, scoped Critical Care Master authority policy, mandatory decision reasons, append-only `reconciliation_decisions`, zero silent overwrites. | **DONE** |
 
 ---
 

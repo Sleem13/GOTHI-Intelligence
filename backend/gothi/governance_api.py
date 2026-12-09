@@ -77,7 +77,7 @@ def router(store: SqliteRuns, identity: Identity) -> APIRouter:
     def login(request: Request, response: Response, credentials: Annotated[Credentials, Depends(bounded_credentials)]) -> Session:
         token, session = identity.login(credentials, request.state.correlation, request.cookies.get(COOKIE, ""))
         response.set_cookie(COOKIE, token, max_age=SESSION_SECONDS, httponly=True, samesite="strict",
-                            secure=request.url.scheme == "https", path="/v1")
+                            secure=request.url.scheme == "https", path="/")
         return session
 
     @routes.get("/session")
@@ -87,7 +87,7 @@ def router(store: SqliteRuns, identity: Identity) -> APIRouter:
     @routes.post("/session/logout", status_code=204)
     def logout(request: Request, response: Response, user: Member) -> None:
         identity.logout(request.state.token, user, request.state.correlation)
-        response.delete_cookie(COOKIE, path="/v1", secure=request.url.scheme == "https",
+        response.delete_cookie(COOKIE, path="/", secure=request.url.scheme == "https",
                                httponly=True, samesite="strict")
 
     @routes.get("/governance/users")

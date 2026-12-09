@@ -1,0 +1,30 @@
+-- Explicit staging rollback DDL for Migration v5 -> v4 (PostgreSQL)
+
+DROP INDEX IF EXISTS idx_recon_decisions_issue;
+DROP TABLE IF EXISTS reconciliation_decisions;
+DROP INDEX IF EXISTS idx_recon_period_status;
+DROP TABLE IF EXISTS reconciliation_issues;
+DROP INDEX IF EXISTS idx_val_obs_reconcile;
+DROP INDEX IF EXISTS idx_val_obs_batch;
+DROP TABLE IF EXISTS validated_observations;
+DROP INDEX IF EXISTS idx_raw_obs_lookup;
+DROP INDEX IF EXISTS idx_raw_obs_batch;
+DROP TABLE IF EXISTS raw_observations;
+DROP INDEX IF EXISTS idx_import_batches_version;
+DROP TABLE IF EXISTS import_batches;
+DROP INDEX IF EXISTS idx_source_versions_sha;
+DROP TABLE IF EXISTS source_document_versions;
+DROP TABLE IF EXISTS source_documents;
+DROP INDEX IF EXISTS idx_facility_grants_v2_actor;
+DROP TABLE IF EXISTS facility_grants_v2;
+DROP TABLE IF EXISTS reporting_periods;
+DROP TABLE IF EXISTS financial_coverage_categories;
+DROP TABLE IF EXISTS medical_specialties;
+DROP TABLE IF EXISTS medical_services;
+DROP TABLE IF EXISTS departments;
+DROP TABLE IF EXISTS facility_domain_participation;
+DROP INDEX IF EXISTS uq_facility_aliases_active;
+DROP TABLE IF EXISTS facility_aliases;
+DROP TABLE IF EXISTS reporting_group_members;
+DROP TABLE IF EXISTS reporting_groups;
+DROP TABLE IF EXISTS facilities;

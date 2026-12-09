@@ -1,7 +1,7 @@
 # Canonical Institutional Data Model & Migration Architecture
 
-**Phase:** A — Institutional Discovery & Architecture  
-**Status:** **DESIGN CHECKPOINT — NO IRREVERSIBLE MIGRATIONS EXECUTED IN PHASE A.**  
+**Phase:** A → B (`v5` Foundation Implemented on `feature/institutional-data-foundation`; `v6`–`v7` Pending Owner Sign-Off & Subsequent Phases)  
+**Status:** **Migration `v5` (18 institutional foundation & REC-CC-01 tables) implemented via explicit dialect-specific SQL files (`backend/gothi/sql/sqlite/v5_foundation.sql`, `backend/gothi/sql/postgres/v5_foundation.sql`, `v5_foundation_rollback.sql`); `v6`–`v7` intentionally deferred per incremental phase gating.**  
 **Database Target:** PostgreSQL 16+ primary institutional serving store (building on `backend/gothi/postgres_store.py` once Phase 5.1 CI is verified) with SQLite 3.45+ parity for local development and fast CI tests.
 
 ---
