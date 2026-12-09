@@ -1,9 +1,12 @@
 # GOTHI Intelligence — Agent Continuation & Handoff Guide
 
-**Last Updated:** 2026-12-07
-**Phase 4.1–4.2 Release Candidate Branch:** `feature/institutional-production-readiness` (`6f109cb`, pushed to `origin`; CI Run #36 `success` on `8fcd5f7`)
-**Active Phase 5.1 Branch:** `feature/postgresql-serving-adapter` (derived from `6f109cb`)
-**Active Worktree Path:** `C:\Users\RA\.gemini\antigravity\scratch\GOTHI-Intelligence`
+**Last Updated:** 2026-12-10
+**Active Phase B Foundation Branch:** `feature/institutional-data-foundation` (reconciled integration of `feature/postgresql-serving-adapter` `ed00037` + `feature/institutional-phase-a-discovery` `c4358e0`)
+**Active Phase B Worktree Path:** `C:\Users\RA\.gemini\antigravity\scratch\GOTHI-Intelligence-phase-b`
+**Verified Upstream Feature Branches (Preserved Untouched):**
+- `feature/institutional-production-readiness` (`6f109cb`, CI Run #36 `success` on `8fcd5f7`)
+- `feature/postgresql-serving-adapter` (`ed00037`, CI Run #40 `success`, 8/8 live PG tests PASS, at `C:\Users\RA\.gemini\antigravity\scratch\GOTHI-Intelligence`)
+- `feature/institutional-phase-a-discovery` (`c4358e0`, CI Run #41 `success`, at `C:\Users\RA\.gemini\antigravity\scratch\GOTHI-Intelligence-phase-a`)
 **Primary Checkout (Untouched):** `C:\Users\RA\OneDrive\Documents\GitHub\GOTHI-Intelligence` (on `codex/readme-executive-guide` with prior uncommitted WIP preserved)
 **Base Integration Commit:** `c15542fb2aa36dcda644b7eb5cc66c5f399260e4` (local merge of `develop` + Draft PRs #7, #8, #9)
 **Stable Production Tag (Preserved):** `v0.1.0` (`b4ef947e982af67cc7e71cf40f6c24ae1e7325c6` on `main`)
@@ -111,7 +114,9 @@ All 11 gates were executed sequentially in one uninterrupted run (`scripts/run_p
 - `4b65ef1` (`feature/institutional-production-readiness`): Phase 3 executive analytics, interactive charts, bilingual Studio exporters, initial i18n.
 - `5f44d62` (`feature/institutional-production-readiness`): Phase 4 full bilingual UI localization, Arabic PNG shaper, real-browser QA, WCAG/visual remediations.
 - `8fcd5f7` (`origin/feature/institutional-production-readiness`): Phase 4.1 release candidate assurance, `-12.35` shaping fix, synthetic scale benchmark, 11-gate sequential regression, SHA-256 manifest, and multi-agent GitHub handoff. **Independently confirmed GitHub Actions `Sprint checks` Run #36: `success` (https://github.com/Sleem13/GOTHI-Intelligence/actions/runs/47883924230).**
-- Phase 4.2 (`PR_INTEGRATION_TRACEABILITY_MATRIX.md`): Confirmed PRs #7, #8, #9 are direct Git ancestors of `8fcd5f7` and documented full capability traceability + unified Draft PR description.
+- Phase 4.2 (`PR_INTEGRATION_TRACEABILITY_MATRIX.md`, `6f109cb`): Confirmed PRs #7, #8, #9 are direct Git ancestors of `8fcd5f7` and documented full capability traceability + unified Draft PR description.
+- Phase 5.1 (`origin/feature/postgresql-serving-adapter`, `ed00037`): Dual-backend SQLite/PostgreSQL serving persistence (`db_adapter.py`, `postgres_store.py`). CI Run #38 (`a432994`) & Run #39 (`0bc5862`) remediated locally; live PostgreSQL CI verification on `ed00037` remains **pending confirmation**. Preserved untouched.
+- Phase A (`feature/institutional-phase-a-discovery`, branched from `6f109cb`): Completed sanitized read-only structural discovery of all 8 authorized institutional source categories, authored all 14 specifications under `docs/institutional/`, added `scripts/discover_institutional_sources.py`, `scripts/generate_synthetic_institutional_fixtures.py`, `tests/fixtures/institutional_critical_care_synthetic.json`, and `tests/test_institutional_discovery.py`, and hardened `.gitignore`. Zero irreversible schema migrations executed.
 
 ---
 
@@ -123,5 +128,6 @@ All 11 gates were executed sequentially in one uninterrupted run (`scripts/run_p
    git status
    git worktree list --porcelain
    ```
-2. **Verify Draft PR & GitHub Actions CI** on `feature/institutional-production-readiness` → `develop` (never merge into `develop` or `main` without explicit owner sign-off).
-3. **Track open engineering & institutional work via GitHub Issues** (PostgreSQL serving adapter, IdP/SSO, WORM/SIEM audit sink, desktop Office visual checklist, worktree WIP reconciliation).
+2. **Confirm Phase 5.1 Remote CI Gate (`ed00037`):** Verify GitHub Actions `postgres-migration` job passes on `feature/postgresql-serving-adapter` before merging or layering Phase B database migrations.
+3. **Owner Review of Phase A Checkpoint (`feature/institutional-phase-a-discovery`):** Obtain written sign-off on `docs/institutional/*.md`, provisional Critical Care KPI definitions (`KPI_DICTIONARY.md`), and unresolved institutional decisions before starting Phase B (`v5` additive migrations, Facility Registry, Institutional Data Hub, Reconciliation Engine) and Phase C (Critical Care Vertical Slice).
+4. **Preserve Protected Branches & Worktrees:** Never merge into `develop` or `main` without explicit owner sign-off; preserve `codex/readme-executive-guide` and `.codex/worktrees/*` WIP intact.

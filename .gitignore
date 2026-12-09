@@ -19,6 +19,8 @@ htmlcov/
 *.log
 uploads/
 data/private/
+data/real_unorganized_data/
+data/institutional/
 reports/generated/
 *.xlsx
 *.xls
@@ -26,6 +28,10 @@ reports/generated/
 *.xlsm
 *.pdf
 *.docx
+*.doc
+*.ppt
+*.pptx
+!docs/demo/ACCEPTANCE/**/*.pptx
 # Never commit ad hoc data extracts or internal archives.
 *.csv
 *.tsv
