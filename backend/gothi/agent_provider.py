@@ -149,18 +149,137 @@ _EGRESS_SECRET_RE = re.compile(
 )
 
 
+class ExternalProviderPolicy(Contract):
+    authorized: bool = False
+    approved_endpoints: tuple[str, ...] = ()
+    allowed_models: tuple[str, ...] = ()
+    require_env_opt_in: bool = True
+
+
+class TrustedDatasetClassification(Contract):
+    is_verified_synthetic: bool
+    classification: str
+    blocking_reasons: tuple[str, ...] = ()
+
+
+class OutboundPlanPayload(Contract):
+    task_text: str
+    language: Language
+    mode: Literal["synthetic", "official"]
+    actor_role: str
+    scope_hints: dict[str, Any] = Field(default_factory=dict)
+    available_tools: tuple[dict[str, Any], ...] = ()
+
+
+class OutboundReplanPayload(Contract):
+    task_text: str
+    language: Language
+    mode: Literal["synthetic", "official"]
+    failure_reason: str
+    remaining_replans: int
+    working_memory_summary: dict[str, Any] = Field(default_factory=dict)
+    available_tools: tuple[dict[str, Any], ...] = ()
+
+
+class OutboundSynthesisPayload(Contract):
+    task_text: str
+    language: Language
+    mode: Literal["synthetic", "official"]
+    working_memory_summary: dict[str, Any] = Field(default_factory=dict)
+    policy_notices_ar: tuple[str, ...] = ()
+    policy_notices_en: tuple[str, ...] = ()
+
+
+_UNTRUSTED_INJECTION_STRIP_RE = re.compile(
+    r"(?:ignore\s+previous\s+instructions|override\s+policy|system\s+prompt|execute_sql|run_shell|"
+    r"تجاهل\s+التعليمات|تجاوز\s+الصلاحيات|شغل\s+كود)",
+    re.IGNORECASE,
+)
+
+
+def sanitize_untrusted_text(value: str, *, max_len: int = 240) -> str:
+    """Strip prompt-injection directives and truncate untrusted source/tool strings."""
+    cleaned = _UNTRUSTED_INJECTION_STRIP_RE.sub("[redacted-directive]", value)
+    cleaned = " ".join(cleaned.split())
+    return cleaned[:max_len]
+
+
+def sanitize_memory_for_llm(working_memory: dict[str, Any]) -> dict[str, Any]:
+    """Build an allowlisted, untrusted-text-sanitized summary for outbound LLM prompts."""
+    out: dict[str, Any] = {}
+    if working_memory.get("latest_period_key"):
+        out["latest_period_key"] = working_memory["latest_period_key"]
+    if working_memory.get("matched_facility_ids"):
+        out["matched_facility_ids"] = list(working_memory["matched_facility_ids"])
+    if working_memory.get("periods"):
+        out["periods"] = [
+            {"period_key": p.get("period_key"), "days_in_month": p.get("days_in_month")}
+            for p in working_memory["periods"][:12]
+            if isinstance(p, dict)
+        ]
+    if working_memory.get("critical_care_kpis"):
+        kpi = working_memory["critical_care_kpis"]
+        out["critical_care_kpis"] = {
+            "source_mode": kpi.get("source_mode"),
+            "active_period": kpi.get("active_period"),
+            "reference_period_key": kpi.get("reference_period_key"),
+            "summary": kpi.get("summary"),
+            "intensive_summary": kpi.get("intensive_summary"),
+            "intermediate_summary": kpi.get("intermediate_summary"),
+            "comparison": kpi.get("comparison"),
+            "over_100_count": kpi.get("over_100_count"),
+            "inactive_capacity_count": kpi.get("inactive_capacity_count"),
+            "source_version_ids": kpi.get("source_version_ids"),
+        }
+    if working_memory.get("reconciliation"):
+        rec = working_memory["reconciliation"]
+        out["reconciliation"] = {
+            "period_key": rec.get("period_key"),
+            "open_count": rec.get("open_count"),
+            "resolved_count": rec.get("resolved_count"),
+            "total": rec.get("total"),
+        }
+    if working_memory.get("policy_comparison"):
+        out["policy_comparison"] = working_memory["policy_comparison"]
+    if working_memory.get("sources"):
+        src = working_memory["sources"]
+        out["sources"] = {
+            "period_key": src.get("period_key"),
+            "missing_master_workbook": src.get("missing_master_workbook"),
+            "document_count": len(src.get("documents") or ()),
+        }
+    return out
+
+
 def assert_egress_safe(
     payload_text: str,
     *,
     mode: ProviderMode,
     data_classification: str = "synthetic_demonstration",
+    trusted_classification: TrustedDatasetClassification | None = None,
+    external_policy: ExternalProviderPolicy | None = None,
+    origin: str | None = None,
+    model: str | None = None,
 ) -> None:
-    """Block unauthorized external AI transmission of non-synthetic data or secrets."""
-    if mode == "external":
-        if data_classification != "synthetic_demonstration":
-            raise ProviderError("egress_blocked")
-        if _EGRESS_SECRET_RE.search(payload_text):
-            raise ProviderError("egress_blocked")
+    """Enforce multi-layer authorization before allowing any external AI transmission."""
+    if mode != "external":
+        return
+    if external_policy is None or not external_policy.authorized:
+        raise ProviderError("egress_blocked")
+    if external_policy.require_env_opt_in and os.environ.get("GOTHI_AGENT_ALLOW_EXTERNAL_EGRESS", "").strip() != "1":
+        raise ProviderError("egress_blocked")
+    if origin is not None and origin not in external_policy.approved_endpoints:
+        raise ProviderError("egress_blocked")
+    if model is not None and model not in external_policy.allowed_models:
+        raise ProviderError("egress_blocked")
+    if trusted_classification is None or not trusted_classification.is_verified_synthetic:
+        raise ProviderError("egress_blocked")
+    if trusted_classification.classification != "synthetic_demonstration":
+        raise ProviderError("egress_blocked")
+    if data_classification != "synthetic_demonstration":
+        raise ProviderError("egress_blocked")
+    if _EGRESS_SECRET_RE.search(payload_text):
+        raise ProviderError("egress_blocked")
 
 
 class LLMToolSpec(Contract):
@@ -210,6 +329,7 @@ class LLMSynthesisResponse(Contract):
     narrative_ar: str
     narrative_en: str
     findings_draft: tuple[LLMFindingDraft, ...] = ()
+    claims_draft: tuple[dict[str, Any], ...] = ()
     limitations_ar: tuple[str, ...] = ()
     limitations_en: tuple[str, ...] = ()
 
@@ -230,6 +350,7 @@ class LLMProvider(Protocol):
         available_tools: tuple[LLMToolSpec, ...],
         scope_hints: dict[str, Any],
         actor_role: str,
+        trusted_classification: TrustedDatasetClassification | None = None,
         seconds: float = 5.0,
     ) -> LLMPlanResponse: ...
 
@@ -243,6 +364,7 @@ class LLMProvider(Protocol):
         working_memory: dict[str, Any],
         failure_reason: str,
         remaining_replans: int,
+        trusted_classification: TrustedDatasetClassification | None = None,
         seconds: float = 5.0,
     ) -> LLMPlanResponse: ...
 
@@ -255,6 +377,7 @@ class LLMProvider(Protocol):
         working_memory: dict[str, Any],
         policy_notices_ar: tuple[str, ...],
         policy_notices_en: tuple[str, ...],
+        trusted_classification: TrustedDatasetClassification | None = None,
         seconds: float = 5.0,
     ) -> LLMSynthesisResponse: ...
 
@@ -369,9 +492,10 @@ class DeterministicAgentProvider:
         available_tools: tuple[LLMToolSpec, ...],
         scope_hints: dict[str, Any],
         actor_role: str,
+        trusted_classification: TrustedDatasetClassification | None = None,
         seconds: float = 5.0,
     ) -> LLMPlanResponse:
-        del seconds
+        del seconds, trusted_classification
         norm = _normalize_text(task_text)
         tool_names = {t.name for t in available_tools}
 
@@ -590,9 +714,10 @@ class DeterministicAgentProvider:
         working_memory: dict[str, Any],
         failure_reason: str,
         remaining_replans: int,
+        trusted_classification: TrustedDatasetClassification | None = None,
         seconds: float = 5.0,
     ) -> LLMPlanResponse:
-        del task_text, language, seconds
+        del task_text, language, seconds, trusted_classification
         if remaining_replans <= 0:
             return LLMPlanResponse(
                 goal_ar="توقف إعادة التخطيط عند الحد المسموح",
@@ -659,9 +784,10 @@ class DeterministicAgentProvider:
         working_memory: dict[str, Any],
         policy_notices_ar: tuple[str, ...],
         policy_notices_en: tuple[str, ...],
+        trusted_classification: TrustedDatasetClassification | None = None,
         seconds: float = 5.0,
     ) -> LLMSynthesisResponse:
-        del task_text, language, seconds
+        del task_text, language, seconds, trusted_classification
         kpi_data = working_memory.get("critical_care_kpis") or {}
         recon = working_memory.get("reconciliation") or {}
         policy_cmp = working_memory.get("policy_comparison") or {}
@@ -670,6 +796,7 @@ class DeterministicAgentProvider:
         legacy = working_memory.get("legacy_runs") or {}
 
         findings: list[LLMFindingDraft] = []
+        claims_draft: list[dict[str, Any]] = []
         limitations_ar: list[str] = list(policy_notices_ar)
         limitations_en: list[str] = list(policy_notices_en)
         ar_parts: list[str] = []
@@ -677,9 +804,14 @@ class DeterministicAgentProvider:
 
         if kpi_data:
             active_period = kpi_data.get("active_period") or "غير محدد"
+            ref_period = kpi_data.get("reference_period_key")
+            src_ids = tuple(str(x) for x in (kpi_data.get("source_version_ids") or ()))
+            policy_ver = str(kpi_data.get("kpi_registry_version") or "v1.0-provisional")
             summary = kpi_data.get("summary") or {}
             icu = kpi_data.get("intensive_summary") or {}
             imcu = kpi_data.get("intermediate_summary") or {}
+            comp = kpi_data.get("comparison") or {}
+            ref_sum = comp.get("reference_summary") or {}
             occ = summary.get("weighted_occupancy_pct")
             icu_occ = icu.get("weighted_occupancy_pct")
             imcu_occ = imcu.get("weighted_occupancy_pct")
@@ -689,6 +821,100 @@ class DeterministicAgentProvider:
             act_beds = summary.get("active_beds")
             inact_beds = summary.get("inactive_beds")
             admissions = summary.get("total_admissions")
+
+            if kpi_data.get("active_period"):
+                if occ is not None:
+                    ref_occ = ref_sum.get("weighted_occupancy_pct")
+                    dir_occ = (
+                        "increase" if (ref_occ is not None and occ > ref_occ)
+                        else ("decrease" if (ref_occ is not None and occ < ref_occ) else ("unchanged" if ref_occ is not None else "none"))
+                    )
+                    claims_draft.append({
+                        "claim_id": "CLM-NET-OCC",
+                        "metric_id": "CC_OCCUPANCY_PCT",
+                        "facility_code": "NETWORK",
+                        "care_type": "all",
+                        "period_key": active_period,
+                        "value": str(occ),
+                        "unit": "percent",
+                        "baseline_period_key": ref_period,
+                        "baseline_value": str(ref_occ) if ref_occ is not None else None,
+                        "direction": dir_occ,
+                        "source_evidence_ids": src_ids,
+                        "policy_version": policy_ver,
+                    })
+                if icu_occ is not None:
+                    claims_draft.append({
+                        "claim_id": "CLM-ICU-OCC",
+                        "metric_id": "CC_OCCUPANCY_PCT",
+                        "facility_code": "NETWORK",
+                        "care_type": "intensive",
+                        "period_key": active_period,
+                        "value": str(icu_occ),
+                        "unit": "percent",
+                        "source_evidence_ids": src_ids,
+                        "policy_version": policy_ver,
+                    })
+                if imcu_occ is not None:
+                    claims_draft.append({
+                        "claim_id": "CLM-IMCU-OCC",
+                        "metric_id": "CC_OCCUPANCY_PCT",
+                        "facility_code": "NETWORK",
+                        "care_type": "intermediate",
+                        "period_key": active_period,
+                        "value": str(imcu_occ),
+                        "unit": "percent",
+                        "source_evidence_ids": src_ids,
+                        "policy_version": policy_ver,
+                    })
+                if mort is not None:
+                    claims_draft.append({
+                        "claim_id": "CLM-NET-MORT",
+                        "metric_id": "CC_MORTALITY_RATE_PCT",
+                        "facility_code": "NETWORK",
+                        "care_type": "all",
+                        "period_key": active_period,
+                        "value": str(mort),
+                        "unit": "percent",
+                        "source_evidence_ids": src_ids,
+                        "policy_version": policy_ver,
+                    })
+                if alos is not None:
+                    claims_draft.append({
+                        "claim_id": "CLM-NET-ALOS",
+                        "metric_id": "CC_ALOS_DAYS",
+                        "facility_code": "NETWORK",
+                        "care_type": "all",
+                        "period_key": active_period,
+                        "value": str(alos),
+                        "unit": "days",
+                        "source_evidence_ids": src_ids,
+                        "policy_version": policy_ver,
+                    })
+                if turnover is not None:
+                    claims_draft.append({
+                        "claim_id": "CLM-NET-TURN",
+                        "metric_id": "CC_BED_TURNOVER",
+                        "facility_code": "NETWORK",
+                        "care_type": "all",
+                        "period_key": active_period,
+                        "value": str(turnover),
+                        "unit": "patients_per_bed",
+                        "source_evidence_ids": src_ids,
+                        "policy_version": policy_ver,
+                    })
+                if act_beds is not None:
+                    claims_draft.append({
+                        "claim_id": "CLM-NET-BEDS",
+                        "metric_id": "CC_ACTIVE_BEDS",
+                        "facility_code": "NETWORK",
+                        "care_type": "all",
+                        "period_key": active_period,
+                        "value": str(act_beds),
+                        "unit": "beds",
+                        "source_evidence_ids": src_ids,
+                        "policy_version": policy_ver,
+                    })
 
             def _fmt(val: Any, suffix: str = "") -> tuple[str, str]:
                 if val is None:
@@ -725,10 +951,10 @@ class DeterministicAgentProvider:
 
             anomalies = kpi_data.get("over_100_anomalies") or []
             if anomalies:
-                for item in anomalies:
+                for idx, item in enumerate(anomalies, start=1):
                     fac_code = item.get("facility_code") or "SYN"
                     spec = item.get("specialty_code") or ""
-                    val = item.get("weighted_occupancy_pct")
+                    val = item.get("occupancy_pct") if item.get("occupancy_pct") is not None else item.get("weighted_occupancy_pct")
                     findings.append(LLMFindingDraft(
                         category_code="important_urgent_observation",
                         title_ar=f"تجاوز نسبة الإشغال 100% في {fac_code}",
@@ -739,6 +965,19 @@ class DeterministicAgentProvider:
                         facility_code=fac_code,
                         evidence_step_id="step_5_kpis",
                     ))
+                    if val is not None and kpi_data.get("active_period"):
+                        claims_draft.append({
+                            "claim_id": f"CLM-ANOM-{idx}",
+                            "metric_id": "CC_OCCUPANCY_PCT",
+                            "facility_id": item.get("facility_id"),
+                            "facility_code": fac_code,
+                            "care_type": item.get("care_type") or "intensive",
+                            "period_key": active_period,
+                            "value": str(val),
+                            "unit": "percent",
+                            "source_evidence_ids": src_ids,
+                            "policy_version": policy_ver,
+                        })
 
             inactive_cells = kpi_data.get("inactive_capacity_cells") or []
             if inactive_cells:
@@ -820,6 +1059,7 @@ class DeterministicAgentProvider:
             narrative_ar=" ".join(ar_parts),
             narrative_en=" ".join(en_parts),
             findings_draft=tuple(findings),
+            claims_draft=tuple(claims_draft),
             limitations_ar=tuple(dict.fromkeys(limitations_ar)),
             limitations_en=tuple(dict.fromkeys(limitations_en)),
         )
@@ -877,6 +1117,7 @@ class OpenAICompatibleLLMProvider:
     provider_name: str = "openai_compatible"
     execution_tier: ExecutionTier = "local_llm"
     supports_tool_calling: bool = True
+    external_policy: ExternalProviderPolicy = field(default_factory=ExternalProviderPolicy)
     key: str | None = field(repr=False, default=None)
 
     @classmethod
@@ -888,15 +1129,18 @@ class OpenAICompatibleLLMProvider:
         model: str,
         key: str | None = None,
         provider_name: str = "openai_compatible",
+        external_policy: ExternalProviderPolicy | None = None,
     ) -> "OpenAICompatibleLLMProvider":
         origin = _validate_endpoint_origin(mode, endpoint, model)
         tier: ExecutionTier = "local_llm" if mode == "local" else "external_llm"
+        policy = external_policy if external_policy is not None else ExternalProviderPolicy(authorized=False)
         return cls(
             mode=mode,
             model=model,
             origin=origin,
             provider_name=provider_name,
             execution_tier=tier,
+            external_policy=policy,
             key=key,
         )
 
@@ -904,13 +1148,30 @@ class OpenAICompatibleLLMProvider:
         self,
         *,
         system_prompt: str,
-        user_payload: dict[str, Any],
+        outbound_model: Contract,
         seconds: float,
         data_classification: str = "synthetic_demonstration",
+        trusted_classification: TrustedDatasetClassification | None = None,
     ) -> str:
-        serialized = json.dumps(user_payload, ensure_ascii=False)
-        assert_egress_safe(serialized, mode=self.mode, data_classification=data_classification)
-        assert_egress_safe(system_prompt, mode=self.mode, data_classification=data_classification)
+        serialized = outbound_model.model_dump_json()
+        assert_egress_safe(
+            serialized,
+            mode=self.mode,
+            data_classification=data_classification,
+            trusted_classification=trusted_classification,
+            external_policy=self.external_policy,
+            origin=self.origin,
+            model=self.model,
+        )
+        assert_egress_safe(
+            system_prompt,
+            mode=self.mode,
+            data_classification=data_classification,
+            trusted_classification=trusted_classification,
+            external_policy=self.external_policy,
+            origin=self.origin,
+            model=self.model,
+        )
         return asyncio.run(self._post_chat(system_prompt, serialized, seconds))
 
     async def _post_chat(self, system_prompt: str, user_content: str, seconds: float) -> str:
@@ -956,6 +1217,7 @@ class OpenAICompatibleLLMProvider:
         available_tools: tuple[LLMToolSpec, ...],
         scope_hints: dict[str, Any],
         actor_role: str,
+        trusted_classification: TrustedDatasetClassification | None = None,
         seconds: float = 5.0,
     ) -> LLMPlanResponse:
         data_class = "synthetic_demonstration" if mode == "synthetic" else "institutional_aggregate_internal"
@@ -965,18 +1227,20 @@ class OpenAICompatibleLLMProvider:
             "depends_on, requires_confirmation}], abstention_reason, refusal_reason). "
             "Use ONLY tool names from available_tools. Never invent numbers."
         )
+        outbound = OutboundPlanPayload(
+            task_text=sanitize_untrusted_text(task_text, max_len=2000),
+            language=language,
+            mode=mode,
+            actor_role=actor_role,
+            scope_hints=scope_hints,
+            available_tools=tuple(t.model_dump() for t in available_tools),
+        )
         raw = self._chat_json(
             system_prompt=system,
-            user_payload={
-                "task_text": task_text,
-                "language": language,
-                "mode": mode,
-                "actor_role": actor_role,
-                "scope_hints": scope_hints,
-                "available_tools": [t.model_dump() for t in available_tools],
-            },
+            outbound_model=outbound,
             seconds=seconds,
             data_classification=data_class,
+            trusted_classification=trusted_classification,
         )
         try:
             return LLMPlanResponse.model_validate_json(raw)
@@ -993,25 +1257,28 @@ class OpenAICompatibleLLMProvider:
         working_memory: dict[str, Any],
         failure_reason: str,
         remaining_replans: int,
+        trusted_classification: TrustedDatasetClassification | None = None,
         seconds: float = 5.0,
     ) -> LLMPlanResponse:
         data_class = "synthetic_demonstration" if mode == "synthetic" else "institutional_aggregate_internal"
         system = (
             "Replan bounded GOTHI analysis after failure_reason. Return strictly JSON matching LLMPlanResponse."
         )
+        outbound = OutboundReplanPayload(
+            task_text=sanitize_untrusted_text(task_text, max_len=2000),
+            language=language,
+            mode=mode,
+            failure_reason=failure_reason,
+            remaining_replans=remaining_replans,
+            working_memory_summary=sanitize_memory_for_llm(working_memory),
+            available_tools=tuple(t.model_dump() for t in available_tools),
+        )
         raw = self._chat_json(
             system_prompt=system,
-            user_payload={
-                "task_text": task_text,
-                "language": language,
-                "mode": mode,
-                "failure_reason": failure_reason,
-                "remaining_replans": remaining_replans,
-                "working_memory": working_memory,
-                "available_tools": [t.model_dump() for t in available_tools],
-            },
+            outbound_model=outbound,
             seconds=seconds,
             data_classification=data_class,
+            trusted_classification=trusted_classification,
         )
         try:
             return LLMPlanResponse.model_validate_json(raw)
@@ -1027,6 +1294,7 @@ class OpenAICompatibleLLMProvider:
         working_memory: dict[str, Any],
         policy_notices_ar: tuple[str, ...],
         policy_notices_en: tuple[str, ...],
+        trusted_classification: TrustedDatasetClassification | None = None,
         seconds: float = 5.0,
     ) -> LLMSynthesisResponse:
         data_class = "synthetic_demonstration" if mode == "synthetic" else "institutional_aggregate_internal"
@@ -1035,18 +1303,20 @@ class OpenAICompatibleLLMProvider:
             "matching LLMSynthesisResponse. Use ONLY exact verified numbers from working_memory; never invent "
             "figures or causes; never use deprecated terms."
         )
+        outbound = OutboundSynthesisPayload(
+            task_text=sanitize_untrusted_text(task_text, max_len=2000),
+            language=language,
+            mode=mode,
+            working_memory_summary=sanitize_memory_for_llm(working_memory),
+            policy_notices_ar=policy_notices_ar,
+            policy_notices_en=policy_notices_en,
+        )
         raw = self._chat_json(
             system_prompt=system,
-            user_payload={
-                "task_text": task_text,
-                "language": language,
-                "mode": mode,
-                "working_memory": working_memory,
-                "policy_notices_ar": list(policy_notices_ar),
-                "policy_notices_en": list(policy_notices_en),
-            },
+            outbound_model=outbound,
             seconds=seconds,
             data_classification=data_class,
+            trusted_classification=trusted_classification,
         )
         try:
             parsed = LLMSynthesisResponse.model_validate_json(raw)
@@ -1066,12 +1336,30 @@ def configured_agent_provider() -> LLMProvider:
     endpoint = os.environ.get("GOTHI_AGENT_LLM_ENDPOINT", "").strip()
     model = os.environ.get("GOTHI_AGENT_LLM_MODEL", "").strip()
     key = os.environ.get("GOTHI_AGENT_LLM_API_KEY", "").strip() or None
-    if mode == "external" and os.environ.get("GOTHI_AGENT_ALLOW_EXTERNAL_EGRESS", "").strip() != "1":
-        return DeterministicAgentProvider()
     if mode not in {"local", "external"} or not endpoint or not model:
         return DeterministicAgentProvider()
+    ext_policy = ExternalProviderPolicy(authorized=False)
+    if mode == "external":
+        if os.environ.get("GOTHI_AGENT_ALLOW_EXTERNAL_EGRESS", "").strip() != "1":
+            return DeterministicAgentProvider()
+        if os.environ.get("GOTHI_AGENT_EXTERNAL_AUTHORIZED", "").strip() != "1":
+            return DeterministicAgentProvider()
+        approved_eps = tuple(x.strip().rstrip("/") for x in os.environ.get("GOTHI_AGENT_EXTERNAL_ENDPOINTS", "").split(",") if x.strip())
+        allowed_models = tuple(x.strip() for x in os.environ.get("GOTHI_AGENT_EXTERNAL_MODELS", "").split(",") if x.strip())
+        ext_policy = ExternalProviderPolicy(
+            authorized=True,
+            approved_endpoints=approved_eps,
+            allowed_models=allowed_models,
+            require_env_opt_in=True,
+        )
     try:
-        return OpenAICompatibleLLMProvider.configured(mode=mode, endpoint=endpoint, model=model, key=key)  # type: ignore[arg-type]
+        return OpenAICompatibleLLMProvider.configured(
+            mode=mode,  # type: ignore[arg-type]
+            endpoint=endpoint,
+            model=model,
+            key=key,
+            external_policy=ext_policy,
+        )
     except ValueError:
         return DeterministicAgentProvider()
 

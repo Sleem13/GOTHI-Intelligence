@@ -265,11 +265,32 @@ class AgentFinding(Contract):
     provenance: dict[str, Any] = Field(default_factory=dict)
 
 
+class VerifiedClaim(Contract):
+    claim_id: str
+    metric_id: str
+    facility_id: str | None = None
+    facility_code: str = "NETWORK"
+    care_type: Literal["all", "intensive", "intermediate"] = "all"
+    period_key: str
+    value: str
+    unit: Literal["percent", "days", "beds", "cases", "patients_per_bed", "bed_days", "count"]
+    baseline_period_key: str | None = None
+    baseline_value: str | None = None
+    direction: Literal["increase", "decrease", "unchanged", "none"] = "none"
+    snapshot_id: str | None = None
+    source_evidence_ids: tuple[str, ...] = ()
+    policy_version: str = "v1.0-provisional"
+
+
 class VerificationReport(Contract):
     status: Literal["verified", "rejected", "not_applicable"]
-    verifier_version: str = "2.0.0"
+    verifier_version: str = "2.1.0"
     numeric_checked_count: int = 0
+    claims_checked_count: int = 0
     ungrounded_numbers: tuple[str, ...] = ()
+    semantic_mismatches: tuple[str, ...] = ()
+    causal_violations: tuple[str, ...] = ()
+    fabricated_evidence_ids: tuple[str, ...] = ()
     deprecated_terms: tuple[str, ...] = ()
     missing_disclaimers: tuple[str, ...] = ()
     missing_provenance_findings: tuple[str, ...] = ()
@@ -280,6 +301,7 @@ class AgentTaskResult(Contract):
     narrative_ar: str
     narrative_en: str
     findings: tuple[AgentFinding, ...] = ()
+    verified_claims: tuple[VerifiedClaim, ...] = ()
     limitations_ar: tuple[str, ...] = ()
     limitations_en: tuple[str, ...] = ()
     policy_notices_ar: tuple[str, ...] = ()

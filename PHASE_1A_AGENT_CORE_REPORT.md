@@ -12,8 +12,8 @@
 
 - **Baseline Branch:** `feature/critical-care-vertical-slice`
 - **Baseline Commit SHA:** `a2f1c4fd20ece99ff46f059467ec5915ad6c0f84`
-- **Implementation Branch:** `feature/agent-core-foundation` (isolated git worktree `C:\Users\RA\.gemini\antigravity\scratch\GOTHI-Intelligence-agent-core`)
-- **Preserved Branches & Checkouts:** `main` (`b4ef947e982af67cc7e71cf40f6c24ae1e7325c6`), `develop` (`ac6979ade389278dcc530bdf657591eebdf4a4f7`), `feature/critical-care-vertical-slice` (`a2f1c4fd20ece99ff46f059467ec5915ad6c0f84`), and the dirty OneDrive checkout (`C:\Users\RA\OneDrive\Documents\GitHub\GOTHI-Intelligence`) remain completely untouched.
+- **Implementation Branch:** `feature/agent-core-foundation` (`<isolated-worktree>`)
+- **Preserved Branches & Checkouts:** `main` (`b4ef947e982af67cc7e71cf40f6c24ae1e7325c6`), `develop` (`ac6979ade389278dcc530bdf657591eebdf4a4f7`), `feature/critical-care-vertical-slice` (`a2f1c4fd20ece99ff46f059467ec5915ad6c0f84`), and `<legacy-onedrive-checkout>` remain completely untouched.
 
 ---
 

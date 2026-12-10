@@ -10,6 +10,8 @@ from time import perf_counter, time
 from typing import Any
 from uuid import UUID, uuid4
 
+from pydantic import ValidationError
+
 from .agent_contracts import (
     AgentCheckpoint,
     AgentFinding,
@@ -28,6 +30,7 @@ from .agent_contracts import (
     ToolName,
     ToolSummary,
     ToolTraceEntry,
+    VerifiedClaim,
 )
 from .agent_provider import (
     DeterministicAgentProvider,
@@ -36,7 +39,9 @@ from .agent_provider import (
     LLMToolSpec,
     Provider,
     ProviderError,
+    TrustedDatasetClassification,
     configured_agent_provider,
+    sanitize_untrusted_text,
 )
 from .agent_routing import route, validated_plan
 from .agent_scope import active_actor, facilities, resolve_run, visible_report
@@ -53,7 +58,7 @@ from .agent_tools import (
 )
 from .agent_verify import verify, verify_agent_task_result
 from .audit import now, record
-from .critical_care_kpis import create_calculation_snapshot
+from .critical_care_kpis import build_critical_care_analytics, create_calculation_snapshot
 from .db_adapter import storage_error_types
 from .identity import ALL, WRITE, AccessError, User, permit
 from .institutional_policies import CONFLICT_REGISTRY, evaluate_policy_gate, list_policy_versions
@@ -594,22 +599,66 @@ class AgentRuntime:
             ),
         )
 
+    def _trusted_dataset_classification(self, db: Any, mode: str) -> TrustedDatasetClassification:
+        """Compute verified dataset classification from persisted DB state, never caller assertions alone."""
+        if mode != "synthetic":
+            return TrustedDatasetClassification(
+                is_verified_synthetic=False,
+                classification="institutional_aggregate_internal",
+                blocking_reasons=("non_synthetic_execution_mode",),
+            )
+        bad_docs = db.execute(
+            "SELECT COUNT(*) FROM source_documents WHERE data_classification != 'synthetic_demonstration'"
+        ).fetchone()[0]
+        bad_facs = db.execute(
+            "SELECT COUNT(*) FROM facilities WHERE verification_status != 'synthetic_fixture'"
+        ).fetchone()[0]
+        reasons: list[str] = []
+        if int(bad_docs) > 0:
+            reasons.append("non_synthetic_source_documents_present")
+        if int(bad_facs) > 0:
+            reasons.append("non_synthetic_facilities_present")
+        if reasons:
+            return TrustedDatasetClassification(
+                is_verified_synthetic=False,
+                classification="institutional_aggregate_internal",
+                blocking_reasons=tuple(reasons),
+            )
+        return TrustedDatasetClassification(
+            is_verified_synthetic=True,
+            classification="synthetic_demonstration",
+        )
+
     def _expire_tasks(self, db: Any) -> None:
         db.execute(
             "UPDATE agent_tasks SET worker_active = 0 WHERE worker_active = 1 AND expires <= ?",
             (time() - WORKER_RECOVERY_SECONDS,),
         )
         stale = db.execute(
-            "SELECT id, actor_id, correlation_id FROM agent_tasks WHERE state IN ('QUEUED','PLANNING','RUNNING','AWAITING_CONFIRMATION') AND expires <= ?",
+            "SELECT id, actor_id, correlation_id, state, active_plan_json FROM agent_tasks "
+            "WHERE state IN ('QUEUED','PLANNING','RUNNING','AWAITING_CONFIRMATION') AND expires <= ?",
             (time(),),
         ).fetchall()
         now_iso = self._now_iso()
-        for tid, aid, corr in stale:
-            db.execute(
-                "UPDATE agent_tasks SET state = 'FAILED', error_code = 'execution_expired', updated_at = ? WHERE id = ?",
-                (now_iso, tid),
-            )
-            record(db, aid, corr, "agent.task_expired", tid, outcome="failed")
+        for tid, aid, corr, st, active_plan_json in stale:
+            has_cp = db.execute(
+                "SELECT 1 FROM agent_task_checkpoints WHERE task_id = ? AND checkpoint_seq >= 1 LIMIT 1",
+                (tid,),
+            ).fetchone()
+            if st in {"PLANNING", "RUNNING"} and active_plan_json and has_cp:
+                db.execute(
+                    "UPDATE agent_tasks SET state = 'PAUSED', error_code = 'worker_interrupted_recoverable', "
+                    "worker_active = 0, updated_at = ? WHERE id = ?",
+                    (now_iso, tid),
+                )
+                record(db, aid, corr, "agent.task_recovered_to_paused", tid, outcome="paused")
+            else:
+                db.execute(
+                    "UPDATE agent_tasks SET state = 'FAILED', error_code = 'execution_expired', "
+                    "worker_active = 0, updated_at = ? WHERE id = ?",
+                    (now_iso, tid),
+                )
+                record(db, aid, corr, "agent.task_expired", tid, outcome="failed")
 
     def enqueue_task(self, actor: User, correlation: str, req: AgentTaskRequest) -> AgentTaskExecution:
         task_id = str(uuid4())
@@ -794,11 +843,24 @@ class AgentRuntime:
         touched_facilities: set[str],
     ) -> None:
         if tool_name == "list_authorized_facilities":
-            facs = output_dict.get("facilities") or []
+            raw_facs = output_dict.get("facilities") or []
+            sanitized_facs = []
+            for f in raw_facs:
+                fc = dict(f)
+                for key in ("name_ar", "name_en"):
+                    if isinstance(fc.get(key), str):
+                        fc[key] = sanitize_untrusted_text(fc[key], max_len=160)
+                if isinstance(fc.get("aliases"), list):
+                    fc["aliases"] = [
+                        {**a, "raw_alias": sanitize_untrusted_text(str(a.get("raw_alias") or ""), max_len=120)}
+                        if isinstance(a, dict) else a
+                        for a in fc["aliases"]
+                    ]
+                sanitized_facs.append(fc)
             matched = output_dict.get("matched_facility_ids") or []
-            working_memory["facilities"] = facs
+            working_memory["facilities"] = sanitized_facs
             working_memory["matched_facility_ids"] = matched
-            for f in facs:
+            for f in sanitized_facs:
                 if f.get("id"):
                     if not matched or f["id"] in matched:
                         touched_facilities.add(f["id"])
@@ -817,14 +879,47 @@ class AgentRuntime:
                 if iss.get("facility_id"):
                     touched_facilities.add(iss["facility_id"])
         elif tool_name == "compute_critical_care_kpis":
-            working_memory["critical_care_kpis"] = output_dict
-            for fc in output_dict.get("facility_comparison") or ():
+            sanitized_kpi = dict(output_dict)
+            if isinstance(sanitized_kpi.get("facility_comparison"), list):
+                cleaned_fc = []
+                for fc in sanitized_kpi["facility_comparison"]:
+                    if isinstance(fc, dict):
+                        fcc = dict(fc)
+                        for key in ("name_ar", "name_en", "facility_name_ar", "facility_name_en"):
+                            if isinstance(fcc.get(key), str):
+                                fcc[key] = sanitize_untrusted_text(fcc[key], max_len=160)
+                        cleaned_fc.append(fcc)
+                    else:
+                        cleaned_fc.append(fc)
+                sanitized_kpi["facility_comparison"] = cleaned_fc
+            if isinstance(sanitized_kpi.get("over_100_anomalies"), list):
+                cleaned_anom = []
+                for item in sanitized_kpi["over_100_anomalies"]:
+                    if isinstance(item, dict):
+                        ic = dict(item)
+                        for key in ("name_ar", "name_en", "note_ar", "note_en"):
+                            if isinstance(ic.get(key), str):
+                                ic[key] = sanitize_untrusted_text(ic[key], max_len=200)
+                        cleaned_anom.append(ic)
+                    else:
+                        cleaned_anom.append(item)
+                sanitized_kpi["over_100_anomalies"] = cleaned_anom
+            working_memory["critical_care_kpis"] = sanitized_kpi
+            for fc in sanitized_kpi.get("facility_comparison") or ():
                 if fc.get("facility_id"):
                     touched_facilities.add(fc["facility_id"])
         elif tool_name == "evaluate_policy_comparison":
             working_memory["policy_comparison"] = output_dict
         elif tool_name == "inspect_critical_care_snapshots":
-            working_memory["snapshots"] = output_dict
+            snaps = output_dict.get("snapshots") or []
+            obs = []
+            for item in output_dict.get("observations") or []:
+                oc = dict(item)
+                for key in ("title_ar", "title_en", "analyst_interpretation"):
+                    if isinstance(oc.get(key), str):
+                        oc[key] = sanitize_untrusted_text(oc[key], max_len=240)
+                obs.append(oc)
+            working_memory["snapshots"] = {"snapshots": snaps, "observations": obs}
         elif tool_name == "inspect_legacy_capacity_runs":
             working_memory["legacy_runs"] = output_dict
         elif tool_name == "propose_critical_care_snapshot":
@@ -863,6 +958,13 @@ class AgentRuntime:
                 raise AccessError(408, "execution_timeout", "The agent task exceeded its time budget.")
             with self.store.transaction() as db:
                 st, exp = db.execute("SELECT state, expires FROM agent_tasks WHERE id = ?", (task_id,)).fetchone()
+                live_actor = active_actor(db, actor.id)
+                if live_actor.role != "admin":
+                    allowed_facs = set(granted_facility_ids(db, live_actor))
+                    if req.scope_hints.facility_id and req.scope_hints.facility_id not in allowed_facs:
+                        raise AccessError(403, "facility_scope_denied", "Facility grants revoked during task execution.")
+                    if touched_facilities and not touched_facilities <= allowed_facs:
+                        raise AccessError(403, "facility_scope_denied", "Facility grants revoked during task execution.")
             if st not in {"PLANNING", "RUNNING"}:
                 raise AccessError(409, "task_cancelled", "The agent task was cancelled or stopped.")
             if time() >= exp:
@@ -969,7 +1071,19 @@ class AgentRuntime:
                 # Authorization failures never replan — fail closed immediately.
                 if isinstance(last_err, AccessError) and last_err.status in {403}:
                     raise last_err
-                if isinstance(last_err, AccessError) and last_err.code == "period_not_found" and replan_count < req.max_replans:
+                if isinstance(last_err, AccessError) and last_err.code == "period_not_found":
+                    if replan_count >= req.max_replans:
+                        return self._finalize_non_success(
+                            task_id=task_id,
+                            actor=actor,
+                            correlation=correlation,
+                            state="ABSTAINED",
+                            error_code="replan_budget_exhausted",
+                            replan_count=replan_count,
+                            active_plan=active_plan,
+                            plan_history=plan_history,
+                            touched_facilities=touched_facilities,
+                        )
                     replan_count += 1
                     replan_resp = self._safe_replan(
                         req=req,
@@ -1058,8 +1172,19 @@ class AgentRuntime:
             if (
                 step.tool_name == "compute_critical_care_kpis"
                 and out_dict.get("source_mode") == "empty"
-                and replan_count < req.max_replans
             ):
+                if replan_count >= req.max_replans:
+                    return self._finalize_non_success(
+                        task_id=task_id,
+                        actor=actor,
+                        correlation=correlation,
+                        state="ABSTAINED",
+                        error_code="replan_budget_exhausted",
+                        replan_count=replan_count,
+                        active_plan=active_plan,
+                        plan_history=plan_history,
+                        touched_facilities=touched_facilities,
+                    )
                 replan_count += 1
                 replan_resp = self._safe_replan(
                     req=req,
@@ -1124,11 +1249,11 @@ class AgentRuntime:
             checkpoint_seq += 1
             next_state = "PAUSED" if (pause_after_step is not None and len(completed_steps) >= pause_after_step) else "RUNNING"
             with self.store.transaction(write=True) as db:
-                db.execute(
+                cur = db.execute(
                     """UPDATE agent_tasks
                        SET state = ?, plan_version = ?, replan_count = ?, active_plan_json = ?,
                            plan_history_json = ?, scope_facility_ids_json = ?, updated_at = ?
-                       WHERE id = ?""",
+                       WHERE id = ? AND state IN ('PLANNING', 'RUNNING')""",
                     (
                         next_state,
                         active_plan.plan_version,
@@ -1140,6 +1265,8 @@ class AgentRuntime:
                         task_id,
                     ),
                 )
+                if getattr(cur, "rowcount", 1) != 1:
+                    raise AccessError(409, "task_cancelled", "The agent task was cancelled or stopped.")
                 self._save_checkpoint(
                     db,
                     task_id=task_id,
@@ -1170,6 +1297,7 @@ class AgentRuntime:
         # All plan steps finished -> Policy gate + Synthesis + Independent Verification
         with self.store.transaction() as db:
             gate = evaluate_policy_gate(["C01", "C02", "C19", "C24"], mode=req.mode, db=db)
+            trusted_class = self._trusted_dataset_classification(db, req.mode)
 
         if not gate.allowed:
             return self._finalize_non_success(
@@ -1196,6 +1324,7 @@ class AgentRuntime:
                 working_memory=working_memory,
                 policy_notices_ar=gate.provisional_notices_ar,
                 policy_notices_en=gate.provisional_notices_en,
+                trusted_classification=trusted_class,
                 seconds=5.0,
             )
         except ProviderError as exc:
@@ -1208,6 +1337,7 @@ class AgentRuntime:
                 working_memory=working_memory,
                 policy_notices_ar=gate.provisional_notices_ar,
                 policy_notices_en=gate.provisional_notices_en,
+                trusted_classification=trusted_class,
             )
 
         findings = tuple(
@@ -1230,17 +1360,45 @@ class AgentRuntime:
             for f in synth.findings_draft
         )
 
+        try:
+            verified_claims = tuple(VerifiedClaim.model_validate(item) for item in synth.claims_draft)
+        except ValidationError:
+            verified_claims = ()
+            return self._finalize_non_success(
+                task_id=task_id,
+                actor=actor,
+                correlation=correlation,
+                state="FAILED",
+                error_code="semantic_verification_failed",
+                replan_count=replan_count,
+                active_plan=active_plan,
+                plan_history=plan_history,
+                touched_facilities=touched_facilities,
+                provider_fallback=provider_fallback,
+                provider_error=provider_error,
+            )
+
         verification = verify_agent_task_result(
             working_memory=working_memory,
             narrative_ar=synth.narrative_ar,
             narrative_en=synth.narrative_en,
             findings=findings,
+            claims=verified_claims,
             policy_notices_ar=gate.provisional_notices_ar,
             policy_notices_en=gate.provisional_notices_en,
         )
 
         if verification.status == "rejected":
-            err_code = "numeric_hallucination_detected" if verification.ungrounded_numbers else "verification_rejected"
+            if verification.ungrounded_numbers:
+                err_code = "numeric_hallucination_detected"
+            elif verification.causal_violations:
+                err_code = "causal_claim_rejected"
+            elif verification.fabricated_evidence_ids:
+                err_code = "fabricated_evidence_id"
+            elif verification.semantic_mismatches:
+                err_code = "semantic_verification_failed"
+            else:
+                err_code = "verification_rejected"
             with self.store.transaction(write=True) as db:
                 db.execute(
                     """UPDATE agent_tasks
@@ -1280,6 +1438,7 @@ class AgentRuntime:
             narrative_ar=synth.narrative_ar,
             narrative_en=synth.narrative_en,
             findings=findings,
+            verified_claims=verified_claims,
             limitations_ar=synth.limitations_ar,
             limitations_en=synth.limitations_en,
             policy_notices_ar=gate.provisional_notices_ar,
@@ -1351,6 +1510,8 @@ class AgentRuntime:
         remaining_replans: int,
     ) -> LLMPlanResponse:
         tools_spec = self._tool_specs_for_role(actor.role)
+        with self.store.transaction() as db:
+            trusted_class = self._trusted_dataset_classification(db, req.mode)
         try:
             return self.agent_provider.replan_task(
                 task_text=req.task,
@@ -1360,6 +1521,7 @@ class AgentRuntime:
                 working_memory=working_memory,
                 failure_reason=failure_reason,
                 remaining_replans=remaining_replans,
+                trusted_classification=trusted_class,
                 seconds=4.0,
             )
         except ProviderError:
@@ -1371,6 +1533,7 @@ class AgentRuntime:
                 working_memory=working_memory,
                 failure_reason=failure_reason,
                 remaining_replans=remaining_replans,
+                trusted_classification=trusted_class,
             )
 
     def _finalize_non_success(
@@ -1499,6 +1662,7 @@ class AgentRuntime:
                 return self._row_to_execution(row, trace_count=t_cnt, checkpoint_count=c_cnt)
             actor = active_actor(db, actor_id)
             correlation = row[2]
+            trusted_class = self._trusted_dataset_classification(db, req.mode)
             db.execute(
                 "UPDATE agent_tasks SET state = 'PLANNING', worker_active = 1, updated_at = ? WHERE id = ?",
                 (self._now_iso(), tid),
@@ -1520,6 +1684,7 @@ class AgentRuntime:
                     available_tools=tools_spec,
                     scope_hints=req.scope_hints.model_dump(mode="json"),
                     actor_role=actor.role,
+                    trusted_classification=trusted_class,
                     seconds=5.0,
                 )
             except ProviderError as exc:
@@ -1536,6 +1701,7 @@ class AgentRuntime:
                     available_tools=tools_spec,
                     scope_hints=req.scope_hints.model_dump(mode="json"),
                     actor_role=actor.role,
+                    trusted_classification=trusted_class,
                 )
 
             if plan_resp.refusal_reason:
@@ -1637,6 +1803,7 @@ class AgentRuntime:
     def resume_task(self, actor: User, task_id: UUID, correlation: str) -> AgentTaskExecution:
         tid = str(task_id)
         with self.store.transaction(write=True) as db:
+            self._expire_tasks(db)
             user = active_actor(db, actor.id)
             row = self._load_task_row(db, tid, user.id)
             if row[5] != "PAUSED":
@@ -1660,10 +1827,13 @@ class AgentRuntime:
             completed_steps = list(json.loads(cp_row[2]))
             active_plan = TaskPlan.model_validate_json(row[11])
             plan_history = [TaskPlan.model_validate(p) for p in json.loads(row[12] or "[]")]
-            db.execute(
-                "UPDATE agent_tasks SET state = 'RUNNING', worker_active = 1, expires = ?, updated_at = ? WHERE id = ?",
+            cur = db.execute(
+                "UPDATE agent_tasks SET state = 'RUNNING', worker_active = 1, expires = ?, updated_at = ? "
+                "WHERE id = ? AND state = 'PAUSED' AND worker_active = 0",
                 (time() + LEASE_SECONDS, self._now_iso(), tid),
             )
+            if getattr(cur, "rowcount", 1) != 1:
+                raise AccessError(409, "task_not_paused", "Only paused idle tasks can be resumed.")
             record(db, user.id, correlation, "agent.task_resumed", tid, from_checkpoint=int(cp_row[0]))
 
         try:
@@ -1738,20 +1908,59 @@ class AgentRuntime:
         with self.store.transaction(write=True) as db:
             user = permit(active_actor(db, actor.id), *WRITE)
             row = self._load_task_row(db, tid, user.id)
-            if row[5] != "AWAITING_CONFIRMATION" or time() >= float(row[19]):
+            now_ts = time()
+            if row[5] != "AWAITING_CONFIRMATION" or now_ts >= float(row[19]):
                 raise AccessError(409, "confirmation_unavailable", "Task confirmation is no longer active.")
+            guard = db.execute(
+                "UPDATE agent_tasks SET state = 'RUNNING', updated_at = ? "
+                "WHERE id = ? AND state = 'AWAITING_CONFIRMATION' AND expires > ?",
+                (self._now_iso(), tid, now_ts),
+            )
+            if getattr(guard, "rowcount", 1) != 1:
+                raise AccessError(409, "confirmation_unavailable", "Task confirmation was already claimed.")
             res = AgentTaskResult.model_validate_json(row[13])
             pending = res.pending_confirmation or {}
             period_key = pending.get("period_key")
             if not period_key:
                 raise AccessError(409, "confirmation_unavailable", "No pending snapshot proposal found.")
-            snapshot = create_calculation_snapshot(
-                db,
-                period_key=period_key,
-                reference_period_key=pending.get("reference_period_key"),
-                user=user,
-                correlation_id=correlation,
+
+            # Idempotent snapshot sealing: reuse identical DRAFT snapshot if payload SHA-256 already exists
+            ref_period = pending.get("reference_period_key")
+            analytics = build_critical_care_analytics(
+                db, user=user, period_key=period_key, reference_period_key=ref_period
             )
+            frozen_payload = {k: v for k, v in analytics.items() if k != "snapshots"}
+            canonical = json.dumps(frozen_payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+            snap_digest = sha256(canonical.encode("utf-8")).hexdigest()
+            existing_snap = db.execute(
+                """SELECT id, period_key, domain_code, status, snapshot_sha256,
+                          open_reconciliation_count, author_id, created_at
+                   FROM calculation_snapshots
+                   WHERE period_key = ? AND domain_code = 'critical_care'
+                     AND status = 'DRAFT' AND snapshot_sha256 = ? AND author_id = ?
+                   ORDER BY created_at DESC LIMIT 1""",
+                (period_key, snap_digest, user.id),
+            ).fetchone()
+            if existing_snap:
+                snapshot = {
+                    "id": existing_snap[0],
+                    "period_key": existing_snap[1],
+                    "domain_code": existing_snap[2],
+                    "status": existing_snap[3],
+                    "snapshot_sha256": existing_snap[4],
+                    "open_reconciliation_count": int(existing_snap[5]),
+                    "author_id": existing_snap[6],
+                    "created_at": existing_snap[7],
+                    "idempotent_reused": True,
+                }
+            else:
+                snapshot = create_calculation_snapshot(
+                    db,
+                    period_key=period_key,
+                    reference_period_key=ref_period,
+                    user=user,
+                    correlation_id=correlation,
+                )
             seq = int(db.execute("SELECT COALESCE(MAX(seq), 0) FROM agent_task_traces WHERE task_id = ?", (tid,)).fetchone()[0]) + 1
             digest = sha256(json.dumps(snapshot, sort_keys=True).encode("utf-8")).hexdigest()
             self._append_trace(

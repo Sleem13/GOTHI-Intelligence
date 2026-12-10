@@ -285,6 +285,8 @@ class SignificantChangeEvaluation(Contract):
     operator: ComparisonOperator
     abs_pct_change: str | None
     meets_threshold: bool | None
+    small_count_pending_policy: bool = False
+    large_change_review_required: bool = False
     conflict_code: str = "C01"
     note_ar: str
     note_en: str
@@ -295,6 +297,7 @@ def evaluate_significant_change(
     *,
     threshold_pct: Decimal | int | float | str = Decimal("25"),
     operator: ComparisonOperator = ">=",
+    baseline_value: Decimal | int | float | str | None = None,
     policy_id: str = "POL-C01-SIG-CHANGE",
     policy_version: str = "v1.0-synthetic",
     policy_status: PolicyStatus = "provisional_synthetic",
@@ -302,6 +305,7 @@ def evaluate_significant_change(
 ) -> SignificantChangeEvaluation:
     """Evaluate C01 configurable significant-change threshold without activating provisional rules officially."""
     thresh = to_decimal(threshold_pct)
+    small_count = baseline_value is not None and abs(to_decimal(baseline_value)) < Decimal("10")
     if pct_change is None:
         return SignificantChangeEvaluation(
             policy_id=policy_id,
@@ -312,10 +316,13 @@ def evaluate_significant_change(
             operator=operator,
             abs_pct_change=None,
             meets_threshold=None,
+            small_count_pending_policy=small_count,
+            large_change_review_required=False,
             note_ar="نسبة التغير غير متاحة لتقييم عتبة التغير الجوهري (C01).",
             note_en="Percentage change unavailable for C01 significant-change evaluation.",
         )
     magnitude = abs(to_decimal(pct_change))
+    large_change = magnitude >= Decimal("100")
     ops = {
         ">=": magnitude >= thresh,
         ">": magnitude > thresh,
@@ -332,6 +339,8 @@ def evaluate_significant_change(
         operator=operator,
         abs_pct_change=str(magnitude),
         meets_threshold=matched,
+        small_count_pending_policy=small_count,
+        large_change_review_required=large_change,
         note_ar=(
             f"التغير المطلق ({magnitude}%) {'يحقق' if matched else 'لا يحقق'} عتبة الاختبار الاصطناعي "
             f"({operator} {thresh}%) وفق {policy_id} (غير مفعّل رسمياً)."

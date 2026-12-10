@@ -410,6 +410,84 @@ def test_postgres_serving_end_to_end_concurrency_rollback_and_migration(tmp_path
                 check(admin.put(f"/v2/grants/{rev_user['id']}", json={"facility_ids": [fac_pg["id"]]}))
                 assert [f["id"] for f in check(reviewer.get("/v2/facilities"))["items"]] == [fac_pg["id"]]
 
+                # 2e. Verify live PostgreSQL v7 agent tasks, checkpoints, pause/resume, duplicate 409, and RBAC.
+                import time as _time
+                from uuid import uuid4 as _uuid4
+                from backend.gothi.agent_contracts import AgentTaskRequest as _AgentTaskRequest
+                from backend.gothi.identity import User as _User
+                from tests.test_critical_care_phase_c1 import GOLDEN_PATH, _build_master_from_golden
+                from tests.test_institutional_phase_b import XLSX_MIME
+
+                golden = json.loads(GOLDEN_PATH.read_text(encoding="utf-8"))
+                syn_fac_ids: dict[str, str] = {}
+                for fac in golden["synthetic_facilities"]:
+                    f_created = check(admin.post("/v2/facilities", json={
+                        "facility_code": fac["facility_code"],
+                        "name_ar": fac["name_ar"],
+                        "name_en": fac["name_en"],
+                        "verification_status": "synthetic_fixture",
+                        "domains": ["critical_care"],
+                    }), 201)
+                    syn_fac_ids[fac["facility_code"]] = f_created["id"]
+
+                master_bytes = _build_master_from_golden(golden)
+                check(admin.post(
+                    "/v2/documents/register",
+                    headers={
+                        "Content-Type": XLSX_MIME,
+                        "X-Gothi-Institutional-Import": json.dumps({
+                            "period_key": "2026-10",
+                            "logical_key": "2026-10:master",
+                            "data_classification": "synthetic_demonstration",
+                        }),
+                    },
+                    content=master_bytes,
+                ), 201)
+                pg_snap = check(admin.post("/v2/critical-care/snapshots", json={"period_key": "2026-10"}), 201)
+
+                def _pg_poll_task(client_conn, tid: str) -> dict:
+                    for _ in range(80):
+                        cur = check(client_conn.get(f"/v2/agent/tasks/{tid}"))
+                        if cur["state"] not in {"QUEUED", "PLANNING", "RUNNING"}:
+                            return cur
+                        _time.sleep(0.1)
+                    raise RuntimeError(f"Agent task {tid} timed out on PostgreSQL")
+
+                queued_admin = check(admin.post("/v2/agent/tasks", json={
+                    "task": "حلل مؤشرات الرعاية المركزة لشهر 2026-10 واعرض أبرز الملاحظات.",
+                    "language": "ar",
+                    "mode": "synthetic",
+                }), 202)
+                done_admin = _pg_poll_task(admin, queued_admin["id"])
+                assert done_admin["state"] == "SUCCEEDED"
+                assert done_admin["result"]["verified_metrics"]["critical_care"]["intensive_summary"]["weighted_occupancy_pct"] == 76.34
+                assert len(check(admin.get(f"/v2/agent/tasks/{done_admin['id']}/traces"))["items"]) >= 5
+                assert len(check(admin.get(f"/v2/agent/tasks/{done_admin['id']}/checkpoints"))["items"]) >= 1
+
+                # Checkpoint pause, resume, and duplicate resume 409 against live PostgreSQL
+                with app.state.run_store.transaction() as db:
+                    ad_row = db.execute("SELECT id, username, role, active FROM users WHERE role = 'admin' LIMIT 1").fetchone()
+                pg_admin_actor = _User(id=ad_row[0], username=ad_row[1], role=ad_row[2], active=bool(ad_row[3]))
+                pg_req = _AgentTaskRequest(task="احسب مؤشرات الرعايات لشهر 2026-10", language="ar", mode="synthetic")
+                pg_q = app.state.agent_runtime.enqueue_task(pg_admin_actor, str(_uuid4()), pg_req)
+                pg_paused = app.state.agent_runtime.run_task(pg_q.id, pg_admin_actor.id, pg_req, pause_after_step=1)
+                assert pg_paused.state == "PAUSED"
+                pg_resumed = check(admin.post(f"/v2/agent/tasks/{pg_q.id}/resume"))
+                assert pg_resumed["state"] == "SUCCEEDED"
+                assert admin.post(f"/v2/agent/tasks/{pg_q.id}/resume").status_code == 409
+
+                # Live PostgreSQL RBAC isolation: foreign task hidden (404) & ungranted facility refused
+                assert reviewer.get(f"/v2/agent/tasks/{done_admin['id']}").status_code == 404
+                rev_queued = check(reviewer.post("/v2/agent/tasks", json={
+                    "task": "احسب مؤشرات مستشفى الشمال لشهر 2026-10",
+                    "language": "ar",
+                    "mode": "synthetic",
+                    "scope_hints": {"facility_id": syn_fac_ids["SYN-HOSP-NORTH"]},
+                }), 202)
+                rev_done = _pg_poll_task(reviewer, rev_queued["id"])
+                assert rev_done["state"] == "REFUSED"
+                assert "103.23" not in json.dumps(rev_done)
+
                 # 3. Verify concurrent /v1/command/view requests against the single live ASGI server.
                 with app.state.run_store.transaction() as db:
                     before_audit = db.execute(
@@ -446,6 +524,35 @@ def test_postgres_serving_end_to_end_concurrency_rollback_and_migration(tmp_path
 
         # After server shutdown, pool must be cleanly closed.
         assert app.state.run_store.pool_stats() == {}
+
+        # 4b. Verify stateful live PostgreSQL v7 -> v6 rollback -> v6 -> v7 re-migration with populated data.
+        store_stateful = PostgresRuns(cfg)
+        try:
+            with store_stateful.transaction() as db:
+                assert store_stateful.schema_version(db) == 7
+                assert db.execute("SELECT COUNT(*) FROM runs").fetchone()[0] >= 1
+                assert db.execute("SELECT COUNT(*) FROM calculation_snapshots WHERE id = ?", (pg_snap["id"],)).fetchone()[0] == 1
+                assert db.execute("SELECT COUNT(*) FROM agent_tasks").fetchone()[0] >= 2
+                assert db.execute("SELECT COUNT(*) FROM agent_task_checkpoints").fetchone()[0] >= 2
+
+            assert store_stateful.rollback_migration(6) == 6
+            with store_stateful.transaction() as db:
+                assert store_stateful.schema_version(db) == 6
+                assert db.execute("SELECT to_regclass('agent_tasks')").fetchone()[0] is None
+                assert db.execute("SELECT to_regclass('agent_task_checkpoints')").fetchone()[0] is None
+                assert db.execute("SELECT to_regclass('institutional_policy_versions')").fetchone()[0] is None
+                # Existing v1-v6 runs & Critical Care snapshots must remain completely intact!
+                assert db.execute("SELECT COUNT(*) FROM runs").fetchone()[0] >= 1
+                assert db.execute("SELECT COUNT(*) FROM calculation_snapshots WHERE id = ?", (pg_snap["id"],)).fetchone()[0] == 1
+
+            store_stateful.migrate()
+            with store_stateful.transaction() as db:
+                assert store_stateful.schema_version(db) == 7
+                assert db.execute("SELECT COUNT(*) FROM institutional_policy_versions").fetchone()[0] >= 6
+                assert db.execute("SELECT COUNT(*) FROM runs").fetchone()[0] >= 1
+                assert db.execute("SELECT COUNT(*) FROM calculation_snapshots WHERE id = ?", (pg_snap["id"],)).fetchone()[0] == 1
+        finally:
+            store_stateful.close()
 
         # 5. Verify SQLite -> PostgreSQL serving migration and identity sequence sync.
         sqlite_path = tmp_path / "source.sqlite3"
