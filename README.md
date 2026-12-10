@@ -12,7 +12,21 @@ The local synthetic PoV includes Arabic capacity analytics, a versioned KPI regi
 
 ## Run locally
 
-The proposed `v0.1.0-rc.2` is a local synthetic PoV. The owner intentionally publishes the sanitized source and evidence on GitHub. [Native setup and recovery](docs/deployment/LOCAL_DEPLOYMENT.md) · [Arabic executive walkthrough](docs/demo/EXECUTIVE_DEMO_SCRIPT_AR.md) · [Release evidence](docs/reviews/FINAL_RELEASE_REPORT.md)
+### Quick Start on Windows (Recommended)
+
+Double-click [`START_GOTHI.bat`](START_GOTHI.bat) in the repository root, or run the PowerShell launcher:
+
+```powershell
+.\scripts\start_local.ps1                 # Dev server: API 127.0.0.1:8000 + UI 127.0.0.1:5173
+.\scripts\start_local.ps1 -Mode preview   # Production preview: API 127.0.0.1:8000 + UI 127.0.0.1:4173
+.\scripts\start_local.ps1 -StopStale      # Safely stop stale GOTHI processes holding target ports
+```
+
+The launcher resolves its own repository root, displays active Git branch and commit SHA without discarding uncommitted work, validates Python/Node/npm dependencies, clears stale Vite caches on commit changes, verifies `http://127.0.0.1:8000/health` and `/v1/version`, opens the verified White & Gold dashboard, and shuts down cleanly on `Ctrl+C`. Check **الإعدادات والصلاحيات → عن المنصة** (or `GET /v1/version`) anytime to confirm frontend/backend build compatibility.
+
+### Manual Startup
+
+The local synthetic PoV (`develop` `ac6979a` / Phase C1) publishes sanitized synthetic source and evidence on GitHub. [Native setup and recovery](docs/deployment/LOCAL_DEPLOYMENT.md) · [Local runtime recovery report](LOCAL_RUNTIME_RECOVERY_REPORT.md) · [Arabic executive walkthrough](docs/demo/EXECUTIVE_DEMO_SCRIPT_AR.md) · [Release evidence](docs/reviews/FINAL_RELEASE_REPORT.md)
 
 Use Python 3.12 and Node.js 24 or a newer supported LTS version. The Python constraints and frontend lockfile record the dependencies used for verification.
 
@@ -77,7 +91,7 @@ Browse the [local API index](http://127.0.0.1:8000/docs) or read the [OpenAPI co
 
 | Method and path | Behavior |
 | --- | --- |
-| `GET /health` | Local process availability and synthetic mode |
+| `GET /health`, `GET /ready`, `GET /v1/version` | Local availability, storage readiness, and non-sensitive build/runtime identity |
 | `POST /v1/session/login`, `GET /v1/session`, `POST /v1/session/logout` | Local identity, session and CSRF |
 | `POST /v1/demo/run` | Original stateless seed response |
 | `POST /v1/runs/demo` | Create a persisted deterministic demo run |

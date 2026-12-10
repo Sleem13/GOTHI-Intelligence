@@ -16,6 +16,8 @@ import { LocaleProvider, useLocale } from './i18n'
 import { Dates, Failure, Icon, Pagination, Status, Table } from './ui'
 import type { IconName } from './ui'
 import { useResource } from './useResource'
+import { BuildIdentityPanel } from './BuildIdentityPanel'
+import { FRONTEND_BUILD_INFO } from './buildInfo'
 import { CommandWorkspace } from './CommandWorkspace'
 import type { CommandPage } from './CommandWorkspace'
 import { emptyContext } from './commandContext'
@@ -407,8 +409,13 @@ export function Workspace({ session, signOut }: { session: Session; signOut: () 
           <small lang="en" dir="ltr">GOTHI Copilot</small>
         </button>
 
-        <div className="sidebar-footer">
+        <div className="sidebar-footer" title={`Build ${FRONTEND_BUILD_INFO.frontendBuildId} (${FRONTEND_BUILD_INFO.gitCommitShort})`}>
           <Icon name="flask" /> {t('بيئة مؤسسية تجريبية محلية', 'Local Institutional PoV')}
+          {FRONTEND_BUILD_INFO.gitCommitShort !== 'unavailable' && (
+            <span className="muted" lang="en" dir="ltr" style={{ marginInlineStart: 'auto', fontSize: '0.72rem' }}>
+              {FRONTEND_BUILD_INFO.gitCommitShort}
+            </span>
+          )}
         </div>
       </aside>
 
@@ -884,28 +891,36 @@ export function Workspace({ session, signOut }: { session: Session; signOut: () 
               {adminTab === 'users' && <Administration user={user} />}
               {adminTab === 'registry' && <RegistryView />}
               {adminTab === 'audit' && <AuditView />}
-              {adminTab === 'diagnostics' && <AgentControl role={user.role} />}
+              {adminTab === 'diagnostics' && (
+                <div className="form-stack">
+                  <BuildIdentityPanel />
+                  <AgentControl role={user.role} />
+                </div>
+              )}
               {adminTab === 'about' && (
-                <section className="panel detail-panel form-stack">
-                  <h2>المنظومة الذكية للتحليل المؤسسي ودعم اتخاذ القرار</h2>
-                  <p lang="en" dir="ltr">
-                    Governed Institutional Intelligence Platform
-                  </p>
-                  <p>
-                    {t('إعداد المقترح والتطوير التقني: د. محمد سليم', 'Proposal & Technical Development: Dr. Muhammad Selim')}{' '}
-                    <bdi>{locale === 'ar' ? 'Dr. Muhammad Selim' : 'د. محمد سليم'}</bdi>
-                  </p>
-                  <p>
-                    {t('الإشراف: د. محمد جمال، رئيس القسم', 'Supervision: Dr. Mohamed Gamal, Head of Department')}{' '}
-                    <bdi>{locale === 'ar' ? 'Dr. Mohamed Gamal' : 'د. محمد جمال'}</bdi>
-                  </p>
-                  <p className="muted">
-                    {t(
-                      'العرض يعمل ببيانات اصطناعية محلية. يلزم اعتماد مؤسسي مستقل قبل أي استخدام فعلي.',
-                      'This local demonstration uses synthetic data only. Independent institutional authorization is required before operational use.',
-                    )}
-                  </p>
-                </section>
+                <div className="form-stack">
+                  <BuildIdentityPanel />
+                  <section className="panel detail-panel form-stack">
+                    <h2>المنظومة الذكية للتحليل المؤسسي ودعم اتخاذ القرار</h2>
+                    <p lang="en" dir="ltr">
+                      Governed Institutional Intelligence Platform
+                    </p>
+                    <p>
+                      {t('إعداد المقترح والتطوير التقني: د. محمد سليم', 'Proposal & Technical Development: Dr. Muhammad Selim')}{' '}
+                      <bdi>{locale === 'ar' ? 'Dr. Muhammad Selim' : 'د. محمد سليم'}</bdi>
+                    </p>
+                    <p>
+                      {t('الإشراف: د. محمد جمال، رئيس القسم', 'Supervision: Dr. Mohamed Gamal, Head of Department')}{' '}
+                      <bdi>{locale === 'ar' ? 'Dr. Mohamed Gamal' : 'د. محمد جمال'}</bdi>
+                    </p>
+                    <p className="muted">
+                      {t(
+                        'العرض يعمل ببيانات اصطناعية محلية. يلزم اعتماد مؤسسي مستقل قبل أي استخدام فعلي.',
+                        'This local demonstration uses synthetic data only. Independent institutional authorization is required before operational use.',
+                      )}
+                    </p>
+                  </section>
+                </div>
               )}
             </div>
           )}

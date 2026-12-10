@@ -26,6 +26,7 @@ from .agent_api import router as copilot_router
 from .agent_provider import Provider, configured_provider
 from .agent_runtime import AgentRuntime
 from .audit import record
+from .build_info import get_build_identity
 from .governance_api import Staff, Writer, router
 from .identity import AccessError, Identity
 from .intake import MAX_BYTES, IntakeError, file_too_large
@@ -127,7 +128,7 @@ def create_app(db_path: Path | None = None, *, provider: Provider | None = None)
             response = error_response(400, "invalid_host", "Use the local application address.")
         elif request.method not in {"GET", "HEAD", "OPTIONS"} and request.headers.get("origin") not in ORIGINS:
             response = error_response(403, "invalid_origin", "Use the local application to create runs.")
-        elif request.url.path.startswith(("/v1/", "/v2/")) and request.url.path != "/v1/session/login":
+        elif request.url.path.startswith(("/v1/", "/v2/")) and request.url.path not in {"/v1/session/login", "/v1/version"}:
             try:
                 request.state.token, request.state.user = await run_in_threadpool(identity.authorize, request)
             except AccessError as exc:
@@ -223,6 +224,10 @@ def create_app(db_path: Path | None = None, *, provider: Provider | None = None)
     @application.get("/health")
     def health():
         return {"status": "ok", "mode": "synthetic_only"}
+
+    @application.get("/v1/version")
+    def version_info():
+        return get_build_identity(storage_backend=runs.backend_name)
 
     @application.post("/v1/demo/run")
     def demo_run(user: Staff):

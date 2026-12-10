@@ -6,24 +6,32 @@ import {
   createInstitutionalFacility,
   ensurePeriod,
   getReconciliationIssueDetail,
+  importDriveFile,
   listBatchObservations,
+  listDriveFiles,
+  listDriveFolders,
   listInstitutionalFacilities,
   listPeriods,
   listReconciliationQueue,
   listRegisteredDocuments,
+  listSourceProviders,
   preflightInstitutionalWorkbook,
+  previewDriveFile,
   registerFacilityAlias,
   registerInstitutionalWorkbook,
   runReconciliationJob,
   submitReconciliationDecision,
 } from './institutionalApi'
 import type {
+  DriveFileItem,
+  DriveFolderItem,
   ImportObservation,
   InstitutionalFacility,
   PreflightResult,
   ReconciliationIssue,
   RegisteredDocumentItem,
   ReportingPeriod,
+  SourceProviderStatus,
 } from './institutionalApi'
 import { Failure, Status, Table } from './ui'
 import './institutionalHub.css'
@@ -46,10 +54,15 @@ export function InstitutionalDataHub({ role }: { role: Role }) {
   const [error, setError] = useState<string>()
   const [banner, setBanner] = useState<string>()
 
-  // Upload & Preflight state
+  // Upload & Preflight state (Unified Local Upload + Google Drive Source Provider)
+  const [sourceMode, setSourceMode] = useState<'local' | 'gdrive'>('local')
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [logicalKey, setLogicalKey] = useState('')
   const [preflight, setPreflight] = useState<PreflightResult | null>(null)
+  const [providers, setProviders] = useState<SourceProviderStatus[]>([])
+  const [driveFolders, setDriveFolders] = useState<DriveFolderItem[]>([])
+  const [selectedFolderId, setSelectedFolderId] = useState<string>('')
+  const [driveFiles, setDriveFiles] = useState<DriveFileItem[]>([])
   const [busy, setBusy] = useState(false)
 
   // Registry & Alias forms
@@ -152,6 +165,79 @@ export function InstitutionalDataHub({ role }: { role: Role }) {
     })
     return () => { active = false; controller.abort() }
   }, [tab, selectedBatchId, obsFilter, grainFilter])
+
+  useEffect(() => {
+    if (tab !== 'intake' || sourceMode !== 'gdrive') return
+    let active = true
+    const controller = new AbortController()
+    Promise.all([
+      listSourceProviders(controller.signal),
+      listDriveFolders(controller.signal),
+      listDriveFiles({ folder_id: selectedFolderId || undefined, period_key: periodKey || undefined }, controller.signal),
+    ]).then(([provRes, foldRes, fileRes]) => {
+      if (!active) return
+      setProviders(provRes.items ?? [])
+      setDriveFolders(foldRes.items ?? [])
+      setDriveFiles(fileRes.items ?? [])
+    }).catch(err => {
+      if (active && !controller.signal.aborted) setError(explainError(err))
+    })
+    return () => { active = false; controller.abort() }
+  }, [tab, sourceMode, selectedFolderId, periodKey])
+
+  async function handleDrivePreview(fileId: string) {
+    setBusy(true); setError(undefined); setBanner(undefined)
+    try {
+      const res = await previewDriveFile(fileId, periodKey)
+      setPreflight(res.preview)
+      if (res.preview.unresolved_aliases.length > 0) setAliasRaw(res.preview.unresolved_aliases[0])
+      setBanner(t(
+        `معاينة Google Drive (${res.file.name}): القالب ${res.preview.template_recognition.family} (ثقة ${Math.round(res.preview.template_recognition.confidence * 100)}%).`,
+        `Google Drive preview (${res.file.name}): detected ${res.preview.template_recognition.family} (${Math.round(res.preview.template_recognition.confidence * 100)}% confidence).`,
+      ))
+    } catch (err) {
+      setPreflight(null)
+      setError(explainError(err))
+    } finally { setBusy(false) }
+  }
+
+  async function handleDriveImport(fileId: string) {
+    setBusy(true); setError(undefined); setBanner(undefined)
+    try {
+      const res = await importDriveFile(fileId, periodKey)
+      setSelectedBatchId(res.batch_id)
+      setBanner(t(
+        `تم استيراد الإصدار v${res.version_no} من Google Drive بنجاح (${res.valid_count} صالحة، ${res.warning_count} تحذيرات، ${res.quarantined_count} معزولة).`,
+        `Imported version v${res.version_no} from Google Drive (${res.valid_count} valid, ${res.warning_count} warnings, ${res.quarantined_count} quarantined).`,
+      ))
+      const refreshedFiles = await listDriveFiles({ folder_id: selectedFolderId || undefined, period_key: periodKey || undefined })
+      setDriveFiles(refreshedFiles.items ?? [])
+      await refreshAll(periodKey)
+    } catch (err) {
+      setError(explainError(err))
+    } finally { setBusy(false) }
+  }
+
+  function syncStateLabel(state: DriveFileItem['sync_state']) {
+    switch (state) {
+      case 'new_document': return { label: t('مستند جديد', 'New document'), cls: 'ok' }
+      case 'updated_version': return { label: t('إصدار محدّث', 'Updated version'), cls: 'warning' }
+      case 'previously_imported': return { label: t('مستورد سابقاً', 'Previously imported'), cls: 'neutral' }
+      case 'awaiting_review': return { label: t('بانتظار المراجعة', 'Awaiting review'), cls: 'warning' }
+      case 'quarantined': return { label: t('معزول', 'Quarantined'), cls: 'danger' }
+      case 'approved': return { label: t('معتمد', 'Approved'), cls: 'ok' }
+    }
+  }
+
+  function connStatusLabel(status: SourceProviderStatus['connection_status']) {
+    switch (status) {
+      case 'connected': return { label: t('متصل', 'Connected'), cls: 'ok' }
+      case 'mock_connected': return { label: t('محاكاة اصطناعية فقط', 'Synthetic Mock Only'), cls: 'warning' }
+      case 'not_configured': return { label: t('غير مهيأ', 'Not configured'), cls: 'neutral' }
+      case 'access_unavailable': return { label: t('الوصول غير متاح', 'Access unavailable'), cls: 'danger' }
+      case 'auth_expired': return { label: t('انتهت المصادقة', 'Auth expired'), cls: 'danger' }
+    }
+  }
 
   async function handleEnsurePeriod(event: React.FormEvent) {
     event.preventDefault()
@@ -370,27 +456,149 @@ export function InstitutionalDataHub({ role }: { role: Role }) {
 
           {canWrite && (
             <div className="panel detail-panel form-stack">
-              <h2>{t('٢. فحص الأمان ومعاينة القالب ثم الاستيراد (.xlsx)', '2. Safe Preflight Preview & Governed Upload (.xlsx)')}</h2>
-              <div className="hub-form-row">
-                <label className="field">
-                  {t('ملف إكسل اصطناعي (.xlsx)', 'Synthetic Excel Workbook (.xlsx)')}
-                  <input
-                    type="file"
-                    accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                    onChange={e => { setSelectedFile(e.target.files?.[0] ?? null); setPreflight(null) }}
-                  />
-                </label>
-                <label className="field">
-                  {t('المعرّف المنطقي للوثيقة (اختياري)', 'Document Logical Key (optional)')}
-                  <input dir="ltr" value={logicalKey} onChange={e => setLogicalKey(e.target.value)} placeholder="2026-10:master" />
-                </label>
-                <button type="button" className="button secondary" disabled={!selectedFile || busy} onClick={() => void handlePreflight()}>
-                  {t('معاينة القالب والفحص', 'Preflight Preview')}
-                </button>
-                <button type="button" className="button primary" disabled={!selectedFile || busy} onClick={() => void handleRegisterAndImport()}>
-                  {t('تسجيل واستيراد الدفعة', 'Register & Import')}
-                </button>
+              <div className="inst-panel-head">
+                <h2>{t('٢. اختيار المصدر ومعاينة القالب ثم الاستيراد المعتمد', '2. Select Source, Preview Template & Approved Import')}</h2>
+                <div className="hub-tabs" role="tablist" aria-label={t('مصدر استيراد الملفات', 'Import source provider')}>
+                  <button
+                    type="button"
+                    role="tab"
+                    className="hub-tab"
+                    aria-selected={sourceMode === 'local'}
+                    onClick={() => { setSourceMode('local'); setPreflight(null) }}
+                  >
+                    {t('رفع ملف محلي', 'Local File Upload')}
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    className="hub-tab"
+                    aria-selected={sourceMode === 'gdrive'}
+                    onClick={() => { setSourceMode('gdrive'); setPreflight(null) }}
+                  >
+                    {t('استيراد من Google Drive', 'Import from Google Drive')}
+                  </button>
+                </div>
               </div>
+
+              {sourceMode === 'local' ? (
+                <div className="hub-form-row">
+                  <label className="field">
+                    {t('ملف إكسل اصطناعي (.xlsx)', 'Synthetic Excel Workbook (.xlsx)')}
+                    <input
+                      type="file"
+                      accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                      onChange={e => { setSelectedFile(e.target.files?.[0] ?? null); setPreflight(null) }}
+                    />
+                  </label>
+                  <label className="field">
+                    {t('المعرّف المنطقي للوثيقة (اختياري)', 'Document Logical Key (optional)')}
+                    <input dir="ltr" value={logicalKey} onChange={e => setLogicalKey(e.target.value)} placeholder="2026-10:master" />
+                  </label>
+                  <button type="button" className="button secondary" disabled={!selectedFile || busy} onClick={() => void handlePreflight()}>
+                    {t('معاينة القالب والفحص', 'Preflight Preview')}
+                  </button>
+                  <button type="button" className="button primary" disabled={!selectedFile || busy} onClick={() => void handleRegisterAndImport()}>
+                    {t('تسجيل واستيراد الدفعة', 'Register & Import')}
+                  </button>
+                </div>
+              ) : (
+                <div className="form-stack">
+                  <div className="hub-cards">
+                    {providers.filter(p => p.provider_type === 'google_drive').map(p => {
+                      const badge = connStatusLabel(p.connection_status)
+                      return (
+                        <div className="hub-kpi" key={p.provider_id}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', alignItems: 'center' }}>
+                            <small>{locale === 'en' ? p.label_en : p.label_ar}</small>
+                            <span className={`hub-badge ${badge.cls}`}>{badge.label}</span>
+                          </div>
+                          <p className="muted" style={{ fontSize: '0.8rem', margin: '0.35rem 0 0' }}>
+                            {locale === 'en' ? p.notice_en : p.notice_ar}
+                          </p>
+                        </div>
+                      )
+                    })}
+                  </div>
+
+                  <div className="hub-form-row">
+                    <label className="field">
+                      {t('المجلد المصرّح به (للقراءة فقط)', 'Allowlisted Folder (Read-Only)')}
+                      <select value={selectedFolderId} onChange={e => setSelectedFolderId(e.target.value)}>
+                        <option value="">{t('جميع المجلدات المصرّح بها', 'All allowlisted folders')}</option>
+                        {driveFolders.map(f => (
+                          <option key={f.folder_id} value={f.folder_id}>
+                            {locale === 'en' ? f.name_en : f.name_ar}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+
+                  {driveFiles.length === 0 ? (
+                    <p className="muted">
+                      {t('لا توجد ملفات مطابقة لهذه الفترة في المجلد المحدد.', 'No matching files in the selected folder for this period.')}
+                    </p>
+                  ) : (
+                    <Table
+                      label={t('ملفات Google Drive المصرّح بها', 'Allowlisted Google Drive files')}
+                      headers={
+                        locale === 'en'
+                          ? ['Document & Format', 'Period / Version', 'Sync State', 'Actions']
+                          : ['المستند والصيغة', 'الفترة والإصدار', 'حالة المزامنة', 'الإجراءات']
+                      }
+                    >
+                      {driveFiles.map(f => {
+                        const badge = syncStateLabel(f.sync_state)
+                        return (
+                          <tr key={f.file_id}>
+                            <td>
+                              <div><strong dir="ltr">{f.name}</strong></div>
+                              <small className="muted">
+                                {f.source_kind === 'google_sheet'
+                                  ? t('Google Sheets أصلي (تصدير XLSX للقراءة فقط)', 'Native Google Sheet (read-only XLSX export)')
+                                  : t('ملف Excel (.xlsx)', 'Excel Workbook (.xlsx)')}
+                                {' · '}<bdi>{f.template_hint}</bdi>
+                              </small>
+                              {(f.conversion_note_ar || f.conversion_note_en) && (
+                                <div className="muted" style={{ fontSize: '0.76rem', marginTop: '0.2rem' }}>
+                                  {locale === 'en' ? f.conversion_note_en : f.conversion_note_ar}
+                                </div>
+                              )}
+                            </td>
+                            <td>
+                              <div className="hub-mono">{f.period_key}</div>
+                              <small className="muted"><bdi>{f.version_token}</bdi></small>
+                            </td>
+                            <td>
+                              <span className={`hub-badge ${badge.cls}`}>{badge.label}</span>
+                            </td>
+                            <td>
+                              <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                                <button
+                                  type="button"
+                                  className="button secondary"
+                                  disabled={busy}
+                                  onClick={() => void handleDrivePreview(f.file_id)}
+                                >
+                                  {t('معاينة القالب', 'Preview')}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="button primary"
+                                  disabled={busy}
+                                  onClick={() => void handleDriveImport(f.file_id)}
+                                >
+                                  {t('استيراد معتمد', 'Approve & Import')}
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </Table>
+                  )}
+                </div>
+              )}
 
               {preflight && (
                 <div className="form-stack">

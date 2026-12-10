@@ -43,6 +43,11 @@ from .institutional_registry import (
     register_alias,
     set_facility_grants_v2,
 )
+from .source_providers import (
+    get_active_drive_provider,
+    list_source_providers,
+    resolve_document_sync_state,
+)
 
 router = APIRouter(prefix="/v2", tags=["institutional-v2"])
 
@@ -463,7 +468,6 @@ def post_run_reconciliation(request: Request, payload: ReconciliationRunInput, u
             correlation_id=request.state.correlation,
         )
 
-
 @router.get("/reconciliation/issues")
 def get_reconciliation_issues(
     request: Request,
@@ -504,3 +508,148 @@ def post_reconciliation_decision(
             user=user,
             correlation_id=request.state.correlation,
         )
+
+
+class DriveImportRequest(Contract):
+    file_id: Annotated[str, Field(min_length=2, max_length=128)]
+    period_key: Annotated[str | None, Field(default=None, pattern=r"^20\d{2}-(0[1-9]|1[0-2])$")] = None
+    data_classification: Literal["synthetic_demonstration", "sanitized_structural"] = "synthetic_demonstration"
+
+
+@router.get("/sources/providers")
+def get_source_providers(user: Staff):
+    return {"items": list_source_providers()}
+
+
+@router.get("/sources/drive/folders")
+def get_drive_folders(user: Staff):
+    provider = get_active_drive_provider()
+    folders = provider.list_folders()
+    return {
+        "provider": provider.status(),
+        "items": [
+            {
+                "folder_id": f.folder_id,
+                "name_ar": f.name_ar,
+                "name_en": f.name_en,
+                "domain_code": f.domain_code,
+                "allowlisted": f.allowlisted,
+                "read_only": f.read_only,
+            }
+            for f in folders
+        ],
+    }
+
+
+@router.get("/sources/drive/files")
+def get_drive_files(
+    request: Request,
+    user: Staff,
+    folder_id: str | None = None,
+    period_key: str | None = None,
+):
+    provider = get_active_drive_provider()
+    files = provider.list_files(folder_id=folder_id, period_key=period_key)
+    with _store(request).transaction() as db:
+        items = []
+        for f in files:
+            sync = resolve_document_sync_state(db, f)
+            items.append({
+                "file_id": f.file_id,
+                "folder_id": f.folder_id,
+                "name": f.name,
+                "mime_type": f.mime_type,
+                "source_kind": f.source_kind,
+                "template_hint": f.template_hint,
+                "period_key": f.period_key,
+                "logical_key": f.logical_key,
+                "modified_time": f.modified_time,
+                "version_token": f.version_token,
+                "size_bytes": f.size_bytes,
+                "checksum_sha256": f.checksum_sha256,
+                "conversion_note_ar": f.conversion_note_ar,
+                "conversion_note_en": f.conversion_note_en,
+                **sync,
+            })
+        return {"provider": provider.status(), "items": items}
+
+
+@router.post("/sources/drive/preview")
+def post_drive_preview(request: Request, payload: DriveImportRequest, user: Staff):
+    provider = get_active_drive_provider()
+    desc, content = provider.fetch_file_bytes(payload.file_id)
+    with _store(request).transaction(write=True) as db:
+        preview = preflight_workbook(db, content, limits=IntakeLimits())
+        sync = resolve_document_sync_state(db, desc)
+        record(
+            db,
+            user.id,
+            request.state.correlation,
+            "source_provider.drive_preview",
+            object_id=desc.file_id,
+            provider_id=provider.provider_id,
+            source_kind=desc.source_kind,
+            version_token=desc.version_token,
+        )
+        return {
+            "provider_id": provider.provider_id,
+            "file": {
+                "file_id": desc.file_id,
+                "name": desc.name,
+                "mime_type": desc.mime_type,
+                "source_kind": desc.source_kind,
+                "period_key": payload.period_key or desc.period_key,
+                "logical_key": desc.logical_key,
+                "modified_time": desc.modified_time,
+                "version_token": desc.version_token,
+                "checksum_sha256": desc.checksum_sha256,
+                "conversion_note_ar": desc.conversion_note_ar,
+                "conversion_note_en": desc.conversion_note_en,
+                **sync,
+            },
+            "preview": preview,
+        }
+
+
+@router.post("/sources/drive/import", status_code=201)
+def post_drive_import(request: Request, payload: DriveImportRequest, user: Writer):
+    provider = get_active_drive_provider()
+    desc, content = provider.fetch_file_bytes(payload.file_id)
+    period_key = payload.period_key or desc.period_key
+    with _store(request).transaction(write=True) as db:
+        ensure_reporting_period(db, period_key)
+        result = register_and_import_workbook(
+            db,
+            content=content,
+            period_key=period_key,
+            logical_key=desc.logical_key,
+            template_family=None,
+            data_classification=payload.data_classification,
+            user=user,
+            correlation_id=request.state.correlation,
+            limits=IntakeLimits(),
+        )
+        record(
+            db,
+            user.id,
+            request.state.correlation,
+            "source_provider.drive_import",
+            object_id=result["source_version_id"],
+            provider_id=provider.provider_id,
+            external_file_id=desc.file_id,
+            source_kind=desc.source_kind,
+            version_token=desc.version_token,
+            modified_time=desc.modified_time,
+            period_key=period_key,
+        )
+        return {
+            **result,
+            "source_provider": {
+                "provider_id": provider.provider_id,
+                "external_file_id": desc.file_id,
+                "name": desc.name,
+                "source_kind": desc.source_kind,
+                "version_token": desc.version_token,
+                "modified_time": desc.modified_time,
+            },
+        }

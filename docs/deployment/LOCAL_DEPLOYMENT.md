@@ -2,7 +2,23 @@
 
 Use a checkout of the candidate, Python 3.12, Node 24 and npm. Store the exercise workspace in an operator-only directory outside Git and outside synchronized folders. The [environment template](../../.env.example) lists configuration. Set environment variables in the shell. The application does not load the template.
 
-## Windows PowerShell
+## Recommended Windows One-Click Launcher (`START_GOTHI.bat`)
+
+From the root of the intended verified checkout (never an outdated branch), double-click `START_GOTHI.bat` or run:
+
+```powershell
+.\scripts\start_local.ps1
+```
+
+Supported flags:
+- `-Mode dev` (default, `http://127.0.0.1:5173`) or `-Mode preview` (fresh production build on `http://127.0.0.1:4173`)
+- `-ApiPort 8000` / `-WebPort 5173` (custom loopback ports)
+- `-StopStale` (explicitly stops only positively identified stale GOTHI Uvicorn/Vite processes holding target ports; never terminates unrelated processes)
+- `-Update` (explicit opt-in `git pull --ff-only`, refused automatically if uncommitted changes exist)
+- `-DbPath <path>` (optional SQLite path override; preserves `%LOCALAPPDATA%\GOTHI-Intelligence\synthetic-runs.sqlite3` when omitted)
+- `-NoBrowser` (starts servers and validates `/health` + `/v1/version` without opening a browser tab)
+
+## Manual Windows PowerShell Startup
 
 From the repository root in the server terminal:
 
@@ -72,6 +88,7 @@ Before upgrading, back up the existing database. On first startup the applicatio
 
 | Symptom | Check |
 | --- | --- |
+| Old UI appears on `5173` | Open `http://127.0.0.1:5173/v1/version` or **الإعدادات والصلاحيات → عن المنصة** to check active Git branch & commit SHA. Re-run `.\scripts\start_local.ps1 -StopStale` from the up-to-date workspace. |
 | Connection refused / proxy error | Confirm backend health, port match and Vite startup output. |
 | 401 or bootstrap failure | Confirm the workspace path. Use the first account and password for an existing database. |
 | 429 during sign-in | Stop retries and verify credentials. Rehearse all demo logins in advance. Allow the five-minute throttle window to clear or use a fresh synthetic rehearsal workspace. Restarting the same database retains the throttle state. |

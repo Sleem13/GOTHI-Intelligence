@@ -1,0 +1,92 @@
+{
+  "runtime_url": "http://127.0.0.1:5173",
+  "version_endpoint": {
+    "app_version": "2.0.0-phase-c1",
+    "api_contract_version": "v1+v2",
+    "schema_version": 6,
+    "storage_backend": "sqlite",
+    "git_branch": "feature/critical-care-vertical-slice",
+    "git_commit": "bbe4c2db200007e6025d665bb86d90b8f60e6bf2",
+    "git_commit_short": "bbe4c2d",
+    "git_available": true,
+    "build_timestamp": "2026-12-10T10:57:31+00:00",
+    "backend_runtime_id": "gothi-be-bbe4c2d-c3c4009d",
+    "data_classification": "synthetic_demonstration"
+  },
+  "screenshots": [
+    {
+      "label": "Live Executive Overview 1920x1080 AR RTL",
+      "file": "01_LIVE_EXECUTIVE_OVERVIEW_AR.png",
+      "viewport": "1920x1080",
+      "dir": "rtl"
+    },
+    {
+      "label": "Live Presentation Mode 1440x900 AR RTL",
+      "file": "02_LIVE_PRESENTATION_MODE_AR.png",
+      "viewport": "1440x900",
+      "dir": "rtl"
+    },
+    {
+      "label": "Live Executive Overview 1440x900 EN LTR",
+      "file": "03_LIVE_EXECUTIVE_OVERVIEW_EN.png",
+      "viewport": "1440x900",
+      "dir": "ltr"
+    },
+    {
+      "label": "Live Data Hub Google Drive Source 1440x900 AR RTL",
+      "file": "04_LIVE_DATA_HUB_GDRIVE_AR.png",
+      "viewport": "1440x900",
+      "dir": "rtl"
+    },
+    {
+      "label": "Live Build Identity Admin About 1440x900 AR RTL",
+      "file": "05_LIVE_BUILD_IDENTITY_ADMIN_AR.png",
+      "viewport": "1440x900",
+      "dir": "rtl"
+    }
+  ],
+  "axe_checks": [
+    {
+      "label": "Live Executive Overview 1920x1080 AR RTL",
+      "overflow_px": 0,
+      "passes": 31,
+      "serious_count": 0,
+      "serious": []
+    },
+    {
+      "label": "Live Presentation Mode 1440x900 AR RTL",
+      "overflow_px": 0,
+      "passes": 29,
+      "serious_count": 0,
+      "serious": []
+    },
+    {
+      "label": "Live Executive Overview 1440x900 EN LTR",
+      "overflow_px": 0,
+      "passes": 31,
+      "serious_count": 0,
+      "serious": []
+    },
+    {
+      "label": "Live Data Hub Google Drive Source 1440x900 AR RTL",
+      "overflow_px": 0,
+      "passes": 34,
+      "serious_count": 0,
+      "serious": []
+    },
+    {
+      "label": "Live Build Identity Admin About 1440x900 AR RTL",
+      "overflow_px": 0,
+      "passes": 29,
+      "serious_count": 0,
+      "serious": []
+    }
+  ],
+  "checks": {
+    "six_section_nav": true,
+    "presentation_mode": true,
+    "gdrive_source_preview": true,
+    "build_identity_compatible": true
+  },
+  "console_errors": []
+}

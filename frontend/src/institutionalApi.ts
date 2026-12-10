@@ -300,3 +300,92 @@ export function submitReconciliationDecision(
     body: JSON.stringify(input),
   })
 }
+
+export interface SourceProviderStatus {
+  provider_id: string
+  provider_type: 'local_upload' | 'google_drive'
+  mode: string
+  connection_status: 'not_configured' | 'connected' | 'mock_connected' | 'access_unavailable' | 'auth_expired'
+  live_authenticated: boolean
+  read_only: boolean
+  scheduled_sync_enabled: boolean
+  allowlisted_folder_count: number
+  label_ar: string
+  label_en: string
+  notice_ar: string
+  notice_en: string
+}
+
+export interface DriveFolderItem {
+  folder_id: string
+  name_ar: string
+  name_en: string
+  domain_code: string
+  allowlisted: boolean
+  read_only: boolean
+}
+
+export interface DriveFileItem {
+  file_id: string
+  folder_id: string
+  name: string
+  mime_type: string
+  source_kind: 'excel_workbook' | 'google_sheet'
+  template_hint: string
+  period_key: string
+  logical_key: string
+  modified_time: string
+  version_token: string
+  size_bytes: number
+  checksum_sha256: string
+  conversion_note_ar: string | null
+  conversion_note_en: string | null
+  sync_state: 'new_document' | 'updated_version' | 'previously_imported' | 'awaiting_review' | 'quarantined' | 'approved'
+  imported_version_no: number | null
+  imported_batch_id: string | null
+  imported_sha256: string | null
+}
+
+export function listSourceProviders(signal?: AbortSignal) {
+  return request<{ items: SourceProviderStatus[] }>('/v2/sources/providers', { signal })
+}
+
+export function listDriveFolders(signal?: AbortSignal) {
+  return request<{ provider: SourceProviderStatus; items: DriveFolderItem[] }>('/v2/sources/drive/folders', { signal })
+}
+
+export function listDriveFiles(opts?: { folder_id?: string; period_key?: string }, signal?: AbortSignal) {
+  const params = new URLSearchParams()
+  if (opts?.folder_id) params.set('folder_id', opts.folder_id)
+  if (opts?.period_key) params.set('period_key', opts.period_key)
+  const qs = params.toString()
+  return request<{ provider: SourceProviderStatus; items: DriveFileItem[] }>(
+    `/v2/sources/drive/files${qs ? `?${qs}` : ''}`,
+    { signal },
+  )
+}
+
+export function previewDriveFile(fileId: string, periodKey?: string) {
+  return request<{ provider_id: string; file: DriveFileItem; preview: PreflightResult }>('/v2/sources/drive/preview', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ file_id: fileId, period_key: periodKey || null }),
+  })
+}
+
+export function importDriveFile(fileId: string, periodKey?: string) {
+  return request<{
+    batch_id: string
+    source_document_id: string
+    source_version_id: string
+    version_no: number
+    status: string
+    valid_count: number
+    warning_count: number
+    quarantined_count: number
+  }>('/v2/sources/drive/import', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ file_id: fileId, period_key: periodKey || null }),
+  })
+}

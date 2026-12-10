@@ -7,14 +7,14 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  border-bottom: 1px solid var(--border, #d8e2e8);
+  border-bottom: 1px solid var(--border-default, #E9E5DC);
   padding-bottom: 0.75rem;
 }
 
 .hub-tab {
-  border: 1px solid var(--border, #cfdbe3);
-  background: var(--surface, #ffffff);
-  color: var(--ink, #102737);
+  border: 1px solid var(--border-default, #E9E5DC);
+  background: var(--surface-primary, #FFFFFF);
+  color: var(--text-primary, #25282D);
   padding: 0.55rem 1rem;
   border-radius: 0.5rem;
   font-weight: 600;
@@ -22,9 +22,9 @@
 }
 
 .hub-tab[aria-selected='true'] {
-  background: #102737;
-  color: #ffffff;
-  border-color: #102737;
+  background: var(--brand-gold-deep, #8C6B26);
+  color: #FFFFFF;
+  border-color: var(--brand-gold-deep, #8C6B26);
 }
 
 .hub-cards {
@@ -34,15 +34,15 @@
 }
 
 .hub-kpi {
-  background: #f8fbfc;
-  border: 1px solid #d7e4ea;
+  background: var(--surface-background, #FAF9F6);
+  border: 1px solid var(--border-default, #E9E5DC);
   border-radius: 0.65rem;
   padding: 0.9rem 1rem;
 }
 
 .hub-kpi small {
   display: block;
-  color: #4a6273;
+  color: var(--text-secondary, #596273);
   font-size: 0.82rem;
 }
 
@@ -50,7 +50,7 @@
   display: block;
   margin-top: 0.25rem;
   font-size: 1.45rem;
-  color: #102737;
+  color: var(--text-primary, #25282D);
   font-variant-numeric: tabular-nums;
 }
 

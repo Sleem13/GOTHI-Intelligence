@@ -48,6 +48,9 @@ class RunNotFound(LookupError):
 
 
 def local_database_path() -> Path:
+    override = os.environ.get("GOTHI_DB_PATH", "").strip()
+    if override:
+        return Path(override)
     if os.name == "nt":
         root = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
     else:

@@ -46,3 +46,11 @@ Included synthetic edge cases validated in CI:
 No claim of institutional production readiness may be made until an authorized shadow-mode parallel run confirms:
 1. Live institutional deployment satisfies Track B security prerequisites (`PRODUCTION_READINESS_MATRIX.md`: OIDC/SSO + MFA, TLS 1.3, encrypted PostgreSQL + DR drill, external WORM/SIEM audit sink, ratified KPI/Facility/RBAC registries).
 2. At least 2 consecutive real monthly Critical Care reporting cycles are executed in parallel (authorized institutional environment only, never GitHub) comparing GOTHI Intelligence outputs against independent Technical Office verification, achieving **zero unexplained KPI variance** and documented review/approval sign-off.
+
+---
+
+## 4. Phase C1 Synthetic Gate Execution Summary (`feature/critical-care-vertical-slice`, 2026-12-10)
+
+- **VERIFIED PASS (Synthetic Scope):** `CC-G1`–`CC-G8`, `CC-G9` (`.xlsx`, `.pdf`, `.pptx` single-snapshot parity in AR & EN; editable `.docx` scheduled for C3), and `CC-G10` (4-viewport Chromium RTL/LTR QA: 5 screenshots, `0px` overflow, `0` serious WCAG violations, `0` deprecated terms; plus live runtime verification via `START_GOTHI.bat` / `scripts/start_local.ps1`).
+- **NOT VERIFIED LOCALLY (Remote CI Triggered):** Live PostgreSQL `v6` forward migration, `v6→v5` rollback, and `/v2/critical-care/kpis` integration check in `tests/test_postgres_serving.py` (executes in GitHub Actions `postgres-migration` job upon branch push).
+- **BLOCKED BY INSTITUTIONAL DEPENDENCY:** Live institutional Google Drive OAuth/service-account connectivity, ratified institutional KPI definitions (`approval_status = 'provisional'`), Track B production security infrastructure, and shadow-mode parallel runs with real hospital data.
