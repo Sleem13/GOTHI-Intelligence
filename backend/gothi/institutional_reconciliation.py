@@ -425,3 +425,294 @@ def decide_reconciliation_issue(
         decision_action=action, status=new_status, revision=next_rev, selected_source=selected_source,
     )
     return get_reconciliation_issue(db, issue_id, user)
+
+
+def inspect_cell_evidence(
+    db: Any,
+    *,
+    user: User,
+    period_key: str,
+    facility_id: str | None = None,
+    care_type: str | None = None,
+    specialty_code: str | None = None,
+    metric_key: str | None = None,
+    limit: int = 50,
+) -> dict[str, Any]:
+    """Retrieve cell-level source lineage (document, version, worksheet, row/col, cell_ref, raw text)."""
+    allowed = None if user.role == "admin" else set(granted_facility_ids(db, user))
+    if facility_id and allowed is not None and facility_id not in allowed:
+        raise AccessError(403, "facility_scope_denied", "You do not have access to this facility.")
+    if allowed is not None and not allowed:
+        return {"period_key": period_key, "items": [], "total": 0}
+
+    clauses = ["v.period_key = ?", "v.domain_code = 'critical_care'"]
+    params: list[Any] = [period_key]
+    if facility_id:
+        clauses.append("v.facility_id = ?")
+        params.append(facility_id)
+    elif allowed is not None:
+        ph = ",".join("?" for _ in allowed)
+        clauses.append(f"v.facility_id IN ({ph})")
+        params.extend(sorted(allowed))
+    if care_type and care_type != "all":
+        clauses.append("v.care_type = ?")
+        params.append(care_type)
+    if specialty_code:
+        clauses.append("v.specialty_code = ?")
+        params.append(specialty_code)
+    if metric_key:
+        clauses.append("v.metric_key = ?")
+        params.append(metric_key)
+
+    where = " WHERE " + " AND ".join(clauses)
+    total = int(
+        db.execute(
+            f"SELECT COUNT(*) FROM validated_observations AS v{where}",
+            tuple(params),
+        ).fetchone()[0]
+    )
+    rows = db.execute(
+        f"""SELECT v.id, v.facility_id, f.facility_code, f.name_ar, v.period_key,
+                   v.care_type, v.specialty_code, v.coverage_code, v.metric_key,
+                   v.numeric_value, v.value_state, v.is_authoritative, v.validation_status,
+                   sd.id, sd.logical_key, sd.template_family, sdv.id, sdv.version_no,
+                   r.sheet_name, r.row_index, r.col_index, r.cell_ref, r.raw_text, r.formula_text
+            FROM validated_observations AS v
+            JOIN raw_observations AS r ON r.id = v.raw_observation_id
+            JOIN source_document_versions AS sdv ON sdv.id = v.source_version_id
+            JOIN source_documents AS sd ON sd.id = sdv.source_document_id
+            LEFT JOIN facilities AS f ON f.id = v.facility_id
+            {where}
+            ORDER BY f.facility_code ASC, v.care_type ASC, v.specialty_code ASC, v.metric_key ASC
+            LIMIT ?""",
+        (*params, limit),
+    ).fetchall()
+
+    items = [
+        {
+            "validated_observation_id": r[0],
+            "facility_id": r[1],
+            "facility_code": r[2],
+            "facility_name_ar": r[3],
+            "period_key": r[4],
+            "care_type": r[5],
+            "specialty_code": r[6],
+            "coverage_code": r[7],
+            "metric_key": r[8],
+            "numeric_value": r[9],
+            "value_state": r[10],
+            "is_authoritative": bool(r[11]),
+            "validation_status": r[12],
+            "source_document_id": r[13],
+            "logical_key": r[14],
+            "template_family": r[15],
+            "source_version_id": r[16],
+            "version_no": int(r[17]),
+            "sheet_name": r[18],
+            "row_index": int(r[19]),
+            "col_index": int(r[20]),
+            "cell_ref": r[21],
+            "raw_text": r[22],
+            "formula_text": r[23],
+        }
+        for r in rows
+    ]
+    return {"period_key": period_key, "items": items, "total": total}
+
+
+def diagnose_reconciliation_discrepancies(
+    db: Any,
+    *,
+    user: User,
+    period_key: str,
+    facility_id: str | None = None,
+    domain_code: str = "critical_care",
+) -> dict[str, Any]:
+    """Produce structured analyst-grade DiscrepancyAssessment records without mutating raw sources."""
+    listed = list_reconciliation_issues(
+        db,
+        user=user,
+        period_key=period_key,
+        facility_id=facility_id,
+        limit=50,
+        offset=0,
+    )
+    issues = [it for it in listed["items"] if it.get("domain_code") == domain_code]
+
+    fac_names: dict[str, tuple[str, str]] = {
+        r[0]: (r[1], r[2])
+        for r in db.execute("SELECT id, facility_code, name_ar FROM facilities").fetchall()
+    }
+    kpi_defs: dict[str, dict[str, Any]] = {
+        r[0]: {"kpi_code": r[0], "name_ar": r[1], "name_en": r[2], "formula": r[3], "version": r[4]}
+        for r in db.execute(
+            "SELECT kpi_code, name_ar, name_en, numerator_expr, version FROM kpi_definitions_v2 WHERE domain_code = ?",
+            (domain_code,),
+        ).fetchall()
+    }
+    metric_to_kpi = {
+        "active_beds": "CC_ACTIVE_BEDS",
+        "inactive_beds": "CC_INACTIVE_BEDS",
+        "treatment_days": "CC_TREATMENT_DAYS",
+        "admissions": "CC_ADMISSIONS_TOTAL",
+        "discharges_alive": "CC_DISCHARGES_ALIVE",
+        "deaths": "CC_DEATHS",
+    }
+
+    assessments: list[dict[str, Any]] = []
+    for iss in issues:
+        issue_id = iss["id"]
+        fid = iss.get("facility_id")
+        fcode, fname_ar = fac_names.get(str(fid), (str(fid or "UNKNOWN"), str(fid or "")))
+        ref_a = iss.get("source_a_ref") or {}
+        ref_b = iss.get("source_b_ref") or {}
+
+        # Resolve source document metadata for both references
+        doc_ids: list[str] = []
+        worksheets: list[str] = []
+        cell_refs: list[dict[str, Any]] = []
+        for label, ref in (("source_a", ref_a), ("source_b", ref_b)):
+            if not ref:
+                continue
+            svid = ref.get("source_version_id")
+            doc_id = None
+            tmpl = None
+            if svid:
+                srow = db.execute(
+                    "SELECT sd.id, sd.template_family FROM source_documents AS sd "
+                    "JOIN source_document_versions AS sdv ON sdv.source_document_id = sd.id "
+                    "WHERE sdv.id = ?",
+                    (svid,),
+                ).fetchone()
+                if srow:
+                    doc_id, tmpl = srow[0], srow[1]
+                    doc_ids.append(doc_id)
+            if ref.get("sheet_name"):
+                worksheets.append(str(ref["sheet_name"]))
+            cell_refs.append({
+                "source_role": label,
+                "source_document_id": doc_id,
+                "source_version_id": svid,
+                "template_family": tmpl,
+                "sheet_name": ref.get("sheet_name"),
+                "row_index": ref.get("row_index"),
+                "col_index": ref.get("col_index"),
+                "cell_ref": ref.get("cell_ref"),
+                "raw_text": ref.get("raw_text"),
+                "value_state": ref.get("value_state"),
+            })
+
+        decisions = [
+            {
+                "revision_no": int(d[0]),
+                "action": d[1],
+                "selected_source": d[2],
+                "selected_value": d[3],
+                "reason": d[4],
+                "decided_at": d[5],
+            }
+            for d in db.execute(
+                "SELECT revision_no, action, selected_source, selected_value, reason, decided_at "
+                "FROM reconciliation_decisions WHERE reconciliation_issue_id = ? ORDER BY revision_no ASC",
+                (issue_id,),
+            ).fetchall()
+        ]
+
+        op_events = [
+            {
+                "id": e[0],
+                "event_type": e[1],
+                "summary_ar": e[2],
+                "summary_en": e[3],
+                "documented_source_ref": e[4],
+            }
+            for e in db.execute(
+                "SELECT id, event_type, summary_ar, summary_en, documented_source_ref "
+                "FROM operational_context_events WHERE facility_id = ? AND period_key = ?",
+                (fid, period_key),
+            ).fetchall()
+        ] if fid else []
+
+        hist_corrs = [
+            {
+                "id": c[0],
+                "correction_type": c[1],
+                "correction_reason": c[2],
+                "policy_reference": c[3],
+                "created_at": c[4],
+            }
+            for c in db.execute(
+                "SELECT id, correction_type, correction_reason, policy_reference, created_at "
+                "FROM analyst_corrections WHERE facility_id = ? ORDER BY created_at DESC LIMIT 5",
+                (fid,),
+            ).fetchall()
+        ] if fid else []
+
+        mapped_kpi = metric_to_kpi.get(iss["metric_key"], "")
+        mdef = kpi_defs.get(mapped_kpi, {"metric_key": iss["metric_key"], "version": "v1.0-provisional"})
+        policy = iss.get("source_priority_policy") or "manual_only"
+        rec_src = iss.get("policy_recommended_source") or "manual_only"
+        val_a = iss.get("value_a")
+        val_b = iss.get("value_b")
+
+        if iss["status"] == "RESOLVED":
+            prop_res = f"resolved_{iss.get('selected_source') or rec_src}"
+            prop_val = iss.get("approved_value")
+            act_ar = "تم الحسم وتوثيق القيمة المعتمدة في سجل القرارات دون تعديل المصدر الخام."
+            act_en = "Resolved and recorded in append-only decision history without mutating raw observations."
+            out_status = "RESOLVED"
+        elif policy == VERIFIED_CC_POLICY and rec_src == "source_a" and val_a is not None:
+            prop_res = "select_source_a_master_authoritative"
+            prop_val = val_a
+            act_ar = (
+                f"اعتماد القيمة من المصدر المرجعي الرئيسي (الإحصاء الشهري: {val_a}) مع الاحتفاظ بقيمة الملف الموازي ({val_b}) في سجل الفروق، "
+                "أو طلب إفادة المنشأة إذا تكرر الفارق."
+            )
+            act_en = (
+                f"Confirm primary Master Statistical Workbook value ({val_a}) under REC-CC-01 while retaining competing value ({val_b}) for audit."
+            )
+            out_status = "PROPOSED_BY_POLICY"
+        else:
+            prop_res = "manual_clarification_required"
+            prop_val = None
+            act_ar = "مراجعة الخلية المصدرية وطلب إيضاح رسمي من المنشأة لحسم الفارق؛ يظل البند موقوفاً لحين التأكيد البشري."
+            act_en = "Inspect source cell lineage and request facility clarification; item remains abstained pending confirmation."
+            out_status = "ABSTAINED_PENDING_CLARIFICATION"
+
+        assessments.append({
+            "issue_id": issue_id,
+            "discrepancy_type": iss["conflict_type"],
+            "facility_id": fid,
+            "facility_code": fcode,
+            "facility_name_ar": fname_ar,
+            "period_key": period_key,
+            "care_type": iss.get("care_type"),
+            "specialty_code": iss.get("specialty_code"),
+            "metric_key": iss["metric_key"],
+            "competing_values": {"source_a": val_a, "source_b": val_b},
+            "calculated_difference": iss.get("abs_diff"),
+            "relative_diff_pct": iss.get("rel_diff_pct"),
+            "source_document_ids": list(dict.fromkeys(doc_ids)),
+            "worksheets": list(dict.fromkeys(worksheets)),
+            "cell_references": cell_refs,
+            "metric_definition": mdef,
+            "applicable_policy": policy,
+            "proposed_resolution": prop_res,
+            "proposed_value": prop_val,
+            "supporting_evidence": cell_refs,
+            "historical_corrections": hist_corrs,
+            "documented_explanations": op_events,
+            "historical_decisions": decisions,
+            "required_analyst_action_ar": act_ar,
+            "required_analyst_action_en": act_en,
+            "status": out_status,
+        })
+
+    return {
+        "period_key": period_key,
+        "domain_code": domain_code,
+        "total_issues": len(assessments),
+        "open_or_proposed": sum(1 for a in assessments if a["status"] != "RESOLVED"),
+        "resolved": sum(1 for a in assessments if a["status"] == "RESOLVED"),
+        "assessments": assessments,
+    }

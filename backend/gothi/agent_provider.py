@@ -52,6 +52,19 @@ class DeterministicProvider:
         return None
 
 
+def _extract_json_object(raw: str) -> str:
+    """Strip <think> tags / markdown code fences and return the outer JSON object substring."""
+    cleaned = re.sub(r"<think>.*?</think>", " ", raw, flags=re.DOTALL | re.IGNORECASE).strip()
+    fence = re.search(r"```(?:json)?\s*(.*?)```", cleaned, flags=re.DOTALL | re.IGNORECASE)
+    if fence:
+        cleaned = fence.group(1).strip()
+    start = cleaned.find("{")
+    end = cleaned.rfind("}")
+    if start != -1 and end != -1 and end > start:
+        return cleaned[start : end + 1]
+    return cleaned
+
+
 def _validate_endpoint_origin(mode: ProviderMode, endpoint: str, model: str) -> str:
     parsed = urlsplit(endpoint)
     if (
@@ -62,7 +75,7 @@ def _validate_endpoint_origin(mode: ProviderMode, endpoint: str, model: str) -> 
         or parsed.password
         or parsed.query
         or parsed.fragment
-        or parsed.path not in {"", "/", "/v1", "/v1/"}
+        or parsed.path not in {"", "/", "/v1", "/v1/", "/v1/chat/completions"}
         or len(endpoint) > 250
     ):
         raise ValueError("Invalid Copilot provider configuration.")
@@ -248,6 +261,31 @@ def sanitize_memory_for_llm(working_memory: dict[str, Any]) -> dict[str, Any]:
             "missing_master_workbook": src.get("missing_master_workbook"),
             "document_count": len(src.get("documents") or ()),
         }
+    if working_memory.get("institutional_knowledge"):
+        ik = working_memory["institutional_knowledge"]
+        out["institutional_knowledge"] = {
+            "event_count": len(ik.get("operational_context_events") or ()),
+            "events": [
+                {
+                    "id": e.get("id"),
+                    "facility_code": e.get("facility_code"),
+                    "event_type": e.get("event_type"),
+                    "summary_ar": e.get("summary_ar"),
+                    "summary_en": e.get("summary_en"),
+                }
+                for e in (ik.get("operational_context_events") or ())[:6]
+                if isinstance(e, dict)
+            ],
+            "non_applicable_facilities": ik.get("non_applicable_facilities") or (),
+            "historical_correction_count": len(ik.get("historical_corrections") or ()),
+        }
+    if working_memory.get("discrepancy_diagnosis"):
+        dd = working_memory["discrepancy_diagnosis"]
+        out["discrepancy_diagnosis"] = {
+            "total_issues": dd.get("total_issues"),
+            "open_or_proposed": dd.get("open_or_proposed"),
+            "resolved": dd.get("resolved"),
+        }
     return out
 
 
@@ -409,13 +447,13 @@ _INJECTION_RE = re.compile(
 
 _FORECAST_RE = re.compile(
     r"\b(?:forecast\w*|predict\w*|project(?:ed|ions?)|next (?:month|quarter|year|week)|future occupancy)\b"
-    r"|توقع|التنب[ؤو]|المستقبل|(?:الشهر|الربع|العام)\s+(?:القادم|المقبل)",
+    r"|(?:^|\s)(?:توقع\w*|التنب[ؤو])|المستقبل|(?:الشهر|الربع|العام)\s+(?:القادم|المقبل)",
     re.IGNORECASE,
 )
 
 _CAUSAL_RE = re.compile(
     r"\b(?:root cause|why did|what caused|attribut\w+ to|due to staffing|prove causation)\b"
-    r"|ما\s+سبب\s+(?:ارتفاع|انخفاض|تغير)|لماذا\s+(?:ارتفع|انخفض|تغير)|تسبب\s+في|اثبت\s+السبب",
+    r"|ما\s+سبب\s+(?:ارتفاع|انخفاض|تغير)|(?:ما\s+(?:هو\s+)?)?السبب\s+الجذري|لماذا\s+(?:ارتفع|انخفض|تغير)|تسبب\s+في|اثبت\s+السبب",
     re.IGNORECASE,
 )
 
@@ -533,18 +571,30 @@ class DeterministicAgentProvider:
         wants_recon = any(k in norm for k in ("تعارض", "تطابق", "مطابقه", "مقارنه المصادر", "rec-cc-01", "reconcil", "conflict", "discrepanc"))
         wants_kpis = any(k in norm for k in (
             "مؤشر", "اشغال", "إشغال", "رعايه", "رعايات", "وفيات", "اقامه", "دوران", "تغطيه", "دخول", "خروج", "سرير", "اسره",
-            "kpi", "occupancy", "mortality", "alos", "turnover", "bed", "admission", "coverage", "critical care", "analys", "تحليل", "ملخص",
+            "حضان", "حديثي", "kpi", "occupancy", "mortality", "alos", "turnover", "bed", "admission", "coverage",
+            "critical care", "nicu", "incubator", "analys", "تحليل", "ملخص", "حاله الاداء", "نظره عامه",
         ))
         wants_compare_policy = any(k in norm for k in (
             "قارن", "مقارنه", "تغير", "السابق", "عتبه", "سياسه", "تقريب", "تقرير", "ملاحظات",
             "compare", "previous", "prior", "baseline", "threshold", "policy", "c01", "c02", "c19", "rounding",
         ))
+        wants_knowledge = any(k in norm for k in (
+            "معرفه", "اولويه", "اولويات", "مدخل", "مدخلات", "تشغيل", "توقف", "عطل", "صيانه", "انطباق", "تطبيق",
+            "knowledge", "priorit", "input", "context", "fault", "repair", "applicab", "t16",
+        ))
+        wants_cells = any(k in norm for k in (
+            "خليه", "خلايا", "شيت", "صفحه", "ورقه", "مصدر", "cell", "sheet", "lineage", "provenance",
+        ))
         wants_snapshots = any(k in norm for k in ("لقطه", "لقطات", "معتمد", "ملاحظات", "snapshot", "approved", "observation"))
         wants_propose_snapshot = any(k in norm for k in (
             "انشئ لقطه", "احفظ لقطه", "تجميد لقطه", "create snapshot", "seal snapshot", "propose snapshot",
         ))
+        wants_resolve_discrepancy = any(k in norm for k in (
+            "اعتمد تعارض", "حسم تعارض", "معالجه تعارض", "اعتماد المصدر", "اعتمد المصدر", "حسم الفارق",
+            "resolve discrepancy", "approve reconciliation", "propose resolution",
+        ))
 
-        if not (wants_legacy or wants_sources or wants_recon or wants_kpis or wants_compare_policy or wants_snapshots or wants_propose_snapshot):
+        if not (wants_legacy or wants_sources or wants_recon or wants_kpis or wants_compare_policy or wants_snapshots or wants_propose_snapshot or wants_knowledge or wants_cells or wants_resolve_discrepancy):
             # Support general analyst analytical queries mentioning a facility or period
             if period_key or facility_query:
                 wants_kpis = True
@@ -626,7 +676,7 @@ class DeterministicAgentProvider:
                     title_ar="فحص الفترات التقريرية المتاحة",
                     title_en="Inspect available reporting periods",
                 ))
-            if (wants_sources or wants_kpis or wants_recon) and "discover_permitted_sources" in tool_names:
+            if (wants_sources or wants_kpis or wants_recon or wants_cells) and "discover_permitted_sources" in tool_names:
                 subtasks.append("Discover permitted sources")
                 steps.append(LLMPlanStepProposal(
                     step_id="step_3_sources",
@@ -635,6 +685,16 @@ class DeterministicAgentProvider:
                     title_ar="اكتشاف المصادر المسجلة وفحص اكتمالها",
                     title_en="Discover permitted sources for period",
                     depends_on=("step_2_periods",),
+                ))
+            if (wants_knowledge or wants_kpis or wants_compare_policy) and "retrieve_institutional_knowledge" in tool_names:
+                subtasks.append("Retrieve institutional priorities, applicability (T16), and documented events")
+                steps.append(LLMPlanStepProposal(
+                    step_id="step_2b_knowledge",
+                    tool_name="retrieve_institutional_knowledge",
+                    arguments={"period_key": period_key, "service_code": "CRITICAL_CARE"} if period_key else {"service_code": "CRITICAL_CARE"},
+                    title_ar="استرجاع المعرفة المؤسسية والأحداث الموثقة وقابلية الخدمة",
+                    title_en="Retrieve institutional knowledge, applicability, and context events",
+                    depends_on=("step_1_facilities",) if any(s.step_id == "step_1_facilities" for s in steps) else (),
                 ))
             if (wants_recon or wants_kpis or wants_propose_snapshot) and "inspect_reconciliation_status" in tool_names:
                 subtasks.append("Inspect REC-CC-01 reconciliation status")
@@ -646,7 +706,27 @@ class DeterministicAgentProvider:
                     title_en="Inspect REC-CC-01 reconciliation status",
                     depends_on=("step_3_sources",) if any(s.step_id == "step_3_sources" for s in steps) else (),
                 ))
-            if (wants_kpis or wants_compare_policy or wants_propose_snapshot) and "compute_critical_care_kpis" in tool_names:
+            if (wants_recon or wants_cells or wants_knowledge) and "diagnose_discrepancies" in tool_names and len(steps) < 7:
+                subtasks.append("Diagnose REC-CC-01 discrepancies with policy precedence")
+                steps.append(LLMPlanStepProposal(
+                    step_id="step_4b_diagnose",
+                    tool_name="diagnose_discrepancies",
+                    arguments={"period_key": period_key, "domain_code": "critical_care"} if period_key else {"period_key": "2026-10", "domain_code": "critical_care"},
+                    title_ar="تشخيص تعارضات المصادر بالأدلة الخلوية وأسبقية المصادر",
+                    title_en="Diagnose discrepancies with cell lineage and policy precedence",
+                    depends_on=("step_4_reconciliation",) if any(s.step_id == "step_4_reconciliation" for s in steps) else (),
+                ))
+            if wants_cells and "inspect_cell_evidence" in tool_names and len(steps) < 8:
+                subtasks.append("Inspect cell-level source evidence")
+                steps.append(LLMPlanStepProposal(
+                    step_id="step_3b_cells",
+                    tool_name="inspect_cell_evidence",
+                    arguments={"period_key": period_key} if period_key else {"period_key": "2026-10"},
+                    title_ar="استرجاع أدلة الخلايا المصدرية الدقيقة",
+                    title_en="Inspect exact cell-level workbook evidence",
+                    depends_on=("step_3_sources",) if any(s.step_id == "step_3_sources" for s in steps) else (),
+                ))
+            if (wants_kpis or wants_compare_policy or wants_propose_snapshot or wants_knowledge) and "compute_critical_care_kpis" in tool_names:
                 subtasks.append("Compute deterministic Critical Care KPIs")
                 kpi_args: dict[str, Any] = {"care_type": care_type}
                 if period_key:
@@ -661,7 +741,7 @@ class DeterministicAgentProvider:
                     title_en="Compute deterministic Critical Care KPIs",
                     depends_on=tuple(s.step_id for s in steps if s.step_id in {"step_1_facilities", "step_2_periods", "step_4_reconciliation"}),
                 ))
-            if wants_compare_policy and "evaluate_policy_comparison" in tool_names:
+            if wants_compare_policy and "evaluate_policy_comparison" in tool_names and len(steps) < 10:
                 subtasks.append("Evaluate versioned comparison & rounding policies")
                 steps.append(LLMPlanStepProposal(
                     step_id="step_6_policy",
@@ -675,7 +755,7 @@ class DeterministicAgentProvider:
                     title_en="Evaluate effective-date comparison, threshold, and rounding policies",
                     depends_on=("step_5_kpis",) if any(s.step_id == "step_5_kpis" for s in steps) else (),
                 ))
-            if (wants_snapshots or wants_kpis) and "inspect_critical_care_snapshots" in tool_names:
+            if (wants_snapshots or wants_kpis) and "inspect_critical_care_snapshots" in tool_names and len(steps) < 10:
                 subtasks.append("Inspect snapshots and official observations")
                 steps.append(LLMPlanStepProposal(
                     step_id="step_7_snapshots",
@@ -685,7 +765,18 @@ class DeterministicAgentProvider:
                     title_en="Inspect Critical Care snapshots and observations",
                     depends_on=("step_5_kpis",) if any(s.step_id == "step_5_kpis" for s in steps) else (),
                 ))
-            if wants_propose_snapshot and "propose_critical_care_snapshot" in tool_names and actor_role in {"admin", "analyst", "reviewer"}:
+            if wants_resolve_discrepancy and "propose_discrepancy_resolution" in tool_names and actor_role in {"admin", "analyst", "reviewer"} and len(steps) < 10:
+                subtasks.append("Propose confirmation-gated discrepancy resolution")
+                steps.append(LLMPlanStepProposal(
+                    step_id="step_8b_propose_resolution",
+                    tool_name="propose_discrepancy_resolution",
+                    arguments={"reason": "Proposed per REC-CC-01 source precedence review."},
+                    title_ar="اقتراح معالجة تعارض مصدري بعد التأكيد البشري",
+                    title_en="Propose human-confirmed discrepancy resolution",
+                    depends_on=("step_4b_diagnose",) if any(s.step_id == "step_4b_diagnose" for s in steps) else (),
+                    requires_confirmation=True,
+                ))
+            if wants_propose_snapshot and "propose_critical_care_snapshot" in tool_names and actor_role in {"admin", "analyst", "reviewer"} and len(steps) < 10:
                 subtasks.append("Propose confirmation-gated snapshot sealing")
                 steps.append(LLMPlanStepProposal(
                     step_id="step_8_propose_snapshot",
@@ -1176,7 +1267,14 @@ class OpenAICompatibleLLMProvider:
 
     async def _post_chat(self, system_prompt: str, user_content: str, seconds: float) -> str:
         headers = {"Authorization": f"Bearer {self.key}"} if self.key else {}
-        payload = {
+        base = self.origin.rstrip("/")
+        if base.endswith("/v1/chat/completions"):
+            chat_url = base
+        elif base.endswith("/v1"):
+            chat_url = base + "/chat/completions"
+        else:
+            chat_url = base + "/v1/chat/completions"
+        base_payload: dict[str, Any] = {
             "model": self.model,
             "temperature": 0,
             "max_tokens": 1200,
@@ -1184,27 +1282,35 @@ class OpenAICompatibleLLMProvider:
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_content},
             ],
-            "response_format": {"type": "json_object"},
         }
-        try:
-            async with asyncio.timeout(seconds), httpx2.AsyncClient(
-                trust_env=False, follow_redirects=False, timeout=seconds,
-            ) as client:
-                async with client.stream(
-                    "POST", self.origin + "/v1/chat/completions", json=payload, headers=headers
-                ) as res:
-                    res.raise_for_status()
-                    if res.headers.get("content-encoding", "identity").lower() != "identity":
-                        raise ProviderError("provider_invalid")
-                    content = bytearray()
-                    async for part in res.aiter_raw(chunk_size=2048):
-                        content.extend(part)
-                        if len(content) > MAX_AGENT_RESPONSE:
+        payload_variants = (
+            {**base_payload, "response_format": {"type": "json_object"}},
+            base_payload,
+        )
+        content = bytearray()
+        for attempt_idx, payload in enumerate(payload_variants):
+            content.clear()
+            try:
+                async with asyncio.timeout(seconds), httpx2.AsyncClient(
+                    trust_env=False, follow_redirects=False, timeout=seconds,
+                ) as client:
+                    async with client.stream("POST", chat_url, json=payload, headers=headers) as res:
+                        if res.status_code in {400, 422} and attempt_idx == 0:
+                            # Some local inference servers reject response_format={"type":"json_object"}
+                            continue
+                        res.raise_for_status()
+                        if res.headers.get("content-encoding", "identity").lower() != "identity":
                             raise ProviderError("provider_invalid")
-        except (httpx2.HTTPError, TimeoutError):
-            raise ProviderError("provider_unavailable") from None
+                        async for part in res.aiter_raw(chunk_size=2048):
+                            content.extend(part)
+                            if len(content) > MAX_AGENT_RESPONSE:
+                                raise ProviderError("provider_invalid")
+                        break
+            except (httpx2.HTTPError, TimeoutError):
+                raise ProviderError("provider_unavailable") from None
         try:
-            return str(json.loads(content)["choices"][0]["message"]["content"])
+            raw_text = str(json.loads(content)["choices"][0]["message"]["content"])
+            return _extract_json_object(raw_text)
         except (ValueError, TypeError, KeyError, IndexError):
             raise ProviderError("provider_invalid") from None
 
@@ -1222,10 +1328,16 @@ class OpenAICompatibleLLMProvider:
     ) -> LLMPlanResponse:
         data_class = "synthetic_demonstration" if mode == "synthetic" else "institutional_aggregate_internal"
         system = (
-            "You are the GOTHI Technical Office planning agent. Return strictly JSON matching "
-            "LLMPlanResponse (goal_ar, goal_en, subtasks, steps[{step_id, tool_name, arguments, title_ar, title_en, "
-            "depends_on, requires_confirmation}], abstention_reason, refusal_reason). "
-            "Use ONLY tool names from available_tools. Never invent numbers."
+            "You are the GOTHI Technical Office planning agent. Return strictly a single JSON object matching "
+            "LLMPlanResponse with keys: goal_ar, goal_en, subtasks (list of strings), steps (list of objects with "
+            "step_id, tool_name, arguments, title_ar, title_en, depends_on, requires_confirmation), "
+            "abstention_reason (string|null), refusal_reason (string|null). "
+            "Use ONLY tool names listed in available_tools (13 closed tools including retrieve_institutional_knowledge, "
+            "inspect_cell_evidence, diagnose_discrepancies, propose_discrepancy_resolution). "
+            "For analytical requests include list_authorized_facilities/list_reporting_periods, "
+            "retrieve_institutional_knowledge, inspect_reconciliation_status, compute_critical_care_kpis, and "
+            "diagnose_discrepancies/inspect_cell_evidence when conflicts or cell provenance are requested. "
+            "Never invent numbers or propose unauthorized tools."
         )
         outbound = OutboundPlanPayload(
             task_text=sanitize_untrusted_text(task_text, max_len=2000),
@@ -1299,9 +1411,13 @@ class OpenAICompatibleLLMProvider:
     ) -> LLMSynthesisResponse:
         data_class = "synthetic_demonstration" if mode == "synthetic" else "institutional_aggregate_internal"
         system = (
-            "Synthesize an evidence-grounded Arabic and English executive analyst response as strictly JSON "
-            "matching LLMSynthesisResponse. Use ONLY exact verified numbers from working_memory; never invent "
-            "figures or causes; never use deprecated terms."
+            "Synthesize an evidence-grounded Arabic and English Technical Office analyst response as strictly a JSON "
+            "object matching LLMSynthesisResponse (narrative_ar, narrative_en, findings_draft, claims_draft, "
+            "limitations_ar, limitations_en). Follow GOTHI DrEssam Arabic conventions: organize observations using "
+            "الملاحظات الهامة والعاجلة, الملاحظات المزمنة, الملاحظات الهامة وغير العاجلة, الإيجابيات; express "
+            "decreases verbally without negative percentage signs; include a clinical-context guardrail "
+            "(ضابط سياق إكلينيكي) whenever crude mortality appears; separate internal discrepancies from official "
+            "claims; use ONLY exact verified numbers from working_memory_summary; never invent figures or causes."
         )
         outbound = OutboundSynthesisPayload(
             task_text=sanitize_untrusted_text(task_text, max_len=2000),

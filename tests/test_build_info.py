@@ -19,7 +19,7 @@ def test_version_endpoint_returns_non_sensitive_build_identity(tmp_path: Path) -
         body = resp.json()
         assert body["app_version"] == build_info.APP_VERSION
         assert body["api_contract_version"] == "v1+v2"
-        assert body["schema_version"] == 7
+        assert body["schema_version"] == 8
         assert body["storage_backend"] == "sqlite"
         assert body["backend_runtime_id"].startswith("gothi-be-")
         assert body["data_classification"] == "synthetic_demonstration"

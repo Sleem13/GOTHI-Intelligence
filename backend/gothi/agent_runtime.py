@@ -1,6 +1,7 @@
 """Bounded Copilot and Agent-First execution, checkpoints, traces, and human confirmation."""
 
 import json
+import os
 import re
 import sqlite3
 from collections.abc import Callable
@@ -30,8 +31,16 @@ from .agent_contracts import (
     ToolName,
     ToolSummary,
     ToolTraceEntry,
+    UnifiedAnalyticalOutputContract,
     VerifiedClaim,
 )
+from .analyst_feedback import persist_task_findings
+from .institutional_knowledge import (
+    group_findings_by_official_sections,
+    render_phase1b_arabic_preview,
+    synthesize_structured_findings,
+)
+from .institutional_reconciliation import decide_reconciliation_issue
 from .agent_provider import (
     DeterministicAgentProvider,
     LLMPlanResponse,
@@ -833,6 +842,33 @@ class AgentRuntime:
                     args["period_key"] = pk
             if not args.get("reference_period_key") and hints.reference_period_key:
                 args["reference_period_key"] = hints.reference_period_key
+        elif step.tool_name in {"retrieve_institutional_knowledge", "inspect_cell_evidence", "diagnose_discrepancies"}:
+            if not args.get("period_key"):
+                kpi_data = working_memory.get("critical_care_kpis") or {}
+                pk = kpi_data.get("active_period") or hints.period_key or working_memory.get("latest_period_key")
+                if pk:
+                    args["period_key"] = pk
+                elif step.tool_name != "retrieve_institutional_knowledge":
+                    args["period_key"] = "2026-10"
+            if not args.get("facility_id"):
+                matched = working_memory.get("matched_facility_ids") or []
+                if hints.facility_id:
+                    args["facility_id"] = hints.facility_id
+                elif len(matched) == 1:
+                    args["facility_id"] = matched[0]
+        elif step.tool_name == "propose_discrepancy_resolution":
+            if not args.get("issue_id"):
+                diag = working_memory.get("discrepancy_diagnosis") or {}
+                for a in diag.get("assessments") or ():
+                    if a.get("status") != "RESOLVED" and a.get("issue_id"):
+                        args["issue_id"] = a["issue_id"]
+                        break
+                if not args.get("issue_id"):
+                    recon = working_memory.get("reconciliation") or {}
+                    for iss in recon.get("issues") or ():
+                        if iss.get("status") != "RESOLVED" and iss.get("id"):
+                            args["issue_id"] = iss["id"]
+                            break
         return args
 
     def _record_tool_memory(
@@ -927,6 +963,44 @@ class AgentRuntime:
                 working_memory["pending_confirmation"] = output_dict
             else:
                 working_memory["snapshot_blocked"] = output_dict
+        elif tool_name == "retrieve_institutional_knowledge":
+            cleaned_ik = dict(output_dict)
+            if isinstance(cleaned_ik.get("operational_context_events"), list):
+                cleaned_events = []
+                for ev in cleaned_ik["operational_context_events"]:
+                    if isinstance(ev, dict):
+                        evc = dict(ev)
+                        for key in ("summary_ar", "summary_en", "documented_source_ref"):
+                            if isinstance(evc.get(key), str):
+                                evc[key] = sanitize_untrusted_text(evc[key], max_len=240)
+                        cleaned_events.append(evc)
+                    else:
+                        cleaned_events.append(ev)
+                cleaned_ik["operational_context_events"] = cleaned_events
+            working_memory["institutional_knowledge"] = cleaned_ik
+        elif tool_name == "inspect_cell_evidence":
+            working_memory["cell_evidence"] = output_dict
+            for ce in output_dict.get("items") or ():
+                if ce.get("facility_id"):
+                    touched_facilities.add(ce["facility_id"])
+        elif tool_name == "diagnose_discrepancies":
+            working_memory["discrepancy_diagnosis"] = output_dict
+            for a in output_dict.get("assessments") or ():
+                if a.get("facility_id"):
+                    touched_facilities.add(a["facility_id"])
+        elif tool_name == "propose_discrepancy_resolution":
+            if output_dict.get("ready_to_apply"):
+                working_memory["pending_confirmation"] = output_dict
+            else:
+                working_memory["discrepancy_proposal_blocked"] = output_dict
+
+    def _llm_timeout_seconds(self) -> float:
+        if self.agent_provider.execution_tier in {"local_llm", "external_llm"}:
+            try:
+                return max(5.0, float(os.environ.get("GOTHI_AGENT_LLM_TIMEOUT_SECONDS", "20.0")))
+            except ValueError:
+                return 20.0
+        return 5.0
 
     def _run_checkpointed_steps(
         self,
@@ -951,7 +1025,8 @@ class AgentRuntime:
         pause_after_step: int | None,
     ) -> AgentTaskExecution:
         started = perf_counter()
-        deadline = started + max(WORK_SECONDS, 15.0)
+        llm_secs = self._llm_timeout_seconds()
+        deadline = started + max(WORK_SECONDS, 15.0, llm_secs * 2.5)
 
         def check_live():
             if perf_counter() >= deadline:
@@ -1325,11 +1400,14 @@ class AgentRuntime:
                 policy_notices_ar=gate.provisional_notices_ar,
                 policy_notices_en=gate.provisional_notices_en,
                 trusted_classification=trusted_class,
-                seconds=5.0,
+                seconds=llm_secs,
             )
         except ProviderError as exc:
             provider_fallback = True
             provider_error = str(exc)
+            used_tier = "deterministic"
+            used_provider_name = "deterministic"
+            used_model = None
             synth = DeterministicAgentProvider().synthesize_answer(
                 task_text=req.task,
                 language=req.language,
@@ -1378,12 +1456,18 @@ class AgentRuntime:
                 provider_error=provider_error,
             )
 
+        structured_findings, discrepancy_register = synthesize_structured_findings(
+            working_memory=working_memory,
+            mode=req.mode,
+        )
+
         verification = verify_agent_task_result(
             working_memory=working_memory,
             narrative_ar=synth.narrative_ar,
             narrative_en=synth.narrative_en,
             findings=findings,
             claims=verified_claims,
+            structured_findings=structured_findings,
             policy_notices_ar=gate.provisional_notices_ar,
             policy_notices_en=gate.provisional_notices_en,
         )
@@ -1434,11 +1518,57 @@ class AgentRuntime:
         if working_memory.get("legacy_runs"):
             verified_metrics["legacy_runs"] = working_memory["legacy_runs"]
 
+        kpi_wm = working_memory.get("critical_care_kpis") or {}
+        ik_wm = working_memory.get("institutional_knowledge") or {}
+        snaps_wm = (working_memory.get("snapshots") or {}).get("snapshots") or []
+        latest_snap = snaps_wm[0] if snaps_wm else {}
+        official_sections = group_findings_by_official_sections(structured_findings)
+        arabic_preview = render_phase1b_arabic_preview(
+            period_key=str(kpi_wm.get("active_period") or req.scope_hints.period_key or working_memory.get("latest_period_key") or "غير محدد"),
+            summary=kpi_wm.get("summary"),
+            intensive_summary=kpi_wm.get("intensive_summary"),
+            intermediate_summary=kpi_wm.get("intermediate_summary"),
+            findings=structured_findings,
+            discrepancies=discrepancy_register,
+            non_applicable_facilities=tuple(kpi_wm.get("non_applicable_facilities") or ik_wm.get("non_applicable_facilities") or ()),
+            clinical_disclaimer_ar=str(kpi_wm.get("clinical_disclaimer_ar") or ""),
+        ) if kpi_wm else ""
+
+        output_contract = UnifiedAnalyticalOutputContract(
+            task_id=task_id,
+            snapshot_id=latest_snap.get("id"),
+            snapshot_sha256=latest_snap.get("snapshot_sha256"),
+            snapshot_status=str(latest_snap.get("status") or "UNSEALED"),  # type: ignore[arg-type]
+            period_key=kpi_wm.get("active_period"),
+            reference_period_key=kpi_wm.get("reference_period_key"),
+            data_classification="synthetic_demonstration",
+            policy_versions=tuple(str(x) for x in ([kpi_wm.get("kpi_registry_version")] if kpi_wm.get("kpi_registry_version") else [])),
+            kpi_summary={
+                "summary": kpi_wm.get("summary"),
+                "intensive_summary": kpi_wm.get("intensive_summary"),
+                "intermediate_summary": kpi_wm.get("intermediate_summary"),
+                "comparison": kpi_wm.get("comparison"),
+            } if kpi_wm else {},
+            facility_comparison=tuple(kpi_wm.get("facility_comparison") or ()),
+            specialty_comparison=tuple(kpi_wm.get("specialty_comparison") or ()),
+            non_applicable_facilities=tuple(kpi_wm.get("non_applicable_facilities") or ik_wm.get("non_applicable_facilities") or ()),
+            verified_claims=verified_claims,
+            structured_findings=structured_findings,
+            official_arabic_sections=official_sections,
+            internal_discrepancy_register=discrepancy_register,
+            arabic_report_preview=arabic_preview,
+            verification_report=verification,
+        )
+
         task_result = AgentTaskResult(
             narrative_ar=synth.narrative_ar,
             narrative_en=synth.narrative_en,
             findings=findings,
             verified_claims=verified_claims,
+            structured_findings=structured_findings,
+            discrepancy_register=discrepancy_register,
+            arabic_report_preview=arabic_preview,
+            output_contract=output_contract,
             limitations_ar=synth.limitations_ar,
             limitations_en=synth.limitations_en,
             policy_notices_ar=gate.provisional_notices_ar,
@@ -1468,6 +1598,12 @@ class AgentRuntime:
                     self._now_iso(),
                     task_id,
                 ),
+            )
+            persist_task_findings(
+                db,
+                task_id=task_id,
+                snapshot_id=latest_snap.get("id"),
+                structured_findings=structured_findings,
             )
             self._save_checkpoint(
                 db,
@@ -1522,7 +1658,7 @@ class AgentRuntime:
                 failure_reason=failure_reason,
                 remaining_replans=remaining_replans,
                 trusted_classification=trusted_class,
-                seconds=4.0,
+                seconds=self._llm_timeout_seconds(),
             )
         except ProviderError:
             return DeterministicAgentProvider().replan_task(
@@ -1664,8 +1800,8 @@ class AgentRuntime:
             correlation = row[2]
             trusted_class = self._trusted_dataset_classification(db, req.mode)
             db.execute(
-                "UPDATE agent_tasks SET state = 'PLANNING', worker_active = 1, updated_at = ? WHERE id = ?",
-                (self._now_iso(), tid),
+                "UPDATE agent_tasks SET state = 'PLANNING', worker_active = 1, expires = ?, updated_at = ? WHERE id = ?",
+                (time() + max(float(LEASE_SECONDS), self._llm_timeout_seconds() * 2.5), self._now_iso(), tid),
             )
 
         try:
@@ -1685,7 +1821,7 @@ class AgentRuntime:
                     scope_hints=req.scope_hints.model_dump(mode="json"),
                     actor_role=actor.role,
                     trusted_classification=trusted_class,
-                    seconds=5.0,
+                    seconds=self._llm_timeout_seconds(),
                 )
             except ProviderError as exc:
                 provider_fallback = True
@@ -1920,6 +2056,51 @@ class AgentRuntime:
                 raise AccessError(409, "confirmation_unavailable", "Task confirmation was already claimed.")
             res = AgentTaskResult.model_validate_json(row[13])
             pending = res.pending_confirmation or {}
+            if pending.get("action_type") == "resolve_discrepancy":
+                issue_id = pending.get("issue_id")
+                if not issue_id:
+                    raise AccessError(409, "confirmation_unavailable", "No pending discrepancy resolution found.")
+                resolved_issue = decide_reconciliation_issue(
+                    db,
+                    issue_id=str(issue_id),
+                    action=str(pending.get("action") or "approve"),
+                    reason=str(pending.get("reason") or "Confirmed by analyst via agent gate."),
+                    manual_value=None,
+                    user=user,
+                    correlation_id=correlation,
+                )
+                seq = int(db.execute("SELECT COALESCE(MAX(seq), 0) FROM agent_task_traces WHERE task_id = ?", (tid,)).fetchone()[0]) + 1
+                digest = sha256(json.dumps(resolved_issue, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+                self._append_trace(
+                    db,
+                    task_id=tid,
+                    seq=seq,
+                    step_id="confirm_resolve_discrepancy",
+                    tool_name="propose_discrepancy_resolution",
+                    tool_version="2.0.0",
+                    access_mode="write_requires_confirmation",
+                    status="SUCCEEDED",
+                    args_redacted={"issue_id": issue_id, "confirmed": True},
+                    output_digest=digest,
+                    duration_ms=round((perf_counter() - started) * 1000, 2),
+                    error_code=None,
+                )
+                confirmed_res = res.model_copy(
+                    update={
+                        "confirmed_artifact": resolved_issue,
+                        "narrative_ar": res.narrative_ar + f" تم تأكيد حسم التعارض ({issue_id}) غير المتلف مع حفظ البيانات الخام.",
+                        "narrative_en": res.narrative_en + f" Confirmed non-destructive reconciliation decision for issue {issue_id}.",
+                    }
+                )
+                db.execute(
+                    "UPDATE agent_tasks SET state = 'SUCCEEDED', result_json = ?, expires = ?, updated_at = ? WHERE id = ?",
+                    (confirmed_res.model_dump_json(), time() + LEASE_SECONDS, self._now_iso(), tid),
+                )
+                record(db, user.id, correlation, "agent.task_confirmed", tid, issue_id=issue_id)
+                updated = self._load_task_row(db, tid, user.id)
+                t_cnt, c_cnt = self._task_counts(db, tid)
+                return self._row_to_execution(updated, trace_count=t_cnt, checkpoint_count=c_cnt)
+
             period_key = pending.get("period_key")
             if not period_key:
                 raise AccessError(409, "confirmation_unavailable", "No pending snapshot proposal found.")

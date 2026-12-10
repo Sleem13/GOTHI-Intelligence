@@ -323,24 +323,26 @@ def test_postgres_serving_end_to_end_concurrency_rollback_and_migration(tmp_path
     mig_schema = f"gothi_mig_{uuid4().hex[:10]}"
 
     try:
-        # 1. Verify migrations (v1..v7) + rollback (v7->v6->v5->v4->v2) + re-migrate.
+        # 1. Verify migrations (v1..v8) + rollback (v8->v7->v6->v5->v4->v2) + re-migrate.
         cfg = PostgresConfig(dsn=dsn, schema=schema, pool_min=2, pool_max=10)
         store = PostgresRuns(cfg)
         try:
             store.migrate()
             with store.transaction() as db:
-                assert store.schema_version(db) == 7
+                assert store.schema_version(db) == 8
                 assert db.execute("SELECT COUNT(*) FROM facilities").fetchone()[0] >= 3
                 assert db.execute("SELECT COUNT(*) FROM financial_coverage_categories").fetchone()[0] == 4
                 assert db.execute("SELECT COUNT(*) FROM kpi_definitions_v2 WHERE domain_code = 'critical_care'").fetchone()[0] == 13
                 assert db.execute("SELECT COUNT(*) FROM institutional_policy_versions").fetchone()[0] >= 6
+                assert db.execute("SELECT COUNT(*) FROM medical_specialties WHERE code = 'NICU_INCUBATORS'").fetchone()[0] == 1
+            assert store.rollback_migration(7) == 7
             assert store.rollback_migration(6) == 6
             assert store.rollback_migration(5) == 5
             assert store.rollback_migration(4) == 4
             assert store.rollback_migration(2) == 2
             store.migrate()
             with store.transaction() as db:
-                assert store.schema_version(db) == 7
+                assert store.schema_version(db) == 8
         finally:
             store.close()
 
@@ -361,7 +363,7 @@ def test_postgres_serving_end_to_end_concurrency_rollback_and_migration(tmp_path
             ):
                 ready_resp = admin.get("/ready")
                 ready = check(ready_resp)
-                assert ready == {"status": "ready", "mode": "synthetic_only", "schema": 7}
+                assert ready == {"status": "ready", "mode": "synthetic_only", "schema": 8}
                 assert ready_resp.headers.get("X-Gothi-Storage-Backend") == "postgresql"
 
                 sign_in(admin, "pg-admin", admin_pw)
@@ -386,9 +388,9 @@ def test_postgres_serving_end_to_end_concurrency_rollback_and_migration(tmp_path
                 assert cc_kpis["approval_status"] == "provisional"
                 assert len(cc_kpis["items"]) == 13
 
-                # 2d. Verify Phase 1A v7 agent tools & policy endpoints on live PostgreSQL.
+                # 2d. Verify Phase 1A/1B agent tools & policy endpoints on live PostgreSQL.
                 agent_tools = check(admin.get("/v2/agent/tools"))
-                assert len(agent_tools["tools"]) == 9
+                assert len(agent_tools["tools"]) == 13
                 agent_policies = check(admin.get("/v2/agent/policies"))
                 assert len(agent_policies["conflicts"]) == 24
 
@@ -464,6 +466,32 @@ def test_postgres_serving_end_to_end_concurrency_rollback_and_migration(tmp_path
                 assert len(check(admin.get(f"/v2/agent/tasks/{done_admin['id']}/traces"))["items"]) >= 5
                 assert len(check(admin.get(f"/v2/agent/tasks/{done_admin['id']}/checkpoints"))["items"]) >= 1
 
+                # Phase 1B v8 endpoints: operational context, service applicability, structured findings & analyst corrections
+                op_ev = check(admin.post("/v2/agent/operational-context", json={
+                    "facility_id": syn_fac_ids["SYN-HOSP-NORTH"],
+                    "period_key": "2026-10",
+                    "service_code": "CRITICAL_CARE",
+                    "event_type": "equipment_repair",
+                    "input_category": "equipment",
+                    "priority_code": "P11",
+                    "summary_ar": "صيانة دورية موثقة بوحدة الرعاية التجريبية.",
+                    "summary_en": "Documented maintenance event at synthetic ICU.",
+                    "documented_source_ref": "SYN-PG-MAINT-01",
+                }), 201)
+                assert len(check(admin.get(f"/v2/agent/operational-context?facility_id={syn_fac_ids['SYN-HOSP-NORTH']}"))["items"]) >= 1
+                pg_findings = check(admin.get(f"/v2/agent/tasks/{done_admin['id']}/findings"))["items"]
+                assert len(pg_findings) >= 1
+                pg_preview = check(admin.get(f"/v2/agent/tasks/{done_admin['id']}/preview"))
+                assert pg_preview["output_contract"] is not None
+                pg_corr = check(admin.post(f"/v2/agent/findings/{pg_findings[0]['id']}/corrections", json={
+                    "correction_type": "facility_specific_knowledge",
+                    "correction_reason": "Live PostgreSQL v8 non-destructive correction check.",
+                    "corrected_priority": "P1",
+                }), 201)
+                assert pg_corr["finding_version_no"] == 2
+                assert pg_corr["promotes_to_global_policy"] is False
+                assert op_ev["id"]
+
                 # Checkpoint pause, resume, and duplicate resume 409 against live PostgreSQL
                 with app.state.run_store.transaction() as db:
                     ad_row = db.execute("SELECT id, username, role, active FROM users WHERE role = 'admin' LIMIT 1").fetchone()
@@ -525,15 +553,25 @@ def test_postgres_serving_end_to_end_concurrency_rollback_and_migration(tmp_path
         # After server shutdown, pool must be cleanly closed.
         assert app.state.run_store.pool_stats() == {}
 
-        # 4b. Verify stateful live PostgreSQL v7 -> v6 rollback -> v6 -> v7 re-migration with populated data.
+        # 4b. Verify stateful live PostgreSQL v8 -> v7 -> v6 rollback -> re-migration to v8 with populated data.
         store_stateful = PostgresRuns(cfg)
         try:
             with store_stateful.transaction() as db:
-                assert store_stateful.schema_version(db) == 7
+                assert store_stateful.schema_version(db) == 8
                 assert db.execute("SELECT COUNT(*) FROM runs").fetchone()[0] >= 1
                 assert db.execute("SELECT COUNT(*) FROM calculation_snapshots WHERE id = ?", (pg_snap["id"],)).fetchone()[0] == 1
                 assert db.execute("SELECT COUNT(*) FROM agent_tasks").fetchone()[0] >= 2
                 assert db.execute("SELECT COUNT(*) FROM agent_task_checkpoints").fetchone()[0] >= 2
+                assert db.execute("SELECT COUNT(*) FROM analytical_findings").fetchone()[0] >= 1
+                assert db.execute("SELECT COUNT(*) FROM analyst_corrections").fetchone()[0] >= 1
+
+            assert store_stateful.rollback_migration(7) == 7
+            with store_stateful.transaction() as db:
+                assert store_stateful.schema_version(db) == 7
+                assert db.execute("SELECT to_regclass('analytical_findings')").fetchone()[0] is None
+                assert db.execute("SELECT to_regclass('analyst_corrections')").fetchone()[0] is None
+                assert db.execute("SELECT COUNT(*) FROM agent_tasks").fetchone()[0] >= 2
+                assert db.execute("SELECT COUNT(*) FROM calculation_snapshots WHERE id = ?", (pg_snap["id"],)).fetchone()[0] == 1
 
             assert store_stateful.rollback_migration(6) == 6
             with store_stateful.transaction() as db:
@@ -547,8 +585,9 @@ def test_postgres_serving_end_to_end_concurrency_rollback_and_migration(tmp_path
 
             store_stateful.migrate()
             with store_stateful.transaction() as db:
-                assert store_stateful.schema_version(db) == 7
+                assert store_stateful.schema_version(db) == 8
                 assert db.execute("SELECT COUNT(*) FROM institutional_policy_versions").fetchone()[0] >= 6
+                assert db.execute("SELECT COUNT(*) FROM medical_specialties WHERE code = 'NICU_INCUBATORS'").fetchone()[0] == 1
                 assert db.execute("SELECT COUNT(*) FROM runs").fetchone()[0] >= 1
                 assert db.execute("SELECT COUNT(*) FROM calculation_snapshots WHERE id = ?", (pg_snap["id"],)).fetchone()[0] == 1
         finally:

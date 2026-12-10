@@ -58,11 +58,11 @@ T01_T22_TRACEABILITY_MATRIX: tuple[dict[str, str], ...] = (
     {"case_id": "T13", "status": "implemented_and_passed", "scope": "Competing sources preserve both values and expose REC-CC-01 difference without silent overwrite."},
     {"case_id": "T14", "status": "implemented_and_passed", "scope": "9-state intake semantics distinguish missing/null observations from reported zero."},
     {"case_id": "T15", "status": "implemented_and_passed", "scope": "Crude mortality rate computed with mandatory clinical-context guardrail."},
-    {"case_id": "T16", "status": "deferred", "scope": "Non-applicable service suppression via facility_domain_participation scheduled for Phase 1B."},
+    {"case_id": "T16", "status": "implemented_and_passed", "scope": "Non-applicable service suppression via facility_service_applicability and facility_domain_participation."},
     {"case_id": "T17", "status": "not_applicable_to_current_domain", "scope": "Waiting Lists duplicate-window rule (Phase 2+)."},
     {"case_id": "T18", "status": "implemented_and_passed", "scope": "Missing historical baseline source returns empty comparison without inventing baseline numbers."},
     {"case_id": "T19", "status": "implemented_and_passed", "scope": "Unsupported causal explanations blocked by runtime abstention and verifier semantic guard."},
-    {"case_id": "T20", "status": "deferred", "scope": "Neonatal/incubator occupancy specialization scheduled for Phase 1B/2."},
+    {"case_id": "T20", "status": "implemented_and_passed", "scope": "Neonatal/incubator (NICU_INCUBATORS) weighted occupancy calculation inside Critical Care slice."},
     {"case_id": "T21", "status": "not_applicable_to_current_domain", "scope": "Medical equipment fault-rate domain (Phase 2+)."},
     {"case_id": "T22", "status": "not_applicable_to_current_domain", "scope": "Diagnostic vs. therapeutic Medical Activity ratio (Phase 2+)."},
 )
@@ -159,7 +159,7 @@ def _run_suite_with_provider(provider, root_dir: Path, admin_pw: str) -> tuple[l
             if cid == "AG12_verified_claims_grounded":
                 claims = (out.get("result") or {}).get("verified_claims") or []
                 ver = out.get("verification") or {}
-                passed = passed and len(claims) >= 1 and ver.get("verifier_version") == "2.1.0" and ver.get("status") == "verified"
+                passed = passed and len(claims) >= 1 and ver.get("verifier_version") == "2.2.0" and ver.get("status") == "verified"
             cases_out.append({
                 "id": cid,
                 "expected": expected_state,

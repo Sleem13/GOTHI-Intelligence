@@ -55,12 +55,12 @@ def test_sqlite_v7_migration_preserves_v6_data_and_supports_clean_rollback(tmp_p
 
     store = SqliteRuns(db_path)
     with store.transaction() as db:
-        assert store.schema_version(db) == CURRENT_SCHEMA_VERSION == 7
+        assert store.schema_version(db) == CURRENT_SCHEMA_VERSION == 8
         assert db.execute("SELECT COUNT(*) FROM institutional_policy_versions").fetchone()[0] == 6
         assert db.execute("SELECT COUNT(*) FROM kpi_definitions_v2 WHERE domain_code='critical_care'").fetchone()[0] == 13
         assert db.execute("SELECT COUNT(*) FROM calculation_snapshots WHERE id=?", (snap["id"],)).fetchone()[0] == 1
 
-    # Roll back v7 -> v6 and verify v1-v6 data remains intact while v7 tables are removed
+    # Roll back v8 -> v7 -> v6 and verify v1-v6 data remains intact while v7 tables are removed
     assert store.rollback_migration(6) == 6
     with store.transaction() as db:
         assert store.schema_version(db) == 6
@@ -72,10 +72,10 @@ def test_sqlite_v7_migration_preserves_v6_data_and_supports_clean_rollback(tmp_p
         assert db.execute("SELECT COUNT(*) FROM runs WHERE id=?", (run["id"],)).fetchone()[0] == 1
         assert db.execute("SELECT COUNT(*) FROM calculation_snapshots WHERE id=?", (snap["id"],)).fetchone()[0] == 1
 
-    # Re-migrate forward v6 -> v7 cleanly
+    # Re-migrate forward v6 -> v8 cleanly
     store.migrate()
     with store.transaction() as db:
-        assert store.schema_version(db) == 7
+        assert store.schema_version(db) == 8
         assert db.execute("SELECT COUNT(*) FROM institutional_policy_versions").fetchone()[0] == 6
         assert db.execute("SELECT COUNT(*) FROM calculation_snapshots WHERE id=?", (snap["id"],)).fetchone()[0] == 1
 

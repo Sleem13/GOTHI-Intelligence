@@ -30,6 +30,9 @@ REQUIRED_TABLES = {
     7: {
         "agent_tasks", "agent_task_checkpoints", "agent_task_traces", "institutional_policy_versions",
     },
+    8: {
+        "operational_context_events", "facility_service_applicability", "analytical_findings", "analyst_corrections",
+    },
 }
 
 
