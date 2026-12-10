@@ -23,8 +23,8 @@ Supported flags:
 From the repository root in the server terminal:
 
 ```powershell
-py -3.12 -m venv .venv312
-$python = '.\.venv312\Scripts\python.exe'
+py -3.12 -m venv .venv
+$python = '.\.venv\Scripts\python.exe'
 & $python -m pip install -r requirements-dev.txt
 $workspace = Join-Path $env:LOCALAPPDATA ('gothi-demo-' + [guid]::NewGuid().ToString('N'))
 & $python -m scripts.executive_demo prepare $workspace

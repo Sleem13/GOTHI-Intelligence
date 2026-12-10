@@ -26,7 +26,7 @@ The launcher resolves its own repository root, displays active Git branch and co
 
 ### Manual Startup
 
-The local synthetic PoV (`develop` `ac6979a` / Phase C1) publishes sanitized synthetic source and evidence on GitHub. [Native setup and recovery](docs/deployment/LOCAL_DEPLOYMENT.md) · [Local runtime recovery report](LOCAL_RUNTIME_RECOVERY_REPORT.md) · [Arabic executive walkthrough](docs/demo/EXECUTIVE_DEMO_SCRIPT_AR.md) · [Release evidence](docs/reviews/FINAL_RELEASE_REPORT.md)
+The local synthetic PoV on authoritative `main` (SQLite/PostgreSQL schema `v8`) publishes sanitized synthetic source and evidence on GitHub. It integrates the Agent-First Technical Office runtime (`/v2/agent/*`, 13 closed tools, Semantic Verifier `v2.2.0`, Knowledge Engine, and `UnifiedAnalyticalOutputContract`) with the verified Critical Care vertical slice. [Native setup and recovery](docs/deployment/LOCAL_DEPLOYMENT.md) · [Local runtime recovery report](LOCAL_RUNTIME_RECOVERY_REPORT.md) · [Phase 1B Medical Intelligence Report](PHASE_1B_MEDICAL_INTELLIGENCE_REPORT.md) · [Arabic executive walkthrough](docs/demo/EXECUTIVE_DEMO_SCRIPT_AR.md) · [Release evidence](docs/reviews/FINAL_RELEASE_REPORT.md)
 
 Use Python 3.12 and Node.js 24 or a newer supported LTS version. The Python constraints and frontend lockfile record the dependencies used for verification.
 
@@ -146,6 +146,9 @@ npm --prefix frontend run typecheck
 npm --prefix frontend test
 npm --prefix frontend run build
 python -m scripts.evaluate_copilot
+python -m scripts.evaluate_agent_phase1a
+python -m scripts.evaluate_agent_phase1b
+python -m scripts.demo_phase1b_critical_care
 python -m scripts.benchmark_copilot
 ```
 
