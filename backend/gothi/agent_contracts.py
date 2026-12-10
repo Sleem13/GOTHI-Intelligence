@@ -284,7 +284,7 @@ class VerifiedClaim(Contract):
 
 class VerificationReport(Contract):
     status: Literal["verified", "rejected", "not_applicable"]
-    verifier_version: str = "2.1.0"
+    verifier_version: str = "2.2.0"
     numeric_checked_count: int = 0
     claims_checked_count: int = 0
     ungrounded_numbers: tuple[str, ...] = ()
@@ -297,11 +297,248 @@ class VerificationReport(Contract):
     notes: tuple[str, ...] = ()
 
 
+AnalyticalClassification = Literal[
+    "clinical_performance",
+    "routine_fluctuation",
+    "activity_change",
+    "capacity_constraint",
+    "equipment_interruption",
+    "chronic_recurring",
+    "data_quality_anomaly",
+    "potential_achievement",
+    "unsupported_blocked",
+]
+
+OperationalInputCategory = Literal[
+    "human_resources",
+    "infrastructure",
+    "equipment",
+    "medications",
+    "medical_supplies",
+    "financing",
+    "data_governance",
+    "unknown",
+]
+
+FindingReviewStatus = Literal["DRAFT", "REVIEWED", "CORRECTED", "APPROVED", "ABSTAINED"]
+
+CorrectionType = Literal[
+    "one_time_data_correction",
+    "facility_specific_knowledge",
+    "methodological_improvement",
+    "reporting_language_preference",
+    "candidate_policy_change",
+]
+
+
+class StructuredAnalyticalFinding(Contract):
+    """Canonical Section 7 analytical finding contract with full evidence & policy provenance."""
+
+    finding_id: str
+    facility_id: str | None = None
+    facility_code: str = "NETWORK"
+    facility_name_ar: str = ""
+    facility_name_en: str = ""
+    reporting_period: str
+    medical_service: str = "CRITICAL_CARE"
+    medical_service_ar: str = "الرعايات المركزة والمتوسطة"
+    care_type: Literal["all", "intensive", "intermediate"] = "all"
+    specialty_code: str | None = None
+    metric_id: str
+    verified_value: str | None = None
+    unit: Literal["percent", "days", "beds", "cases", "patients_per_bed", "bed_days", "count"] = "percent"
+    comparison_baseline_period: str | None = None
+    comparison_baseline_value: str | None = None
+    change_direction: Literal["increase", "decrease", "unchanged", "none"] = "none"
+    change_magnitude_pct: str | None = None
+    finding_category: Literal[
+        "important_urgent_observation",
+        "chronic_observation",
+        "important_non_urgent_observation",
+        "positive_finding",
+    ]
+    analytical_classification: AnalyticalClassification
+    analytical_significance: Literal["critical", "high", "moderate", "informational", "blocked"] = "informational"
+    clinical_context: str = ""
+    clinical_context_en: str = ""
+    operational_context: str = ""
+    operational_context_en: str = ""
+    documented_cause_ar: str | None = None
+    documented_cause_en: str | None = None
+    documented_event_ids: tuple[str, ...] = ()
+    institutional_priority: str = "P1"
+    relevant_operational_input: OperationalInputCategory = "unknown"
+    source_evidence_ids: tuple[str, ...] = ()
+    cell_evidence: tuple[dict[str, Any], ...] = ()
+    policy_version: str = "v1.0-provisional"
+    analyst_review_status: FindingReviewStatus = "DRAFT"
+    suggested_action_ar: str = ""
+    suggested_action_en: str = ""
+    uncertainty_or_abstention_reason: str | None = None
+    narrative_ar: str = ""
+    narrative_en: str = ""
+    version_no: int = 1
+
+
+class DiscrepancyAssessment(Contract):
+    """Structured Section 6 discrepancy assessment produced by REC-CC-01 diagnostics."""
+
+    issue_id: str
+    discrepancy_type: str
+    facility_id: str | None = None
+    facility_code: str = "UNKNOWN"
+    facility_name_ar: str = ""
+    period_key: str
+    care_type: str | None = None
+    specialty_code: str | None = None
+    metric_key: str
+    competing_values: dict[str, Any] = Field(default_factory=dict)
+    calculated_difference: float | None = None
+    relative_diff_pct: float | None = None
+    source_document_ids: tuple[str, ...] = ()
+    worksheets: tuple[str, ...] = ()
+    cell_references: tuple[dict[str, Any], ...] = ()
+    metric_definition: dict[str, Any] = Field(default_factory=dict)
+    applicable_policy: str = "master_authoritative_critical_care"
+    proposed_resolution: str = "manual_only"
+    proposed_value: float | None = None
+    supporting_evidence: tuple[dict[str, Any], ...] = ()
+    historical_corrections: tuple[dict[str, Any], ...] = ()
+    documented_explanations: tuple[dict[str, Any], ...] = ()
+    historical_decisions: tuple[dict[str, Any], ...] = ()
+    required_analyst_action_ar: str = ""
+    required_analyst_action_en: str = ""
+    status: Literal[
+        "OPEN",
+        "PROPOSED_BY_POLICY",
+        "PENDING_CLARIFICATION",
+        "ESCALATED",
+        "RESOLVED",
+        "ABSTAINED_PENDING_CLARIFICATION",
+        "SUPERSEDED",
+    ] = "OPEN"
+
+
+class OperationalContextEventCreate(Contract):
+    facility_id: str
+    period_key: Annotated[str, Field(pattern=r"^\d{4}-\d{2}$")]
+    service_code: str = "CRITICAL_CARE"
+    specialty_code: str | None = None
+    event_type: Literal[
+        "equipment_fault",
+        "equipment_repair",
+        "bed_activation",
+        "bed_renovation",
+        "service_shutdown",
+        "service_transfer",
+        "staffing_change",
+        "facility_response",
+        "other",
+    ]
+    input_category: OperationalInputCategory = "unknown"
+    priority_code: Annotated[str, Field(pattern=r"^P(1[01]|[1-9])$")] = "P1"
+    summary_ar: Annotated[str, Field(min_length=3, max_length=600)]
+    summary_en: Annotated[str, Field(min_length=3, max_length=600)]
+    documented_source_ref: Annotated[str, Field(min_length=2, max_length=200)]
+    effective_from: str = "2026-10-01"
+    effective_to: str | None = None
+    verification_status: Literal[
+        "documented_verified", "facility_reported", "pending_verification"
+    ] = "documented_verified"
+
+
+class ServiceApplicabilityUpsert(Contract):
+    facility_id: str
+    service_code: str = "CRITICAL_CARE"
+    specialty_code: str = ""
+    applicable_flag: bool
+    effective_from: str = "2026-01-01"
+    effective_to: str | None = None
+    rationale: Annotated[str, Field(min_length=3, max_length=400)]
+
+
+class AnalystCorrectionRequest(Contract):
+    correction_type: CorrectionType
+    corrected_category: Literal[
+        "important_urgent_observation",
+        "chronic_observation",
+        "important_non_urgent_observation",
+        "positive_finding",
+    ] | None = None
+    corrected_classification: AnalyticalClassification | None = None
+    corrected_narrative_ar: Annotated[str, Field(min_length=5, max_length=1200)] | None = None
+    corrected_narrative_en: Annotated[str, Field(min_length=5, max_length=1200)] | None = None
+    corrected_priority: Annotated[str, Field(pattern=r"^P(1[01]|[1-9])$")] | None = None
+    corrected_input_category: OperationalInputCategory | None = None
+    corrected_suggested_action_ar: Annotated[str, Field(min_length=3, max_length=600)] | None = None
+    correction_reason: Annotated[str, Field(min_length=5, max_length=800)]
+    supporting_evidence: tuple[str, ...] = ()
+    policy_reference: str | None = None
+    applicable_facility_or_service: str | None = None
+
+
+class AnalystCorrectionRecord(Contract):
+    id: str
+    finding_id: str
+    task_id: str
+    facility_id: str | None = None
+    service_code: str
+    correction_type: CorrectionType
+    original_finding: dict[str, Any]
+    corrected_finding: dict[str, Any]
+    correction_reason: str
+    supporting_evidence: tuple[str, ...] = ()
+    policy_reference: str | None = None
+    reviewer_id: str
+    reviewer_username: str | None = None
+    finding_version_no: int
+    promotes_to_global_policy: Literal[False] = False
+    created_at: str
+
+
+class UnifiedAnalyticalOutputContract(Contract):
+    """Single verified analytical source contract for all Phase 1C multi-format deliverables."""
+
+    contract_version: str = "1.0.0"
+    task_id: str
+    snapshot_id: str | None = None
+    snapshot_sha256: str | None = None
+    snapshot_status: Literal["DRAFT", "SUBMITTED", "APPROVED", "SUPERSEDED", "UNSEALED"] = "UNSEALED"
+    period_key: str | None = None
+    reference_period_key: str | None = None
+    data_classification: str = "synthetic_demonstration"
+    policy_versions: tuple[str, ...] = ()
+    kpi_summary: dict[str, Any] = Field(default_factory=dict)
+    facility_comparison: tuple[dict[str, Any], ...] = ()
+    specialty_comparison: tuple[dict[str, Any], ...] = ()
+    non_applicable_facilities: tuple[dict[str, Any], ...] = ()
+    verified_claims: tuple[VerifiedClaim, ...] = ()
+    structured_findings: tuple[StructuredAnalyticalFinding, ...] = ()
+    official_arabic_sections: dict[str, tuple[dict[str, Any], ...]] = Field(default_factory=dict)
+    internal_discrepancy_register: tuple[DiscrepancyAssessment, ...] = ()
+    analyst_corrections: tuple[AnalystCorrectionRecord, ...] = ()
+    arabic_report_preview: str = ""
+    verification_report: VerificationReport | None = None
+    target_formats: tuple[str, ...] = (
+        "excel_workbook",
+        "official_arabic_word",
+        "corresponding_pdf",
+        "powerpoint_presentation",
+        "analytical_charts",
+        "executive_summary",
+        "internal_discrepancy_register",
+    )
+
+
 class AgentTaskResult(Contract):
     narrative_ar: str
     narrative_en: str
     findings: tuple[AgentFinding, ...] = ()
     verified_claims: tuple[VerifiedClaim, ...] = ()
+    structured_findings: tuple[StructuredAnalyticalFinding, ...] = ()
+    discrepancy_register: tuple[DiscrepancyAssessment, ...] = ()
+    arabic_report_preview: str = ""
+    output_contract: UnifiedAnalyticalOutputContract | None = None
     limitations_ar: tuple[str, ...] = ()
     limitations_en: tuple[str, ...] = ()
     policy_notices_ar: tuple[str, ...] = ()

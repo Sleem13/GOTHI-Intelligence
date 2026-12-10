@@ -196,7 +196,7 @@ def test_semantic_verification_positive_control_passes() -> None:
         claims=(claim,),
     )
     assert report.status == "verified"
-    assert report.verifier_version == "2.1.0"
+    assert report.verifier_version == "2.2.0"
     assert report.claims_checked_count == 1
     assert report.semantic_mismatches == ()
     assert report.causal_violations == ()

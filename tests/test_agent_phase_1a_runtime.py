@@ -118,7 +118,7 @@ def test_compound_arabic_task_end_to_end_with_golden_oracle_and_traces(tmp_path:
         _seed_critical_care_env(admin, with_conflict=False)
 
         tools_info = check(admin.get("/v2/agent/tools"))
-        assert len(tools_info["tools"]) == 9
+        assert len(tools_info["tools"]) == 13
         policies_info = check(admin.get("/v2/agent/policies"))
         assert len(policies_info["conflicts"]) == 24
         provider_info = check(admin.get("/v2/agent/provider"))

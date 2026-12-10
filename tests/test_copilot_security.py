@@ -189,7 +189,7 @@ def test_existing_v2_governance_survives_the_copilot_migration(tmp_path, client_
         assert check(admin.get(f"/v1/reports/{original.report_id}/1"))["status"] == "DRAFT"
         assert check(admin.get("/v1/copilot/catalog"))["runs"][0]["run_id"] == str(saved.id)
     with store.transaction() as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (7,)
+        assert db.execute("PRAGMA user_version").fetchone() == (8,)
         assert db.execute("SELECT COUNT(*) FROM agent_executions").fetchone() == (0,)
 
 

@@ -652,6 +652,51 @@ def build_critical_care_analytics(
     # Available snapshots for this period
     snapshots = list_snapshots(db, user=user, period_key=active_period, domain_code="critical_care")
 
+    # T16: Identify facilities where Critical Care service is explicitly not applicable
+    fac_meta_rows = db.execute(
+        "SELECT id, facility_code, name_ar, name_en FROM facilities WHERE status = 'active' ORDER BY facility_code"
+    ).fetchall()
+    non_applicable_facilities: list[dict[str, Any]] = []
+    for fid, fcode, nar, nen in fac_meta_rows:
+        if allowed is not None and fid not in allowed:
+            continue
+        if facility_id and fid != facility_id:
+            continue
+        app_row = db.execute(
+            """SELECT applicable_flag, rationale
+               FROM facility_service_applicability
+               WHERE facility_id = ? AND service_code = 'CRITICAL_CARE' AND specialty_code = ''
+                 AND effective_from <= ? AND (effective_to IS NULL OR effective_to >= ?)
+               ORDER BY effective_from DESC LIMIT 1""",
+            (fid, f"{active_period}-01", f"{active_period}-01"),
+        ).fetchone()
+        if app_row is not None:
+            if int(app_row[0]) == 0:
+                non_applicable_facilities.append({
+                    "facility_id": fid,
+                    "facility_code": fcode,
+                    "name_ar": nar,
+                    "name_en": nen,
+                    "rationale": app_row[1],
+                })
+            continue
+        part_row = db.execute(
+            """SELECT expected_flag
+               FROM facility_domain_participation
+               WHERE facility_id = ? AND domain_code = 'critical_care'
+                 AND effective_from <= ? AND (effective_to IS NULL OR effective_to >= ?)
+               ORDER BY effective_from DESC LIMIT 1""",
+            (fid, f"{active_period}-01", f"{active_period}-01"),
+        ).fetchone()
+        if part_row is not None and int(part_row[0]) == 0:
+            non_applicable_facilities.append({
+                "facility_id": fid,
+                "facility_code": fcode,
+                "name_ar": nar,
+                "name_en": nen,
+                "rationale": "facility_domain_participation",
+            })
+
     return {
         "schema_version": "2.0",
         "data_classification": "synthetic_demonstration",
@@ -682,6 +727,7 @@ def build_critical_care_analytics(
         "anomalies": anomalies,
         "observations": observations,
         "snapshots": snapshots,
+        "non_applicable_facilities": non_applicable_facilities,
         "leaf_records": filtered,
         "kpi_definitions": list_kpi_definitions(db),
     }

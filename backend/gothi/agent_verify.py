@@ -6,7 +6,15 @@ from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any
 
-from .agent_contracts import AgentFinding, Fact, Reference, Selection, VerificationReport, VerifiedClaim
+from .agent_contracts import (
+    AgentFinding,
+    Fact,
+    Reference,
+    Selection,
+    StructuredAnalyticalFinding,
+    VerificationReport,
+    VerifiedClaim,
+)
 from .agent_scope import visible_report
 from .agent_tools import SUMMARY_LIMIT, ToolContext, alerts_tool, rows_for, visible_reports, visible_runs
 from .alerts import load_policy
@@ -287,6 +295,22 @@ def build_authoritative_evidence_ledger(working_memory: dict[str, Any]) -> Autho
     for o in snaps.get("observations") or ():
         if o.get("id"):
             ledger.allowed_ids.add(str(o["id"]))
+
+    ik = working_memory.get("institutional_knowledge") or {}
+    for ev in ik.get("operational_context_events") or ():
+        if ev.get("id"):
+            ledger.allowed_ids.add(str(ev["id"]))
+        if ev.get("facility_id"):
+            ledger.allowed_ids.add(str(ev["facility_id"]))
+    for corr in ik.get("historical_corrections") or ():
+        if corr.get("id"):
+            ledger.allowed_ids.add(str(corr["id"]))
+
+    cell_ev = working_memory.get("cell_evidence") or {}
+    for ce in cell_ev.get("items") or ():
+        for k in ("validated_observation_id", "source_document_id", "source_version_id"):
+            if ce.get(k):
+                ledger.allowed_ids.add(str(ce[k]))
 
     policy_cmp = working_memory.get("policy_comparison") or {}
     for p in policy_cmp.get("active_policies") or ():
@@ -663,6 +687,47 @@ def _collect_authoritative_numbers(obj: Any, sink: set[str]) -> None:
             _collect_authoritative_numbers(item, sink)
 
 
+def _verify_structured_findings(
+    structured_findings: tuple[StructuredAnalyticalFinding, ...],
+    ledger: AuthoritativeEvidenceLedger,
+    working_memory: dict[str, Any],
+    semantic_mismatches: list[str],
+    causal_violations: list[str],
+    fabricated_ids: list[str],
+) -> None:
+    """Validate structured Phase 1B findings against AuthoritativeEvidenceLedger & causal documentation."""
+    ik = working_memory.get("institutional_knowledge") or {}
+    documented_events = {
+        str(ev["id"])
+        for ev in (ik.get("operational_context_events") or ())
+        if ev.get("id")
+    }
+    neg_pct_re = re.compile(r"(?:^|\s)-\d+(?:\.\d+)?\s*%")
+    for sf in structured_findings:
+        if sf.documented_cause_ar or sf.documented_cause_en:
+            if not sf.documented_event_ids:
+                causal_violations.append(f"undocumented_finding_cause:{sf.finding_id}")
+            else:
+                for eid in sf.documented_event_ids:
+                    if eid not in documented_events:
+                        fabricated_ids.append(eid)
+        for sid in sf.source_evidence_ids:
+            if sid not in ledger.allowed_ids:
+                fabricated_ids.append(sid)
+        if sf.verified_value is not None and sf.metric_id in _METRIC_EXPECTED_UNITS:
+            if sf.unit not in _METRIC_EXPECTED_UNITS[sf.metric_id]:
+                semantic_mismatches.append(f"finding_unit_mismatch:{sf.finding_id}:{sf.metric_id}:{sf.unit}")
+            if sf.specialty_code is None:
+                binding = ledger.bindings.get((sf.metric_id, sf.facility_code, sf.care_type, sf.reporting_period))
+                if binding and not (_norm_val_forms(sf.verified_value) & binding["forms"]):
+                    semantic_mismatches.append(f"finding_value_mismatch:{sf.finding_id}:{sf.metric_id}={sf.verified_value}")
+            elif sf.facility_code != "NETWORK" and sf.facility_code in ledger.by_facility:
+                if not (_norm_val_forms(sf.verified_value) & ledger.by_facility[sf.facility_code]):
+                    semantic_mismatches.append(f"finding_value_mismatch:{sf.finding_id}:{sf.metric_id}={sf.verified_value}")
+        if neg_pct_re.search(sf.narrative_ar):
+            semantic_mismatches.append(f"negative_percent_sign_prohibited_ar:{sf.finding_id}")
+
+
 def verify_agent_task_result(
     *,
     working_memory: dict[str, Any],
@@ -670,6 +735,7 @@ def verify_agent_task_result(
     narrative_en: str,
     findings: tuple[AgentFinding, ...],
     claims: tuple[VerifiedClaim, ...] = (),
+    structured_findings: tuple[StructuredAnalyticalFinding, ...] = (),
     policy_notices_ar: tuple[str, ...] = (),
     policy_notices_en: tuple[str, ...] = (),
     legacy_profile_approved: bool = False,
@@ -708,6 +774,15 @@ def verify_agent_task_result(
     causal_violations: list[str] = []
     fabricated_ids: list[str] = []
     claims_checked = _verify_structured_claims(claims, ledger, semantic_mismatches, fabricated_ids)
+    if structured_findings:
+        _verify_structured_findings(
+            structured_findings,
+            ledger,
+            working_memory,
+            semantic_mismatches,
+            causal_violations,
+            fabricated_ids,
+        )
     _check_narrative_semantics(
         texts=texts_to_check,
         findings=findings,
@@ -716,6 +791,8 @@ def verify_agent_task_result(
         causal_violations=causal_violations,
         fabricated_ids=fabricated_ids,
     )
+    if re.search(r"-\d+(?:\.\d+)?\s*%", _normalize_digits(narrative_ar)):
+        semantic_mismatches.append("negative_percent_sign_prohibited_ar:narrative_ar")
 
     deprecated: list[str] = []
     if not legacy_profile_approved:
@@ -758,6 +835,7 @@ def verify_agent_task_result(
     )
     return VerificationReport(
         status="rejected" if rejected else "verified",
+        verifier_version="2.2.0",
         numeric_checked_count=checked_count,
         claims_checked_count=claims_checked,
         ungrounded_numbers=tuple(dict.fromkeys(ungrounded)),

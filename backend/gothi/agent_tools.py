@@ -38,7 +38,12 @@ from .institutional_policies import (
     evaluate_significant_change,
     resolve_comparison_policies,
 )
-from .institutional_reconciliation import list_reconciliation_issues
+from .institutional_knowledge import retrieve_institutional_context
+from .institutional_reconciliation import (
+    diagnose_reconciliation_discrepancies,
+    inspect_cell_evidence,
+    list_reconciliation_issues,
+)
 from .institutional_registry import (
     granted_facility_ids,
     list_facilities,
@@ -392,6 +397,7 @@ class ComputeCriticalCareKpisOutput(Contract):
     over_100_count: int = 0
     inactive_capacity_cells: tuple[dict[str, Any], ...] = ()
     inactive_capacity_count: int = 0
+    non_applicable_facilities: tuple[dict[str, Any], ...] = ()
     available_periods: tuple[dict[str, Any], ...] = ()
     reconciliation: dict[str, Any] = Field(default_factory=dict)
     source_version_ids: tuple[str, ...] = ()
@@ -455,6 +461,74 @@ class ProposeSnapshotOutput(Contract):
     open_reconciliation_count: int = 0
     blocking_reason: str | None = None
     summary: dict[str, Any] | None = None
+
+
+class RetrieveInstitutionalKnowledgeInput(Contract):
+    facility_id: str | None = Field(default=None, max_length=64)
+    period_key: str | None = Field(default=None, pattern=r"^20\d{2}-(0[1-9]|1[0-2])$")
+    service_code: str = Field(default="CRITICAL_CARE", max_length=64)
+
+
+class RetrieveInstitutionalKnowledgeOutput(Contract):
+    service_code: str
+    period_key: str | None = None
+    priorities: tuple[dict[str, Any], ...] = ()
+    operational_input_categories: dict[str, dict[str, str]] = Field(default_factory=dict)
+    terminology_standard: tuple[dict[str, Any], ...] = ()
+    official_conventions: dict[str, Any] = Field(default_factory=dict)
+    operational_context_events: tuple[dict[str, Any], ...] = ()
+    service_applicability: tuple[dict[str, Any], ...] = ()
+    non_applicable_facilities: tuple[dict[str, Any], ...] = ()
+    historical_corrections: tuple[dict[str, Any], ...] = ()
+
+
+class InspectCellEvidenceInput(Contract):
+    period_key: str = Field(pattern=r"^20\d{2}-(0[1-9]|1[0-2])$")
+    facility_id: str | None = Field(default=None, max_length=64)
+    care_type: Literal["all", "intensive", "intermediate"] = "all"
+    specialty_code: str | None = Field(default=None, max_length=64)
+    metric_key: str | None = Field(default=None, max_length=64)
+    limit: int = Field(default=40, ge=1, le=100)
+
+
+class InspectCellEvidenceOutput(Contract):
+    period_key: str
+    total: int = 0
+    items: tuple[dict[str, Any], ...] = ()
+
+
+class DiagnoseDiscrepanciesInput(Contract):
+    period_key: str = Field(pattern=r"^20\d{2}-(0[1-9]|1[0-2])$")
+    facility_id: str | None = Field(default=None, max_length=64)
+    domain_code: str = Field(default="critical_care", max_length=64)
+
+
+class DiagnoseDiscrepanciesOutput(Contract):
+    period_key: str
+    domain_code: str
+    total_issues: int = 0
+    open_or_proposed: int = 0
+    resolved: int = 0
+    assessments: tuple[dict[str, Any], ...] = ()
+
+
+class ProposeDiscrepancyResolutionInput(Contract):
+    issue_id: str = Field(min_length=4, max_length=64)
+    action: Literal["approve", "select_a", "select_b", "clarify", "escalate"] = "approve"
+    reason: str = Field(min_length=5, max_length=600)
+
+
+class ProposeDiscrepancyResolutionOutput(Contract):
+    action_type: Literal["resolve_discrepancy"] = "resolve_discrepancy"
+    issue_id: str
+    period_key: str
+    facility_id: str | None = None
+    metric_key: str
+    action: str
+    proposed_value: float | None = None
+    reason: str
+    ready_to_apply: bool = True
+    blocking_reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -626,6 +700,7 @@ def _tool_compute_critical_care_kpis(
         over_100_count=len(over_100),
         inactive_capacity_cells=inactive,
         inactive_capacity_count=len(inactive),
+        non_applicable_facilities=tuple(analytics.get("non_applicable_facilities") or ()),
         available_periods=tuple(analytics.get("available_periods") or ()),
         reconciliation=dict(analytics.get("reconciliation") or {}),
         source_version_ids=tuple(analytics.get("source_version_ids") or ()),
@@ -753,6 +828,103 @@ def _tool_propose_critical_care_snapshot(
     )
 
 
+def _tool_retrieve_institutional_knowledge(
+    ctx: AgentToolContext, params: RetrieveInstitutionalKnowledgeInput
+) -> RetrieveInstitutionalKnowledgeOutput:
+    user, _, _ = ctx.access(*ALL)
+    with ctx.store.transaction() as db:
+        if params.facility_id:
+            require_facility_access(db, user, {params.facility_id})
+        payload = retrieve_institutional_context(
+            db,
+            user=user,
+            facility_id=params.facility_id,
+            period_key=params.period_key,
+            service_code=params.service_code,
+        )
+    return RetrieveInstitutionalKnowledgeOutput(**payload)
+
+
+def _tool_inspect_cell_evidence(
+    ctx: AgentToolContext, params: InspectCellEvidenceInput
+) -> InspectCellEvidenceOutput:
+    user, _, _ = ctx.access(*STAFF)
+    with ctx.store.transaction() as db:
+        payload = inspect_cell_evidence(
+            db,
+            user=user,
+            period_key=params.period_key,
+            facility_id=params.facility_id,
+            care_type=params.care_type,
+            specialty_code=params.specialty_code,
+            metric_key=params.metric_key,
+            limit=params.limit,
+        )
+    return InspectCellEvidenceOutput(**payload)
+
+
+def _tool_diagnose_discrepancies(
+    ctx: AgentToolContext, params: DiagnoseDiscrepanciesInput
+) -> DiagnoseDiscrepanciesOutput:
+    user, _, _ = ctx.access(*STAFF)
+    with ctx.store.transaction() as db:
+        if params.facility_id:
+            require_facility_access(db, user, {params.facility_id})
+        payload = diagnose_reconciliation_discrepancies(
+            db,
+            user=user,
+            period_key=params.period_key,
+            facility_id=params.facility_id,
+            domain_code=params.domain_code,
+        )
+    return DiagnoseDiscrepanciesOutput(**payload)
+
+
+def _tool_propose_discrepancy_resolution(
+    ctx: AgentToolContext, params: ProposeDiscrepancyResolutionInput
+) -> ProposeDiscrepancyResolutionOutput:
+    user, _, _ = ctx.access(*WRITE)
+    with ctx.store.transaction() as db:
+        row = db.execute(
+            "SELECT period_key, facility_id, metric_key, value_a, value_b, policy_recommended_source, status "
+            "FROM reconciliation_issues WHERE id = ?",
+            (params.issue_id,),
+        ).fetchone()
+    if not row:
+        raise AccessError(404, "reconciliation_issue_not_found", "Reconciliation issue not found.")
+    period_key, fid, metric_key, val_a, val_b, rec_src, status = row
+    if fid:
+        with ctx.store.transaction() as db:
+            require_facility_access(db, user, {fid})
+    if status in {"RESOLVED", "SUPERSEDED"}:
+        return ProposeDiscrepancyResolutionOutput(
+            issue_id=params.issue_id,
+            period_key=period_key,
+            facility_id=fid,
+            metric_key=metric_key,
+            action=params.action,
+            proposed_value=None,
+            reason=params.reason,
+            ready_to_apply=False,
+            blocking_reason=f"issue_already_{status.lower()}",
+        )
+    prop_val = None
+    if params.action == "select_a" or (params.action == "approve" and rec_src == "source_a"):
+        prop_val = val_a
+    elif params.action == "select_b" or (params.action == "approve" and rec_src == "source_b"):
+        prop_val = val_b
+    return ProposeDiscrepancyResolutionOutput(
+        issue_id=params.issue_id,
+        period_key=period_key,
+        facility_id=fid,
+        metric_key=metric_key,
+        action=params.action,
+        proposed_value=prop_val,
+        reason=params.reason,
+        ready_to_apply=True,
+    )
+
+
 AGENT_TOOLS: MappingProxyType[str, AgentToolSpec] = MappingProxyType({
     spec.name: spec
     for spec in (
@@ -872,6 +1044,58 @@ AGENT_TOOLS: MappingProxyType[str, AgentToolSpec] = MappingProxyType({
             timeout_seconds=3.0,
             idempotent=False,
             handler=_tool_propose_critical_care_snapshot,
+        ),
+        AgentToolSpec(
+            name="retrieve_institutional_knowledge",
+            version="2.0.0",
+            description_ar="استرجاع الأولويات المؤسسية P1-P11، تصنيفات المدخلات، قابلية تطبيق الخدمة (T16)، والأحداث التشغيلية والتصحيحات التاريخية.",
+            description_en="Retrieve P1-P11 priorities, operational input categories, T16 service applicability, documented context events, and historical corrections.",
+            input_model=RetrieveInstitutionalKnowledgeInput,
+            output_model=RetrieveInstitutionalKnowledgeOutput,
+            roles=ALL,
+            access="read",
+            timeout_seconds=3.0,
+            idempotent=True,
+            handler=_tool_retrieve_institutional_knowledge,
+        ),
+        AgentToolSpec(
+            name="inspect_cell_evidence",
+            version="2.0.0",
+            description_ar="استرجاع أدلة الخلايا المصدرية الدقيقة (المستند، الورقة، الصف/العمود، المرجع الخلوي، النص الخام).",
+            description_en="Inspect exact cell-level source lineage (document, worksheet, row/col, cell_ref, raw text).",
+            input_model=InspectCellEvidenceInput,
+            output_model=InspectCellEvidenceOutput,
+            roles=STAFF,
+            access="read",
+            timeout_seconds=3.0,
+            idempotent=True,
+            handler=_tool_inspect_cell_evidence,
+        ),
+        AgentToolSpec(
+            name="diagnose_discrepancies",
+            version="2.0.0",
+            description_ar="تشخيص تعارضات REC-CC-01 بالأدلة الخلوية وسياسات أسبقية المصادر والتصحيحات التاريخية والأحداث الموثقة.",
+            description_en="Diagnose REC-CC-01 discrepancies with competing cell values, policy precedence, history, and required analyst actions.",
+            input_model=DiagnoseDiscrepanciesInput,
+            output_model=DiagnoseDiscrepanciesOutput,
+            roles=STAFF,
+            access="read",
+            timeout_seconds=4.0,
+            idempotent=True,
+            handler=_tool_diagnose_discrepancies,
+        ),
+        AgentToolSpec(
+            name="propose_discrepancy_resolution",
+            version="2.0.0",
+            description_ar="إعداد مقترح معالجة تعارض مصدري غير متلف للبيانات الخام مع اشتراط تأكيد المحلل.",
+            description_en="Prepare a confirmation-gated non-destructive REC-CC-01 resolution proposal.",
+            input_model=ProposeDiscrepancyResolutionInput,
+            output_model=ProposeDiscrepancyResolutionOutput,
+            roles=WRITE,
+            access="write_requires_confirmation",
+            timeout_seconds=3.0,
+            idempotent=False,
+            handler=_tool_propose_discrepancy_resolution,
         ),
     )
 })
