@@ -39,8 +39,8 @@ def migrate_sqlite_to_serving(
     counts: dict[str, int] = {}
     with closing(sqlite3.connect(source_sqlite.resolve().as_uri() + "?mode=ro", uri=True)) as src:
         src.execute("BEGIN")
-        if checked_database(src) not in (4, 5):
-            raise ValueError("Source SQLite database must be at schema version 4 or 5.")
+        if checked_database(src) not in (4, 5, 6):
+            raise ValueError("Source SQLite database must be at schema version 4, 5, or 6.")
         for (raw,) in src.execute("SELECT summary FROM runs"):
             if json.loads(raw).get("synthetic_only") is not True:
                 raise ValueError("Only synthetic snapshots are accepted.")

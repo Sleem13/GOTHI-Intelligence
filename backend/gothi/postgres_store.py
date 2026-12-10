@@ -278,11 +278,17 @@ class PostgresRuns(BaseRunStore):
                 db.execute("INSERT INTO schema_migrations(version, applied_at) VALUES(5, ?)", (now_iso,))
                 version = 5
 
+            if version == 5:
+                for ddl in load_sql_migration("postgres", "v6_critical_care.sql"):
+                    db.execute(ddl)
+                db.execute("INSERT INTO schema_migrations(version, applied_at) VALUES(6, ?)", (now_iso,))
+                version = 6
+
             if version != CURRENT_SCHEMA_VERSION:
                 raise RuntimeError(f"Unsupported PostgreSQL database schema version: {version}")
 
     def rollback_migration(self, target_version: int) -> int:
-        """Roll back schema migrations down to target_version (0..5) inside a single transaction."""
+        """Roll back schema migrations down to target_version (0..6) inside a single transaction."""
         if not (0 <= target_version <= CURRENT_SCHEMA_VERSION):
             raise ValueError(f"target_version must be between 0 and {CURRENT_SCHEMA_VERSION}.")
         with self.transaction(write=True) as db:
@@ -291,11 +297,12 @@ class PostgresRuns(BaseRunStore):
             if target_version > current:
                 raise ValueError(f"Cannot roll back from v{current} to higher version v{target_version}.")
             for ver in range(current, target_version, -1):
-                statements = (
-                    load_sql_migration("postgres", "v5_foundation_rollback.sql")
-                    if ver == 5
-                    else ROLLBACK_DDL[ver]
-                )
+                if ver == 6:
+                    statements = load_sql_migration("postgres", "v6_critical_care_rollback.sql")
+                elif ver == 5:
+                    statements = load_sql_migration("postgres", "v5_foundation_rollback.sql")
+                else:
+                    statements = ROLLBACK_DDL[ver]
                 for ddl in statements:
                     db.execute(ddl)
                 db.execute("DELETE FROM schema_migrations WHERE version = ?", (ver,))

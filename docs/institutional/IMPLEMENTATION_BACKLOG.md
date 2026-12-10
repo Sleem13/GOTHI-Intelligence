@@ -1,6 +1,6 @@
 # Institutional Transformation Implementation Backlog (Checkpoints B1–F)
 
-**Updated:** Checkpoint B2 — Product Refocusing & Executive Dashboard Redesign  
+**Updated:** Phase C1 — Critical Care Vertical Slice (`feature/critical-care-vertical-slice`, branched from integrated `develop` `ac6979a`)  
 **Sequencing Rule [Confirmed Requirement]:** Execute incrementally through verified checkpoints without compromising Phase B data foundations, security boundaries, or regression gates. Do NOT merge into `develop` or `main` or process real institutional data without separate owner authorization.
 
 ---
@@ -32,20 +32,20 @@
 | ID | Work Item | Key Deliverables | Status |
 | --- | --- | --- | --- |
 | `PB2-01` | Product Scope, Feature Disposition & Design Specifications | `PRODUCT_SCOPE.md`, `FEATURE_DISPOSITION_MATRIX.md`, `DESIGN_SYSTEM.md`, `DASHBOARD_SPEC.md`, updated `UI_WORKFLOW_SPEC.md` & `IMPLEMENTATION_BACKLOG.md`. | **DONE** |
-| `PB2-02` | Institutional Design System & Reusable Dashboard Primitives | `institutionalTheme.css` (Navy `#102737`, Teal `#08676A`, Gold `#B89648`, Presentation Mode, responsive grids) + `InstitutionalPrimitives.tsx` (`ExecutiveKpiCard`, `SectionHeader`, `SubTabBar`, `DataStatusStrip`, `DomainUnavailablePanel`, `ProvenanceChip`). | **IN PROGRESS** |
-| `PB2-03` | Simplified 6 + 2 Business Navigation & Contextual Copilot | Refactor `App.tsx` to 6 business sections + 2 role-gated supporting workspaces + contextual header Copilot + Presentation Mode; relocate `AgentControl` to Admin diagnostics and `Geography` to secondary sub-lens. | **IN PROGRESS** |
-| `PB2-04` | Redesigned Executive Overview & Domain Workspace Shells | `ExecutiveOverview.tsx` (8 executive questions, live data backing, Studio launcher) + `DomainWorkspaces.tsx` (Critical Care B2 readiness shell wired to `/v2/*`, Medical Activity reusable blueprint, honest unavailable states for Waiting Lists & Equipment, consolidated Reporting & Follow-up). | **IN PROGRESS** |
-| `PB2-05` | Multi-Viewport Visual Acceptance & Regression Verification | Real Chromium QA at `1920×1080`, `1440×900`, `1366×768`, and `768×1024` (AR RTL + EN LTR, role boundaries, keyboard nav, filters, drill-down, 0 overflow, 0 serious axe violations) + full Vitest, Pytest, `rehearse_ui --visual`, and `rehearse_studio` green. | **PENDING** |
+| `PB2-02` | Institutional Design System & Reusable Dashboard Primitives | `institutionalTheme.css` (White & Gold `#FFFFFF`/`#FAF9F6`/`#B89A50`/`#8C6B26`/`#6D5117`/`#25282D`, Presentation Mode, responsive grids) + `InstitutionalPrimitives.tsx` (`ExecutiveKpiCard`, `SectionHeader`, `SubTabBar`, `DataStatusStrip`, `DomainUnavailablePanel`, `GroupedComparisonChart`, `CapacityDonutSummary`, `HorizontalComparisonBars`, `MiniSparkline`, `ExecutiveObservationsList`). | **DONE** (`ac6979a`) |
+| `PB2-03` | Simplified 6 + 2 Business Navigation & Contextual Copilot | Refactor `App.tsx` to 6 business sections + 2 role-gated supporting workspaces + contextual header Copilot + Presentation Mode + global workspace search; relocate `AgentControl` to Admin diagnostics and `Geography` to secondary sub-lens. | **DONE** (`ac6979a`) |
+| `PB2-04` | Redesigned Executive Overview & Domain Workspace Shells | `ExecutiveOverview.tsx` (8 executive questions, live data backing, Studio launcher) + `DomainWorkspaces.tsx` (Medical Activity reusable blueprint, honest unavailable states for Waiting Lists & Equipment, consolidated Reporting & Follow-up) + official `الملاحظات` / `Observations` terminology registries. | **DONE** (`ac6979a`) |
+| `PB2-05` | Multi-Viewport Visual Acceptance & Regression Verification | Real Chromium QA at `1920×1080`, `1440×900`, `1366×768`, and `768×1024` (AR RTL + EN LTR, role boundaries, keyboard nav, filters, drill-down, 0 overflow, 0 serious axe violations) + full Vitest, Pytest, `rehearse_ui --visual`, and `rehearse_studio` green. | **DONE** (`ac6979a`, CI Run #44 PASS) |
 
 ---
 
 ## Checkpoint C1 — Critical Care Deterministic KPI Engine & Dashboard (`feature/critical-care-vertical-slice`)
 
-| ID | Work Item | Key Deliverables | Independent Verification Gate |
+| ID | Work Item | Key Deliverables | Status / Verification Gate |
 | --- | --- | --- | --- |
-| `PC1-01` | Schema Migration `v6` (Critical Care, KPI Registry, Snapshots) | Additive `v6_critical_care.sql` (`capacity_observations`, `admission_discharge_observations`, `kpi_definitions`, `calculation_snapshots`, `calculated_kpi_results`). | SQLite + PostgreSQL CI migration, rollback, and immutability tests. |
-| `PC1-02` | Deterministic Critical Care KPI Engine & Snapshot Sealer | `critical_care_kpis.py` computing all 13 Critical Care KPIs + H1/MoM comparisons + Facility × Specialty occupancy matrix + `>100%` flags + zero-denominator `NULL` semantics. | Exact match against independent synthetic golden oracle. |
-| `PC1-03` | Full Critical Care Dashboard UI | Wire `CriticalCareWorkspace` to `/v2/critical-care/analytics`, Facility × Specialty heatmap matrix, financial coverage breakdown, historical trend comparison, and provisional KPI badges. | Vitest + 4-viewport Chromium RTL/LTR acceptance. |
+| `PC1-01` | Schema Migration `v6` (Critical Care, KPI Registry, Snapshots, Observations) | Additive dialect-specific `v6_critical_care.sql` + `v6_critical_care_rollback.sql` (`kpi_definitions_v2`, `calculation_snapshots`, `calculated_kpi_results`, `institutional_observations`). | **DONE** — SQLite verified locally; live PostgreSQL v6 + rollback wired in `test_postgres_serving.py` for CI. |
+| `PC1-02` | Deterministic Critical Care KPI Engine, Snapshot Sealer & Single-Snapshot Exports | `critical_care_kpis.py` (13 provisional KPIs, weighted occupancy, historical comparisons, Facility × Specialty matrix, `>100%` flags, zero-denominator `NULL`, `REC-CC-01` approval blocking, two-person approval, fail-closed grants, 4-category observations) + `critical_care_export.py` (White & Gold `.xlsx`/`.pdf`/`.pptx`). | **DONE** — `0.00`-tolerance parity vs `institutional_critical_care_synthetic.json` (`test_critical_care_phase_c1.py`). |
+| `PC1-03` | Full White & Gold Critical Care Dashboard UI | `CriticalCareDashboard.tsx`, `criticalCareApi.ts` wired to `/v2/critical-care/*` inside `الرعايات`: KPI cards, facility comparison, cross-filter bars, financial coverage donut, historical trend, Facility × Specialty heatmap, Cell-Level Provenance `<dialog>`, and official observations. | **DONE** — Vitest + 4-viewport Chromium RTL/LTR (`rehearse_phase_c1.py`, 5 screenshots, 0 overflow, 0 serious WCAG violations). |
 
 ---
 

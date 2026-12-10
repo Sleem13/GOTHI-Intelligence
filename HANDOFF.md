@@ -1,14 +1,15 @@
 # GOTHI Intelligence — Agent Continuation & Handoff Guide
 
 **Last Updated:** 2026-12-10
-**Active Phase B Foundation Branch:** `feature/institutional-data-foundation` (reconciled integration of `feature/postgresql-serving-adapter` `ed00037` + `feature/institutional-phase-a-discovery` `c4358e0`)
-**Active Phase B Worktree Path:** `C:\Users\RA\.gemini\antigravity\scratch\GOTHI-Intelligence-phase-b`
+**Active Phase C1 Branch:** `feature/critical-care-vertical-slice` (branched directly from integrated `origin/develop` at `ac6979ade389278dcc530bdf657591eebdf4a4f7`)
+**Active Phase C1 Worktree Path:** `C:\Users\RA\.gemini\antigravity\scratch\GOTHI-Intelligence-phase-c1`
+**Integrated `develop` Baseline (Owner-Merged):** `ac6979ade389278dcc530bdf657591eebdf4a4f7` (0 open PRs/drafts; superseded Draft PRs #7, #8, #9 retired; post-integration CI Run #46 `https://github.com/Sleem13/GOTHI-Intelligence/actions/runs/48494728162` PostgreSQL migration PASS, backend/frontend running at owner verification time)
 **Verified Upstream Feature Branches (Preserved Untouched):**
+- `feature/institutional-data-foundation` (`ac6979a`, CI Run #44 `success`, merged into `develop` by owner, at `C:\Users\RA\.gemini\antigravity\scratch\GOTHI-Intelligence-phase-b`)
 - `feature/institutional-production-readiness` (`6f109cb`, CI Run #36 `success` on `8fcd5f7`)
 - `feature/postgresql-serving-adapter` (`ed00037`, CI Run #40 `success`, 8/8 live PG tests PASS, at `C:\Users\RA\.gemini\antigravity\scratch\GOTHI-Intelligence`)
 - `feature/institutional-phase-a-discovery` (`c4358e0`, CI Run #41 `success`, at `C:\Users\RA\.gemini\antigravity\scratch\GOTHI-Intelligence-phase-a`)
 **Primary Checkout (Untouched):** `C:\Users\RA\OneDrive\Documents\GitHub\GOTHI-Intelligence` (on `codex/readme-executive-guide` with prior uncommitted WIP preserved)
-**Base Integration Commit:** `c15542fb2aa36dcda644b7eb5cc66c5f399260e4` (local merge of `develop` + Draft PRs #7, #8, #9)
 **Stable Production Tag (Preserved):** `v0.1.0` (`b4ef947e982af67cc7e71cf40f6c24ae1e7325c6` on `main`)
 
 ---
@@ -17,12 +18,8 @@
 
 - **Repository Identity:** `Sleem13/GOTHI-Intelligence` (synthetic-only local Proof of Value progressing toward institutional operational readiness).
 - **Protected & Upstream Branches (Not Modified):**
-  - `main` (`b4ef947`, tag `v0.1.0`) — untouched.
-  - `develop` (`09d0310`) — includes merged PR #6 (`feature/next-generation-command-center`, commit `4f98ba24176499fdec997d59b7f6bf87dfc49e14`).
-  - Open Draft PRs against `develop`:
-    - PR #7: `feature/institutional-operational-readiness` (`31c4ac5`)
-    - PR #8: `feature/advanced-visual-intelligence` (`688248a`)
-    - PR #9: `feature/reporting-presentation-studio` (`2daec85`)
+  - `main` (`b4ef947e982af67cc7e71cf40f6c24ae1e7325c6`, tag `v0.1.0`) — untouched.
+  - `develop` (`ac6979ade389278dcc530bdf657591eebdf4a4f7`) — consolidated shared integration baseline including Phase 4/4.1, Phase 5.1 PostgreSQL serving, Phase A discovery, Phase B1 data foundation, and Checkpoint B2 White & Gold redesign + official terminology. Zero open PRs or drafts.
 - **Feature Worktree State:**
   - Branched cleanly from integrated readiness commit `c15542f` into `feature/institutional-production-readiness`.
   - Python 3.12 virtualenv installed at `.venv` (`requirements-dev.txt` + `constraints.txt`).
@@ -46,6 +43,7 @@ Existing ADRs (`ADR-001` through `ADR-019`) remain intact in `docs/DECISIONS.md`
 - **ADR-026 — Phase B1 shared `RunStore` protocol, explicit dialect-specific `v5` SQL migrations, database-backed Facility/Alias Registry, hardened Excel intake, and scoped `REC-CC-01` reconciliation (`feature/institutional-data-foundation`, `821af10`).**
 - **ADR-027 — Checkpoint B2 product refocusing & simplified 6+2 business navigation.**
 - **ADR-028 — Premium White & Gold Institutional Design System (`#B89A50`/`#8C6B26`/`#6D5117`/`#FFFFFF`/`#FAF9F6`/`#25282D`), official `الملاحظات`/`Observations` terminology registries (`backend/gothi/terminology.py`, `frontend/src/terminology.ts`), White & Gold report exports (`studio_render.py`, `exporting.py`), and 4-viewport visual acceptance (`VISUAL_ACCEPTANCE_REPORT.md`).**
+- **ADR-029 — Phase C1 Critical Care Vertical Slice (`feature/critical-care-vertical-slice`): additive dialect-specific `v6` schema (`kpi_definitions_v2`, `calculation_snapshots`, `calculated_kpi_results`, `institutional_observations`), deterministic 13-KPI Critical Care engine with 0.00-tolerance golden oracle parity, SHA-256-sealed two-person snapshot approval gated on zero unresolved `REC-CC-01` conflicts, executive approved-only visibility, official 4-category evidence-linked observations, single-snapshot White & Gold `.xlsx`/`.pdf`/`.pptx` exports, and interactive Facility × Specialty heatmap with cell-level provenance drill-down.**
 
 ---
 
@@ -65,7 +63,8 @@ Existing ADRs (`ADR-001` through `ADR-019`) remain intact in `docs/DECISIONS.md`
   - **CI Run #39 Remediation (`0bc5862`, `https://github.com/Sleem13/GOTHI-Intelligence/actions/runs/47892531069`):** Fixed two targeted CI failures: (1) replaced case-sensitive `dict(resp.headers.items())` in `_LoopbackClient` (both `tests/test_postgres_serving.py` and `scripts/benchmark_postgres_vs_sqlite.py`) with RFC 9110 case-insensitive `_CaseInsensitiveHeaders` + regression test `test_loopback_client_headers_are_case_insensitive`; (2) removed direct `import psycopg_pool` in `test_postgres_store_pool_creation_and_close_are_thread_safe` using `monkeypatch.setitem(sys.modules, "psycopg_pool", ...)` so SQLite-only CI passes without `requirements-postgres.txt`. Verified both SQLite-only (`7 passed, 1 skipped`) and full backend (`98 passed, 1 skipped`). Live PostgreSQL integration & side-by-side benchmark remain **pending remote CI verification** on the pushed commit.
 - [x] **Checkpoint B1 — Institutional Data Foundation (`feature/institutional-data-foundation`, `821af10`):** Reconciled `ed00037` + `c4358e0` at `1bdd684`; implemented `RunStore` protocol, dialect-specific `v5` SQLite/PostgreSQL migrations + rollback, database-backed Facility/Alias Registry + `facility_grants_v2`, hardened Excel intake (`institutional_intake.py`), governed `REC-CC-01` reconciliation (`institutional_reconciliation.py`), `/v2/*` API, and bilingual Institutional Data Hub UI.
 - [x] **Checkpoint B2 — Premium White & Gold Institutional Upgrade & Official Terminology Revision (`feature/institutional-data-foundation`):** Audited all 21 former views (`FEATURE_DISPOSITION_MATRIX.md`), simplified navigation to 6 business + 2 supporting workspaces + contextual Copilot + working global workspace search, replaced Navy theme with Premium White & Gold institutional theme (`#FFFFFF`/`#FAF9F6`/`#B89A50`/`#8C6B26`/`#6D5117`/`#25282D`) featuring white sidebar, authentic GOTHI emblem, Technical Office identity, bottom analytical Copilot card, grouped comparison chart, capacity donut, facility cross-filter bars, sparklines, and executive observations list; replaced user-facing `السلبيات`/`Negative Findings` with official `الملاحظات`/`Observations` across frontend, backend, exports, and active docs via centralized `terminology.py`/`terminology.ts` + regression tests; upgraded `.xlsx`, `.pdf`, `.pptx`, `.svg`, and `.png` report renderers to White & Gold; authored `INSTITUTIONAL_TERMINOLOGY.md` and `VISUAL_ACCEPTANCE_REPORT.md`. Verified across `1920×1080`, `1440×900`, `1366×768`, and `768×1024` in real Chrome (0 px overflow, 0 WCAG 2.1 AA violations), plus `rehearse_ui --visual`, `rehearse_studio`, `rehearse_phase_b`, 15 Vitest files (38 tests), and full backend pytest suite.
-- [x] **Documentation & Multi-Agent Continuity Synchronized:** Updated `AGENTS.md`, `docs/PLAN.md`, `docs/DECISIONS.md` (`ADR-020`–`ADR-028`), `PRODUCTION_READINESS_MATRIX.md`, `PHASE_B_ACCEPTANCE_REPORT.md`, and this `HANDOFF.md`.
+- [x] **Phase C1 — Critical Care Vertical Slice (`feature/critical-care-vertical-slice`):** Implemented additive dialect-specific `v6` migrations (`sql/sqlite/v6_critical_care.sql`, `sql/postgres/v6_critical_care.sql`, `v6_critical_care_rollback.sql`), 13 provisional Critical Care KPI definitions, deterministic KPI engine (`backend/gothi/critical_care_kpis.py`), single-snapshot White & Gold `.xlsx`/`.pdf`/`.pptx` exports (`backend/gothi/critical_care_export.py`), versioned `/v2/critical-care/*` API (`backend/gothi/critical_care_api.py`), live White & Gold Critical Care Dashboard UI (`frontend/src/CriticalCareDashboard.tsx`, `criticalCareApi.ts`) with interactive Facility × Specialty heatmap, Cell-Level Provenance `<dialog>`, historical trends, financial coverage donut, and official 4-category observations with two-person approval. Verified `0.00`-tolerance golden oracle parity (`tests/test_critical_care_phase_c1.py`), `114 passed, 1 skipped` (live PG runs on CI) backend pytest, `16/16` frontend Vitest files (`39/39` tests), and 4-viewport Chrome visual acceptance (`scripts/rehearse_phase_c1.py`, 5 screenshots, 0 px overflow, 0 serious WCAG violations, 0 deprecated terms) plus zero regressions on `rehearse_b2_redesign`, `rehearse_phase_b`, `rehearse_ui --visual`, and `rehearse_studio`.
+- [x] **Documentation & Multi-Agent Continuity Synchronized:** Updated `AGENTS.md`, `docs/PLAN.md`, `docs/DECISIONS.md` (`ADR-020`–`ADR-029`), `docs/institutional/IMPLEMENTATION_BACKLOG.md`, `PHASE_C1_ACCEPTANCE_REPORT.md`, and this `HANDOFF.md`.
 
 ---
 
@@ -129,7 +128,8 @@ All 11 gates were executed sequentially in one uninterrupted run (`scripts/run_p
 
 ## 8. Next Implementation Steps for Resuming Agents (Gemini / Codex / Claude)
 
-1. **Confirm Phase B Remote CI Gate (`feature/institutional-data-foundation`):** Verify all 3 GitHub Actions jobs (`backend`, `frontend`, and live `postgres-migration` executing `v5` forward/rollback/registry checks) succeed on the pushed commit SHA.
-2. **Owner Review of Phase B Acceptance Package:** Review `PHASE_B_ACCEPTANCE_REPORT.md`, synthetic UI evidence under `docs/demo/PHASE_B/screenshots/`, and ratify provisional institutional decisions (KPI formulas, non-Critical-Care source-priority rules, official facility list) before starting Phase C.
-3. **Phase C (`feature/critical-care-vertical-slice`, only after Steps 1–2):** Implement `v6` Critical Care KPI engine, Facility × Specialty occupancy matrices, 4-category institutional findings & clarifications, and single-snapshot `.pptx`/`.xlsx`/`.pdf`/`.docx` reporting.
-4. **Preserve Protected Branches & Worktrees:** Never merge into `develop` or `main` without explicit owner sign-off; preserve `codex/readme-executive-guide`, `feature/postgresql-serving-adapter`, `feature/institutional-phase-a-discovery`, and `.codex/worktrees/*` intact.
+1. **Confirm Phase C1 Remote CI Gate (`feature/critical-care-vertical-slice`):** Verify all 3 GitHub Actions jobs (`backend`, `frontend`, and live `postgres-migration` executing `v6` forward migration, `v6→v5` rollback, and `/v2/critical-care/kpis` live PostgreSQL checks) succeed on the pushed commit SHA.
+2. **Owner Review of Phase C1 Acceptance Package (`PHASE_C1_ACCEPTANCE_REPORT.md`):** Review golden oracle verification, synthetic White & Gold Critical Care dashboard screenshots (`docs/demo/PHASE_C1/screenshots/`), and ratify provisional Critical Care KPI definitions before merging `feature/critical-care-vertical-slice` into `develop`.
+3. **Phase C2 — Executive Overview Connected to Approved `/v2` Snapshots:** Connect `ExecutiveOverview.tsx` to live approved Critical Care snapshots alongside backward-compatible `/v1` approved reports, adding monthly facility submission matrix without fabricating unavailable domains.
+4. **Phase C3 — Hospital Clarifications & Editable `.docx` Official Report:** Add `facility_contributor` clarification replies, follow-up tracking in `التقارير والمتابعة`, and editable Word (`.docx`) output bound to the same sealed `calculation_snapshot_id`.
+5. **Preserve Protected Branches & Worktrees:** Never merge into `develop` or `main` without explicit owner sign-off; preserve `codex/readme-executive-guide`, `feature/postgresql-serving-adapter`, `feature/institutional-phase-a-discovery`, `feature/institutional-data-foundation`, and `.codex/worktrees/*` intact.

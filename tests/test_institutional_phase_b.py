@@ -194,7 +194,7 @@ def test_v5_sqlite_migration_protocol_and_backward_compatibility(tmp_path: Path)
     assert isinstance(store, RunStore)
     store.migrate()
     with store.transaction() as db:
-        assert store.schema_version(db) == 5
+        assert store.schema_version(db) == 6
         assert db.execute("SELECT COUNT(*) FROM facilities WHERE id IN ('DEMO-A','DEMO-B','DEMO-C')").fetchone()[0] == 3
         assert db.execute("SELECT COUNT(*) FROM financial_coverage_categories").fetchone()[0] == 4
         assert db.execute("SELECT COUNT(*) FROM medical_specialties WHERE care_domain = 'critical_care'").fetchone()[0] >= 22

@@ -33,6 +33,7 @@ from .contracts import DEMO_UNITS
 from .db_adapter import CURRENT_SCHEMA_VERSION, storage_error_types
 from .facility_access import require_units
 from .institutional_api import router as institutional_router
+from .critical_care_api import router as critical_care_router
 from .institutional_intake import InstitutionalIntakeError
 from .storage import RunNotFound, SqliteRuns, create_store, local_database_path
 from .workflow import Workflow, demo_workflow, import_workflow
@@ -212,6 +213,7 @@ def create_app(db_path: Path | None = None, *, provider: Provider | None = None)
                 if runs.schema_version(db) == CURRENT_SCHEMA_VERSION:
                     db.execute("SELECT digest FROM approval_seals LIMIT 1").fetchone()
                     db.execute("SELECT id FROM facilities LIMIT 1").fetchone()
+                    db.execute("SELECT kpi_code FROM kpi_definitions_v2 LIMIT 1").fetchone()
                     response.headers["X-Gothi-Storage-Backend"] = runs.backend_name
                     return {"status": "ready", "mode": "synthetic_only", "schema": CURRENT_SCHEMA_VERSION}
         except db_errors:
@@ -272,6 +274,7 @@ def create_app(db_path: Path | None = None, *, provider: Provider | None = None)
     application.include_router(router(runs, identity))
     application.include_router(copilot_router(AgentRuntime(runs, provider if provider is not None else configured_provider())))
     application.include_router(institutional_router)
+    application.include_router(critical_care_router)
     return application
 
 

@@ -16,6 +16,34 @@ function stubFetch() {
     vi.fn(async (path: string) => {
       if (path.startsWith('/v1/reports?')) return Response.json([])
       if (path.startsWith('/v1/runs?')) return Response.json({ items: [], total: 0, limit: 20, offset: 0 })
+      if (path.startsWith('/v2/critical-care/analytics')) {
+        return Response.json({
+          source_mode: 'empty',
+          period_key: null,
+          reference_period_key: null,
+          days_in_month: null,
+          approval_status: 'provisional',
+          authority_policy: 'DOC-01_MASTER_AUTHORITATIVE_CC',
+          clinical_context_disclaimer_ar:
+            'ضابط سياق إكلينيكي: أعداد ومعدلات الوفيات بالرعايات مؤشرات وصفية تشغيلية تتطلب تقييم شدة الحالات والمزيج المرضي ومراجعة طبية متخصصة، ولا يجوز تفسيرها بمفردها كحكم على جودة الرعاية.',
+          clinical_context_disclaimer_en:
+            'Clinical context guardrail: Critical care mortality counts and rates are descriptive operational indicators requiring case-mix, severity assessment, and clinical review.',
+          empty_message_ar: 'لا توجد لقطة رعايات معتمدة متاحة للعرض التنفيذي حالياً.',
+          empty_message_en: 'No approved Critical Care snapshot is currently available for executive viewing.',
+          available_periods: [],
+          reconciliation: { open_count: 0, resolved_count: 0, blocks_approval: false },
+          snapshot: null,
+          snapshots: [],
+          summary: null,
+          by_care_type: null,
+          comparison: null,
+          facility_comparison: [],
+          specialty_comparison: [],
+          occupancy_matrix: { columns: [], rows: [] },
+          historical_trend: [],
+          observations: [],
+        })
+      }
       if (path.startsWith('/v2/')) return Response.json({ items: [] })
       if (path.startsWith('/v1/copilot/')) return Response.json({ items: [], runs: [], tools: [] })
       return Response.json([])
@@ -79,10 +107,10 @@ describe('Checkpoint B2 simplified institutional navigation and role boundaries'
       </LocaleProvider>,
     )
 
-    // Switch to Critical Care and verify clinical-context mortality guardrail + honest C1 gate
+    // Switch to Critical Care and verify clinical-context mortality guardrail + honest C1 empty state
     await user.click(screen.getByRole('button', { name: 'الرعايات' }))
     expect(screen.getByRole('note')).toHaveTextContent('ضابط سياق إكلينيكي')
-    expect(screen.getByText('أولوية التنفيذ الأولى · المرحلة C1')).toBeVisible()
+    expect(await screen.findByText('قطاع الرعايات · المرحلة C1')).toBeVisible()
 
     // Switch to Waiting Lists and verify honest unavailable state
     await user.click(screen.getByRole('button', { name: 'قوائم الانتظار' }))

@@ -24,6 +24,9 @@ REQUIRED_TABLES = {
         "source_documents", "source_document_versions", "import_batches",
         "raw_observations", "validated_observations", "reconciliation_issues", "reconciliation_decisions",
     },
+    6: {
+        "kpi_definitions_v2", "calculation_snapshots", "calculated_kpi_results", "institutional_observations",
+    },
 }
 
 

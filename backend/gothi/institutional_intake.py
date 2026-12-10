@@ -387,7 +387,10 @@ def _detect_master_cc_columns(ws, anchor_row: int, max_col: int) -> tuple[int, l
     for r in range(anchor_row, min(anchor_row + 10, (ws.max_row or 0) + 1)):
         for c in range(1, max_col + 1):
             txt = normalize_arabic(_unmerge_value(ws, r, c))
-            if "الرعايات المتوسطه" in txt or "الرعايات المركزه" in txt:
+            if any(
+                tok in txt
+                for tok in ("الرعايات المتوسطه", "الرعايات المركزه", "الرعايه المتوسطه", "العنايه المركزه")
+            ):
                 care_row = r
                 break
         if care_row is not None:

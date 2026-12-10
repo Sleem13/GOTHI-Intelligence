@@ -207,6 +207,10 @@ class SqliteRuns(BaseRunStore):
                 for statement in load_sql_migration("sqlite", "v5_foundation.sql"):
                     connection.execute(statement)
                 version = 5
+            if version == 5:
+                for statement in load_sql_migration("sqlite", "v6_critical_care.sql"):
+                    connection.execute(statement)
+                version = 6
             if version != CURRENT_SCHEMA_VERSION:
                 raise RuntimeError("Unsupported local database schema version.")
 
