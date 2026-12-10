@@ -60,8 +60,8 @@ def transfer(path: Path, database: str, *, host: str = "127.0.0.1", port: int = 
     counts = {}
     with closing(sqlite3.connect(path.resolve().as_uri()+"?mode=ro", uri=True)) as src:
         src.execute("BEGIN")
-        if checked_database(src) not in (4, 5, 6, 7):
-            raise ValueError("Upgrade a trusted copy to SQLite schema 4, 5, 6, or 7 before migration.")
+        if checked_database(src) not in (4, 5, 6, 7, 8):
+            raise ValueError("Upgrade a trusted copy to SQLite schema 4, 5, 6, 7, or 8 before migration.")
         for raw, in src.execute("SELECT summary FROM runs"):
             if json.loads(raw).get("synthetic_only") is not True:
                 raise ValueError("Only synthetic snapshots are accepted.")
