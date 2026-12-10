@@ -1,8 +1,11 @@
 """Verify structural, numerical, and provenance claims independently of composition."""
 
+import re
 from datetime import date, timedelta
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from typing import Any
 
-from .agent_contracts import Fact, Reference, Selection
+from .agent_contracts import AgentFinding, Fact, Reference, Selection, VerificationReport
 from .agent_scope import visible_report
 from .agent_tools import SUMMARY_LIMIT, ToolContext, alerts_tool, rows_for, visible_reports, visible_runs
 from .alerts import load_policy
@@ -10,6 +13,7 @@ from .contracts import QualityIssue, RowEvidence, UnitDayGap
 from .identity import ALL, AccessError
 from .kpis import registry
 from .reporting import Group
+from .terminology import find_deprecated_user_facing_terms
 
 
 def invalid() -> AccessError:
@@ -164,3 +168,142 @@ def verify_alerts(ctx: ToolContext, fact: Fact, ref: Reference) -> None:
                 expected_value = round(abs(latest - prior), 2) if prior is not None and latest is not None else None
             if expected_value is None or details.observed != expected_value or details.threshold is None or expected_value < details.threshold:
                 raise invalid()
+
+
+# ---------------------------------------------------------------------------
+# Phase 1A Independent Verification & Numeric Hallucination Guard
+# ---------------------------------------------------------------------------
+
+_AR_DIGIT_TRANS = str.maketrans("٠١٢٣٤٥٦٧٨٩٫٬٪", "0123456789.,%")
+_IDENT_TOKEN_RE = re.compile(
+    r"\b(?:20\d{2}-(?:0[1-9]|1[0-2])(?:-\d{2})?|C(?:0[1-9]|1\d|2[0-4])|REC-[A-Z0-9-]+|"
+    r"ADR-\d{3}|DOC-\d{2}|POL-[A-Z0-9-]+|v\d+(?:\.\d+)*)\b",
+    re.IGNORECASE,
+)
+_NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_])-?\d+(?:\.\d+)?(?=\s*%|\b)")
+
+
+def _normalize_digits(text: str) -> str:
+    return text.translate(_AR_DIGIT_TRANS)
+
+
+def _canonical_number_forms(val: Decimal) -> set[str]:
+    forms: set[str] = set()
+    for target in (val, abs(val)):
+        norm = target.normalize()
+        forms.add(format(target, "f"))
+        forms.add(format(norm, "f"))
+        q2 = target.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        forms.add(format(q2, "f"))
+        if q2 == q2.to_integral_value():
+            forms.add(str(int(q2)))
+        q1 = target.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+        forms.add(format(q1, "f"))
+    # Strip trailing zeros after decimal point for matching e.g. 75.0 vs 75.00 vs 75
+    expanded: set[str] = set(forms)
+    for item in forms:
+        if "." in item:
+            stripped = item.rstrip("0").rstrip(".")
+            expanded.add(stripped or "0")
+    return expanded
+
+
+def _collect_authoritative_numbers(obj: Any, sink: set[str]) -> None:
+    if isinstance(obj, bool) or obj is None:
+        return
+    if isinstance(obj, (int, float, Decimal)):
+        try:
+            sink.update(_canonical_number_forms(Decimal(str(obj))))
+        except InvalidOperation:
+            pass
+        return
+    if isinstance(obj, str):
+        # Extract numeric values embedded inside deterministic strings (like period keys / policy values)
+        cleaned = _IDENT_TOKEN_RE.sub(" ", _normalize_digits(obj))
+        for m in _NUMBER_RE.finditer(cleaned):
+            try:
+                sink.update(_canonical_number_forms(Decimal(m.group(0))))
+            except InvalidOperation:
+                pass
+        return
+    if isinstance(obj, dict):
+        for v in obj.values():
+            _collect_authoritative_numbers(v, sink)
+        return
+    if isinstance(obj, (list, tuple)):
+        for item in obj:
+            _collect_authoritative_numbers(item, sink)
+
+
+def verify_agent_task_result(
+    *,
+    working_memory: dict[str, Any],
+    narrative_ar: str,
+    narrative_en: str,
+    findings: tuple[AgentFinding, ...],
+    policy_notices_ar: tuple[str, ...] = (),
+    policy_notices_en: tuple[str, ...] = (),
+    legacy_profile_approved: bool = False,
+) -> VerificationReport:
+    """Independently verify numeric grounding, terminology, disclaimers, and provenance."""
+    authorized_nums: set[str] = {"100", "100.0", "100.00"}  # Standard percentage scale / >100% rule marker
+    _collect_authoritative_numbers(working_memory, authorized_nums)
+    _collect_authoritative_numbers(list(policy_notices_ar), authorized_nums)
+    _collect_authoritative_numbers(list(policy_notices_en), authorized_nums)
+
+    texts_to_check: list[str] = [narrative_ar, narrative_en]
+    missing_provenance: list[str] = []
+    for idx, f in enumerate(findings):
+        texts_to_check.extend([f.title_ar, f.title_en, f.narrative_ar, f.narrative_en])
+        if not f.provenance:
+            missing_provenance.append(f"finding[{idx}]:{f.title_en}")
+
+    ungrounded: list[str] = []
+    checked_count = 0
+    for block in texts_to_check:
+        norm_block = _IDENT_TOKEN_RE.sub(" ", _normalize_digits(block))
+        for match in _NUMBER_RE.finditer(norm_block):
+            raw_num = match.group(0)
+            checked_count += 1
+            try:
+                forms = _canonical_number_forms(Decimal(raw_num))
+            except InvalidOperation:
+                ungrounded.append(raw_num)
+                continue
+            if not (forms & authorized_nums):
+                ungrounded.append(raw_num)
+
+    deprecated: list[str] = []
+    if not legacy_profile_approved:
+        for block in texts_to_check:
+            deprecated.extend(find_deprecated_user_facing_terms(block))
+
+    missing_disclaimers: list[str] = []
+    kpi_data = working_memory.get("critical_care_kpis") or {}
+    summary = kpi_data.get("summary") or {}
+    if summary.get("mortality_rate_pct") is not None or (summary.get("deaths") or 0) > 0:
+        has_ar = "ضابط سياق إكلينيكي" in narrative_ar
+        has_en = "Clinical context guardrail" in narrative_en or "clinical review" in narrative_en.lower()
+        if not (has_ar and has_en):
+            missing_disclaimers.append("clinical_context_mortality_disclaimer")
+
+    notes: list[str] = []
+    if ungrounded:
+        notes.append("Detected ungrounded numeric claims not present in verified tool outputs.")
+    if deprecated:
+        notes.append("Detected deprecated user-facing terminology prohibited by ADR-028.")
+    if missing_disclaimers:
+        notes.append("Missing mandatory clinical-context mortality disclaimer.")
+    if missing_provenance:
+        notes.append("One or more findings lack structured source provenance.")
+
+    status = "rejected" if (ungrounded or deprecated or missing_disclaimers or missing_provenance) else "verified"
+    return VerificationReport(
+        status=status,
+        numeric_checked_count=checked_count,
+        ungrounded_numbers=tuple(dict.fromkeys(ungrounded)),
+        deprecated_terms=tuple(dict.fromkeys(deprecated)),
+        missing_disclaimers=tuple(missing_disclaimers),
+        missing_provenance_findings=tuple(missing_provenance),
+        notes=tuple(notes),
+    )

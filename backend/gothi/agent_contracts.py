@@ -1,7 +1,7 @@
 """Public Copilot schemas and internal plan contracts."""
 
 from datetime import date
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import Field, model_validator
@@ -151,3 +151,168 @@ class Catalog(Contract):
     reports: tuple[Reference, ...]
     provider: ProviderMode
     model: str | None = None
+
+
+# ---------------------------------------------------------------------------
+# Phase 1A Agent-First Runtime Contracts (/v2/agent/*)
+# ---------------------------------------------------------------------------
+
+AgentTaskState = Literal[
+    "QUEUED",
+    "PLANNING",
+    "RUNNING",
+    "PAUSED",
+    "AWAITING_CONFIRMATION",
+    "SUCCEEDED",
+    "PARTIAL_SUCCEEDED",
+    "ABSTAINED",
+    "REFUSED",
+    "FAILED",
+    "CANCELLED",
+]
+AgentExecutionTier = Literal["deterministic", "mock_provider", "local_llm", "external_llm"]
+AgentMode = Literal["synthetic", "official"]
+AgentEvidenceStatus = Literal["pending", "verified", "rejected", "not_applicable"]
+AgentStepStatus = Literal["PENDING", "RUNNING", "SUCCEEDED", "FAILED", "REFUSED", "SKIPPED"]
+
+
+class TaskScopeHints(Contract):
+    facility_id: Annotated[str, Field(max_length=64)] | None = None
+    facility_code: Annotated[str, Field(max_length=64)] | None = None
+    reporting_group_id: Annotated[str, Field(max_length=64)] | None = None
+    period_key: Annotated[str, Field(pattern=r"^20\d{2}-(0[1-9]|1[0-2])$")] | None = None
+    reference_period_key: Annotated[str, Field(pattern=r"^20\d{2}-(0[1-9]|1[0-2])$")] | None = None
+    care_type: Literal["all", "intensive", "intermediate"] = "all"
+    specialty_code: Annotated[str, Field(max_length=64)] | None = None
+    run_id: UUID | None = None
+    threshold_pct: Annotated[str, Field(max_length=16)] = "25"
+    operator: Literal[">=", ">", "<=", "<"] = ">="
+    round_baseline_before_pct_change: bool | None = None
+
+
+class AgentTaskRequest(Contract):
+    task: Annotated[str, Field(min_length=2, max_length=2000, pattern=r"\S")]
+    language: Language = "ar"
+    mode: AgentMode = "synthetic"
+    scope_hints: TaskScopeHints = TaskScopeHints()
+    max_steps: Annotated[int, Field(strict=True, ge=1, le=12)] = 10
+    max_replans: Annotated[int, Field(strict=True, ge=0, le=3)] = 2
+
+
+class TaskStep(Contract):
+    step_id: str
+    tool_name: str
+    title_ar: str
+    title_en: str
+    arguments: dict[str, Any] = Field(default_factory=dict)
+    depends_on: tuple[str, ...] = ()
+    requires_confirmation: bool = False
+    status: AgentStepStatus = "PENDING"
+    attempts: int = 0
+    error_code: str | None = None
+    output_digest: str | None = None
+
+
+class TaskPlan(Contract):
+    plan_version: int = 1
+    goal_ar: str
+    goal_en: str
+    subtasks: tuple[str, ...] = ()
+    steps: tuple[TaskStep, ...] = ()
+    generated_by_tier: AgentExecutionTier = "deterministic"
+    provider_name: str = "deterministic"
+    model: str | None = None
+
+
+class ToolTraceEntry(Contract):
+    seq: int
+    step_id: str
+    tool_name: str
+    tool_version: str
+    access_mode: Literal["read", "write_requires_confirmation"]
+    status: Literal["SUCCEEDED", "FAILED", "REFUSED", "RETRIED"]
+    arguments_redacted: dict[str, Any] = Field(default_factory=dict)
+    output_digest: str | None = None
+    duration_ms: float
+    error_code: str | None = None
+    recorded_at: str
+
+
+class AgentCheckpoint(Contract):
+    checkpoint_seq: int
+    plan_version: int
+    state: AgentTaskState
+    completed_steps: tuple[str, ...] = ()
+    working_memory: dict[str, Any] = Field(default_factory=dict)
+    created_at: str
+
+
+class AgentFinding(Contract):
+    category_code: Literal[
+        "important_urgent_observation",
+        "chronic_observation",
+        "important_non_urgent_observation",
+        "positive_finding",
+    ]
+    category_label_ar: str
+    category_label_en: str
+    title_ar: str
+    title_en: str
+    narrative_ar: str
+    narrative_en: str
+    kpi_code: str | None = None
+    facility_code: str | None = None
+    provenance: dict[str, Any] = Field(default_factory=dict)
+
+
+class VerificationReport(Contract):
+    status: Literal["verified", "rejected", "not_applicable"]
+    verifier_version: str = "2.0.0"
+    numeric_checked_count: int = 0
+    ungrounded_numbers: tuple[str, ...] = ()
+    deprecated_terms: tuple[str, ...] = ()
+    missing_disclaimers: tuple[str, ...] = ()
+    missing_provenance_findings: tuple[str, ...] = ()
+    notes: tuple[str, ...] = ()
+
+
+class AgentTaskResult(Contract):
+    narrative_ar: str
+    narrative_en: str
+    findings: tuple[AgentFinding, ...] = ()
+    limitations_ar: tuple[str, ...] = ()
+    limitations_en: tuple[str, ...] = ()
+    policy_notices_ar: tuple[str, ...] = ()
+    policy_notices_en: tuple[str, ...] = ()
+    verified_metrics: dict[str, Any] = Field(default_factory=dict)
+    pending_confirmation: dict[str, Any] | None = None
+    confirmed_artifact: dict[str, Any] | None = None
+    data_classification: str = "synthetic_demonstration"
+
+
+class AgentTaskExecution(Contract):
+    id: UUID
+    actor_id: UUID
+    correlation_id: UUID
+    created_at: str
+    updated_at: str
+    language: Language
+    mode: AgentMode = "synthetic"
+    state: AgentTaskState
+    execution_tier: AgentExecutionTier = "deterministic"
+    provider_name: str = "deterministic"
+    model: str | None = None
+    provider_fallback: bool = False
+    provider_error: str | None = None
+    plan_version: int = 0
+    replan_count: int = 0
+    active_plan: TaskPlan | None = None
+    plan_history: tuple[TaskPlan, ...] = ()
+    evidence: AgentEvidenceStatus = "pending"
+    verification: VerificationReport | None = None
+    result: AgentTaskResult | None = None
+    scope_facility_ids: tuple[str, ...] = ()
+    error_code: str | None = None
+    trace_count: int = 0
+    checkpoint_count: int = 0
+

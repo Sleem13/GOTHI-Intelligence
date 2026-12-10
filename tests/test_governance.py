@@ -213,5 +213,5 @@ def test_migration_preserves_version_one_run_and_evidence(tmp_path, client_facto
         assert rows["total"] == 267 and rows["items"][0]["unit"] == "DEMO-A"
         assert admin.post("/v1/reports", json={"run_id": run_id}).status_code == 201
     with sqlite3.connect(db) as sql:
-        assert sql.execute("PRAGMA user_version").fetchone() == (6,)
+        assert sql.execute("PRAGMA user_version").fetchone() == (7,)
         assert sql.execute("SELECT summary FROM runs WHERE id=?", (run_id,)).fetchone() == (dumps(summary),)

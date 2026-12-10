@@ -214,8 +214,26 @@ class SqliteRuns(BaseRunStore):
                 for statement in load_sql_migration("sqlite", "v6_critical_care.sql"):
                     connection.execute(statement)
                 version = 6
+            if version == 6:
+                for statement in load_sql_migration("sqlite", "v7_agent_core.sql"):
+                    connection.execute(statement)
+                version = 7
             if version != CURRENT_SCHEMA_VERSION:
                 raise RuntimeError("Unsupported local database schema version.")
+
+    def rollback_migration(self, target_version: int) -> int:
+        """Roll back SQLite schema migrations down to target_version (currently 7 -> 6)."""
+        with self.transaction(write=True) as connection:
+            current = self.schema_version(connection)
+            if target_version > current:
+                raise ValueError(f"Cannot roll back from v{current} to higher version v{target_version}.")
+            if target_version == current:
+                return current
+            if current == 7 and target_version == 6:
+                for statement in load_sql_migration("sqlite", "v7_agent_core_rollback.sql"):
+                    connection.execute(statement)
+                return self.schema_version(connection)
+            raise ValueError(f"Unsupported SQLite rollback path: v{current} -> v{target_version}.")
 
 
 def create_store(db_path: Path | None = None) -> BaseRunStore:

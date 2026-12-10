@@ -323,22 +323,24 @@ def test_postgres_serving_end_to_end_concurrency_rollback_and_migration(tmp_path
     mig_schema = f"gothi_mig_{uuid4().hex[:10]}"
 
     try:
-        # 1. Verify migrations (v1..v6) + rollback (v6->v5->v4->v2) + re-migrate.
+        # 1. Verify migrations (v1..v7) + rollback (v7->v6->v5->v4->v2) + re-migrate.
         cfg = PostgresConfig(dsn=dsn, schema=schema, pool_min=2, pool_max=10)
         store = PostgresRuns(cfg)
         try:
             store.migrate()
             with store.transaction() as db:
-                assert store.schema_version(db) == 6
+                assert store.schema_version(db) == 7
                 assert db.execute("SELECT COUNT(*) FROM facilities").fetchone()[0] >= 3
                 assert db.execute("SELECT COUNT(*) FROM financial_coverage_categories").fetchone()[0] == 4
                 assert db.execute("SELECT COUNT(*) FROM kpi_definitions_v2 WHERE domain_code = 'critical_care'").fetchone()[0] == 13
+                assert db.execute("SELECT COUNT(*) FROM institutional_policy_versions").fetchone()[0] >= 6
+            assert store.rollback_migration(6) == 6
             assert store.rollback_migration(5) == 5
             assert store.rollback_migration(4) == 4
             assert store.rollback_migration(2) == 2
             store.migrate()
             with store.transaction() as db:
-                assert store.schema_version(db) == 6
+                assert store.schema_version(db) == 7
         finally:
             store.close()
 
@@ -359,7 +361,7 @@ def test_postgres_serving_end_to_end_concurrency_rollback_and_migration(tmp_path
             ):
                 ready_resp = admin.get("/ready")
                 ready = check(ready_resp)
-                assert ready == {"status": "ready", "mode": "synthetic_only", "schema": 6}
+                assert ready == {"status": "ready", "mode": "synthetic_only", "schema": 7}
                 assert ready_resp.headers.get("X-Gothi-Storage-Backend") == "postgresql"
 
                 sign_in(admin, "pg-admin", admin_pw)
@@ -383,6 +385,12 @@ def test_postgres_serving_end_to_end_concurrency_rollback_and_migration(tmp_path
                 cc_kpis = check(admin.get("/v2/critical-care/kpis"))
                 assert cc_kpis["approval_status"] == "provisional"
                 assert len(cc_kpis["items"]) == 13
+
+                # 2d. Verify Phase 1A v7 agent tools & policy endpoints on live PostgreSQL.
+                agent_tools = check(admin.get("/v2/agent/tools"))
+                assert len(agent_tools["tools"]) == 9
+                agent_policies = check(admin.get("/v2/agent/policies"))
+                assert len(agent_policies["conflicts"]) == 24
 
                 # 2b. Verify Phase B v5 institutional /v2 registry, alias collision & cross-facility grant on live PostgreSQL.
                 fac_pg = check(admin.post("/v2/facilities", json={

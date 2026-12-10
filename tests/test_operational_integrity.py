@@ -33,7 +33,7 @@ def test_signed_audit_checkpoint_survives_append_and_detects_change(tmp_path):
 def test_readiness_checks_database(client_factory, tmp_path):
     path = tmp_path / "ready.sqlite3"
     with client_factory(path) as client:
-        assert client.get("/ready").json() == {"status":"ready", "mode":"synthetic_only", "schema":6}
+        assert client.get("/ready").json() == {"status":"ready", "mode":"synthetic_only", "schema":7}
         with sqlite3.connect(path) as db:
             db.execute("PRAGMA user_version=2")
         assert client.get("/ready").status_code == 503

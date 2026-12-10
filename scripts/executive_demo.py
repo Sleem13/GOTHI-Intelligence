@@ -27,6 +27,9 @@ REQUIRED_TABLES = {
     6: {
         "kpi_definitions_v2", "calculation_snapshots", "calculated_kpi_results", "institutional_observations",
     },
+    7: {
+        "agent_tasks", "agent_task_checkpoints", "agent_task_traces", "institutional_policy_versions",
+    },
 }
 
 

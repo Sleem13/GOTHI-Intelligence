@@ -22,8 +22,8 @@ from .contracts import (
 from .core import analyze, synthetic_rows
 from . import studio_api
 from .command_api import router as command_router
-from .agent_api import router as copilot_router
-from .agent_provider import Provider, configured_provider
+from .agent_api import agent_v2_router, router as copilot_router
+from .agent_provider import LLMProvider, Provider, configured_agent_provider, configured_provider
 from .agent_runtime import AgentRuntime
 from .audit import record
 from .build_info import get_build_identity
@@ -101,7 +101,12 @@ async def read_import(request: Request, user: Writer) -> Workflow:
 Import = Annotated[Workflow, Depends(read_import)]
 
 
-def create_app(db_path: Path | None = None, *, provider: Provider | None = None) -> FastAPI:
+def create_app(
+    db_path: Path | None = None,
+    *,
+    provider: Provider | None = None,
+    agent_provider: LLMProvider | None = None,
+) -> FastAPI:
     runs = create_store(db_path)
     identity = Identity(runs)
     db_errors = storage_error_types()
@@ -215,6 +220,7 @@ def create_app(db_path: Path | None = None, *, provider: Provider | None = None)
                     db.execute("SELECT digest FROM approval_seals LIMIT 1").fetchone()
                     db.execute("SELECT id FROM facilities LIMIT 1").fetchone()
                     db.execute("SELECT kpi_code FROM kpi_definitions_v2 LIMIT 1").fetchone()
+                    db.execute("SELECT id FROM agent_tasks LIMIT 1").fetchone()
                     response.headers["X-Gothi-Storage-Backend"] = runs.backend_name
                     return {"status": "ready", "mode": "synthetic_only", "schema": CURRENT_SCHEMA_VERSION}
         except db_errors:
@@ -277,7 +283,14 @@ def create_app(db_path: Path | None = None, *, provider: Provider | None = None)
     application.include_router(studio_api.router(runs))
     application.include_router(command_router(runs))
     application.include_router(router(runs, identity))
-    application.include_router(copilot_router(AgentRuntime(runs, provider if provider is not None else configured_provider())))
+    agent_runtime = AgentRuntime(
+        runs,
+        provider if provider is not None else configured_provider(),
+        agent_provider=agent_provider if agent_provider is not None else configured_agent_provider(),
+    )
+    application.state.agent_runtime = agent_runtime
+    application.include_router(copilot_router(agent_runtime))
+    application.include_router(agent_v2_router(agent_runtime))
     application.include_router(institutional_router)
     application.include_router(critical_care_router)
     return application
