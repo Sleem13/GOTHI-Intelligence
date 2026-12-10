@@ -1,0 +1,22 @@
+.geo-panel{padding:clamp(.8rem,2vw,1.65rem);color:#10233d}
+.geo-heading,.geo-controls,.geo-key{display:flex;align-items:center;flex-wrap:wrap;gap:.65rem}
+.geo-heading{justify-content:space-between;margin-bottom:1rem}
+.geo-heading select{max-width:100%;padding:.4rem}
+.geo-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(13rem,1fr);gap:1.25rem}
+.geo-stage{position:relative;overflow:hidden;aspect-ratio:1;max-width:41rem;margin:auto;background-color:#eef4f3;background-image:linear-gradient(#dce8e7 1px,transparent 1px),linear-gradient(90deg,#dce8e7 1px,transparent 1px);background-size:8% 8%;border:1px solid #c9d8d7;isolation:isolate}
+.geo-plane,.geo-base{position:absolute;inset:0;width:100%;height:100%}
+.geo-pin{position:absolute;display:grid;place-items:center;min-height:32px;min-width:32px;background:none;border:0;cursor:pointer;padding:0}
+.geo-pin span,.geo-key i{border-radius:50%;background:#087f83;border:2px solid white;box-shadow:0 0 0 1px #185059;width:15px;height:15px}
+.geo-pin[aria-pressed=true]{z-index:1}
+.geo-pin[aria-pressed=true] span,.geo-key i.active{background:#d4b46c;box-shadow:0 0 0 2px #10233d}
+.geo-credit{position:absolute;bottom:0;right:0;font:11px sans-serif;padding:.25rem;color:#203536;background:#fff}
+.geo-controls{margin-top:.7rem}
+.geo-controls button,.geo-list>button{border:1px solid #aebfc4;border-radius:.35rem;background:white;color:#10233d;min-height:36px;padding:.3rem .65rem;cursor:pointer}
+.geo-controls button:disabled{opacity:.55;cursor:default}
+.geo-key{font-size:.8rem;color:#344e57}
+.geo-list>button{width:100%;display:grid;grid-template-columns:1fr auto;text-align:start;margin:.2rem 0;padding:.65rem;align-items:center}
+.geo-list>button[aria-pressed=true]{border-inline-start:4px solid #087f83;background:#eef8f7}
+.geo-list small{color:#475b63}
+.geo-preview{margin-top:1rem;background:#f1f5f9;padding:1rem;border-inline-start:3px solid #d4b46c}
+.geo-preview strong{display:block;font-size:1.6rem;margin-bottom:1rem}
+@media(max-width:760px){.geo-layout{grid-template-columns:1fr}}

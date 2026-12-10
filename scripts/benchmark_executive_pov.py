@@ -77,9 +77,10 @@ def evaluate(repetitions: int) -> dict:
             sign_in(author, "demo-admin", names["demo-admin"])
             for client, role in ((reviewer, "reviewer"), (executive, "executive")):
                 username = "demo-" + role
-                check(author.post("/v1/governance/users", json={
+                account = check(author.post("/v1/governance/users", json={
                     "username": username, "password": names[username], "role": role,
                 }), 201)
+                check(author.put(f"/v1/copilot/facilities/{account['id']}", json={"facilities":["DEMO-A","DEMO-B","DEMO-C"]}))
                 sign_in(client, username, names[username])
             assert executive.get("/v1/runs").status_code == 403
 
@@ -151,7 +152,7 @@ def evaluate(repetitions: int) -> dict:
                 else:
                     failures[label] += 1
             backup = root / "backup.sqlite3"
-            assert sample("backup", lambda: snapshot(database, backup)) == 3
+            assert sample("backup", lambda: snapshot(database, backup)) == 4
 
         started = perf_counter()
         with TestClient(create_app(database, provider=FailingProvider())) as reopened:
@@ -167,7 +168,7 @@ def evaluate(repetitions: int) -> dict:
             assert fallback["state"] == "ABSTAINED" and fallback["provider_error"] == "provider_unavailable"
 
         restored = root / "restored.sqlite3"
-        assert sample("restore", lambda: snapshot(backup, restored, restore=True)) == 3
+        assert sample("restore", lambda: snapshot(backup, restored, restore=True)) == 4
         with TestClient(create_app(restored, provider=DeterministicProvider())) as recovered:
             sign_in(recovered, "demo-executive", names["demo-executive"])
             assert recovered.get("/v1/runs").status_code == 403

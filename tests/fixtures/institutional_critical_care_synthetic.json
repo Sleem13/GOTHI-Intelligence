@@ -1,0 +1,170 @@
+{
+  "schema_version": "1.0",
+  "data_classification": "synthetic_structural_fixture",
+  "disclaimer": "Strictly fictional synthetic structural fixture mirroring GOTHI institutional workbook topology. Contains zero real institutional records, counts, or identifiers.",
+  "reporting_period": {
+    "period_key": "2026-10",
+    "month_ar": "أكتوبر",
+    "year": 2026,
+    "days_in_month": 31
+  },
+  "synthetic_facilities": [
+    {
+      "facility_code": "SYN-HOSP-NORTH",
+      "name_ar": "مستشفى الشمال التجريبي",
+      "name_en": "Synthetic North Teaching Hospital",
+      "reporting_group_code": "SYN-GRP-NORTH",
+      "aliases": ["الشمال التجريبي", "م الشمال التجريبي", "الشمال  "]
+    },
+    {
+      "facility_code": "SYN-HOSP-CENTRAL-A",
+      "name_ar": "مستشفى الوسط التجريبي (الفرع أ)",
+      "name_en": "Synthetic Central Hospital (Branch A)",
+      "reporting_group_code": "SYN-GRP-CENTRAL-COMBINED",
+      "aliases": ["الوسط أ", "م الوسط أ"]
+    },
+    {
+      "facility_code": "SYN-HOSP-CENTRAL-B",
+      "name_ar": "مستشفى الوسط التجريبي (الفرع ب)",
+      "name_en": "Synthetic Central Hospital (Branch B)",
+      "reporting_group_code": "SYN-GRP-CENTRAL-COMBINED",
+      "aliases": ["الوسط ب", "م الوسط ب"]
+    }
+  ],
+  "critical_care_observations": [
+    {
+      "facility_code": "SYN-HOSP-NORTH",
+      "care_type": "intensive",
+      "care_type_ar": "مركزة",
+      "specialty_code": "ICU_GENERAL",
+      "specialty_ar": "رعاية عامة",
+      "active_beds": 10,
+      "inactive_beds": 2,
+      "admissions": {"free": 12, "state_expense": 20, "insurance": 8, "cash": 0},
+      "discharges_alive": 30,
+      "deaths": 5,
+      "treatment_days": 248,
+      "master_source_row": 466
+    },
+    {
+      "facility_code": "SYN-HOSP-NORTH",
+      "care_type": "intensive",
+      "care_type_ar": "مركزة",
+      "specialty_code": "ICU_CARDIAC_CATH",
+      "specialty_ar": "رعاية القلب (قسطرة تداخلية)",
+      "active_beds": 10,
+      "inactive_beds": 0,
+      "admissions": {"free": 15, "state_expense": 25, "insurance": 10, "cash": 2},
+      "discharges_alive": 48,
+      "deaths": 2,
+      "treatment_days": 320,
+      "master_source_row": 483,
+      "expected_anomaly": "occupancy_exceeds_100_pct"
+    },
+    {
+      "facility_code": "SYN-HOSP-NORTH",
+      "care_type": "intermediate",
+      "care_type_ar": "متوسطة",
+      "specialty_code": "IMCU_GENERAL",
+      "specialty_ar": "رعاية عامة",
+      "active_beds": 8,
+      "inactive_beds": 0,
+      "admissions": {"free": 4, "state_expense": 10, "insurance": 6, "cash": 0},
+      "discharges_alive": 18,
+      "deaths": 2,
+      "treatment_days": 186,
+      "master_source_row": 466
+    },
+    {
+      "facility_code": "SYN-HOSP-CENTRAL-A",
+      "care_type": "intensive",
+      "care_type_ar": "مركزة",
+      "specialty_code": "ICU_TRANSPLANT_LIVER",
+      "specialty_ar": "رعاية الزرع (كبد)",
+      "active_beds": 4,
+      "inactive_beds": 0,
+      "admissions": {"free": 0, "state_expense": 0, "insurance": 0, "cash": 0},
+      "discharges_alive": 0,
+      "deaths": 0,
+      "treatment_days": 0,
+      "master_source_row": 479,
+      "expected_anomaly": "zero_discharges_null_mortality_and_alos"
+    },
+    {
+      "facility_code": "SYN-HOSP-CENTRAL-B",
+      "care_type": "intermediate",
+      "care_type_ar": "متوسطة",
+      "specialty_code": "IMCU_BURNS",
+      "specialty_ar": "رعاية الحروق",
+      "active_beds": 0,
+      "inactive_beds": 5,
+      "admissions": {"free": 0, "state_expense": 0, "insurance": 0, "cash": 0},
+      "discharges_alive": 0,
+      "deaths": 0,
+      "treatment_days": 0,
+      "master_source_row": 475,
+      "expected_anomaly": "zero_active_beds_inactive_only"
+    }
+  ],
+  "controlled_reconciliation_discrepancies": [
+    {
+      "facility_code": "SYN-HOSP-NORTH",
+      "care_type": "intensive",
+      "specialty_code": "ICU_GENERAL",
+      "metric_key": "treatment_days",
+      "activity_file_value": 240,
+      "master_file_value": 248,
+      "expected_abs_diff": -8,
+      "expected_authoritative_source": "master_statistical_workbook",
+      "expected_approved_value": 248
+    }
+  ],
+  "golden_oracle_expected": {
+    "intensive_network_totals": {
+      "active_beds": 24,
+      "inactive_beds": 2,
+      "available_bed_days": 744,
+      "total_admissions": 92,
+      "discharges_alive": 78,
+      "deaths": 7,
+      "total_discharges": 85,
+      "treatment_days": 568,
+      "weighted_occupancy_pct": 76.34,
+      "mortality_rate_pct": 8.24,
+      "alos_days": 6.68,
+      "bed_turnover_rate": 3.54
+    },
+    "intermediate_network_totals": {
+      "active_beds": 8,
+      "inactive_beds": 5,
+      "available_bed_days": 248,
+      "total_admissions": 20,
+      "discharges_alive": 18,
+      "deaths": 2,
+      "total_discharges": 20,
+      "treatment_days": 186,
+      "weighted_occupancy_pct": 75.0,
+      "mortality_rate_pct": 10.0,
+      "alos_days": 9.3,
+      "bed_turnover_rate": 2.5
+    },
+    "row_level_edge_cases": {
+      "SYN-HOSP-NORTH|intensive|ICU_CARDIAC_CATH": {
+        "occupancy_pct": 103.23,
+        "flag_over_100": true
+      },
+      "SYN-HOSP-CENTRAL-A|intensive|ICU_TRANSPLANT_LIVER": {
+        "occupancy_pct": 0.0,
+        "mortality_rate_pct": null,
+        "alos_days": null,
+        "bed_turnover_rate": 0.0
+      },
+      "SYN-HOSP-CENTRAL-B|intermediate|IMCU_BURNS": {
+        "occupancy_pct": null,
+        "mortality_rate_pct": null,
+        "alos_days": null,
+        "bed_turnover_rate": null
+      }
+    }
+  }
+}

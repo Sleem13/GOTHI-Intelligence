@@ -77,7 +77,7 @@ def router(store: SqliteRuns, identity: Identity) -> APIRouter:
     def login(request: Request, response: Response, credentials: Annotated[Credentials, Depends(bounded_credentials)]) -> Session:
         token, session = identity.login(credentials, request.state.correlation, request.cookies.get(COOKIE, ""))
         response.set_cookie(COOKIE, token, max_age=SESSION_SECONDS, httponly=True, samesite="strict",
-                            secure=request.url.scheme == "https", path="/v1")
+                            secure=request.url.scheme == "https", path="/")
         return session
 
     @routes.get("/session")
@@ -87,7 +87,7 @@ def router(store: SqliteRuns, identity: Identity) -> APIRouter:
     @routes.post("/session/logout", status_code=204)
     def logout(request: Request, response: Response, user: Member) -> None:
         identity.logout(request.state.token, user, request.state.correlation)
-        response.delete_cookie(COOKIE, path="/v1", secure=request.url.scheme == "https",
+        response.delete_cookie(COOKIE, path="/", secure=request.url.scheme == "https",
                                httponly=True, samesite="strict")
 
     @routes.get("/governance/users")
@@ -110,7 +110,10 @@ def router(store: SqliteRuns, identity: Identity) -> APIRouter:
     @routes.put("/governance/policy")
     def update_policy(request: Request, user: Admin, settings: Policy) -> Policy:
         with store.transaction(write=True) as db:
-            db.execute("INSERT OR REPLACE INTO policies VALUES(1,?)", (settings.model_dump_json(),))
+            db.execute(
+                "INSERT INTO policies(singleton,settings) VALUES(1,?) ON CONFLICT(singleton) DO UPDATE SET settings=EXCLUDED.settings",
+                (settings.model_dump_json(),),
+            )
             record(db, user.id, request.state.correlation, "admin.policy_updated", "local-governance",
                    occupancy_threshold=str(settings.occupancy_threshold), change_threshold=str(settings.change_threshold),
                    blocking_codes=",".join(settings.blocking_codes))
@@ -171,9 +174,9 @@ def router(store: SqliteRuns, identity: Identity) -> APIRouter:
         })
 
     @routes.get("/alerts")
-    def alerts(_: Staff, limit: Limit = 30, offset: Offset = 0) -> list[dict]:
+    def alerts(user: Staff, limit: Limit = 30, offset: Offset = 0) -> list[dict]:
         with store.transaction() as db:
-            return alert_list(db, limit=limit, offset=offset)
+            return alert_list(db, limit=limit, offset=offset, actor=user.id)
 
     @routes.post("/alerts/{alert_id}/acknowledge", status_code=204)
     def ack(request: Request, alert_id: UUID, user: Staff) -> None:
@@ -184,8 +187,18 @@ def router(store: SqliteRuns, identity: Identity) -> APIRouter:
     @routes.get("/governance/audit")
     def audit(_: Admin, limit: Limit = 30, offset: Offset = 0) -> list[dict]:
         with store.transaction() as db:
-            db.row_factory = sqlite3.Row
-            rows = db.execute("SELECT * FROM governance_audit ORDER BY id DESC LIMIT ? OFFSET ?", (limit, offset)).fetchall()
-        return [{**dict(row), "metadata": json.loads(row["metadata"])} for row in rows]
+            rows = db.execute(
+                """SELECT id,actor,at,action,object_id,outcome,correlation_id,metadata
+                   FROM governance_audit ORDER BY id DESC LIMIT ? OFFSET ?""",
+                (limit, offset),
+            ).fetchall()
+        return [
+            {
+                "id": row[0], "actor": row[1], "at": row[2], "action": row[3],
+                "object_id": row[4], "outcome": row[5], "correlation_id": row[6],
+                "metadata": json.loads(row[7]),
+            }
+            for row in rows
+        ]
 
     return routes

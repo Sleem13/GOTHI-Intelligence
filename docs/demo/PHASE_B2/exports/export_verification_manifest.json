@@ -1,0 +1,62 @@
+[
+  {
+    "lang": "ar",
+    "format": "png",
+    "bytes": 122519,
+    "sha256": "fc6f220ce2a1275c17eda0699edc91cb60b37cade7ea344cd8ba7489568f9bf8"
+  },
+  {
+    "lang": "ar",
+    "format": "svg",
+    "bytes": 3057,
+    "sha256": "2bc0141e501c95f54ee9ee68dbf97a1d3003a75eb6cfd49620af5032bdea2f19"
+  },
+  {
+    "lang": "ar",
+    "format": "pptx",
+    "bytes": 404697,
+    "sha256": "e5f4c33933413d7e4f8f5529086615af25fb29fbf757104652c5c20776e66307"
+  },
+  {
+    "lang": "ar",
+    "format": "pdf",
+    "bytes": 468042,
+    "sha256": "28b8a0e9d05bb60cc6b519bc52d01a1ca8242a9f637b8b0a8b8343d22f8f19b1"
+  },
+  {
+    "lang": "ar",
+    "format": "xlsx",
+    "bytes": 355059,
+    "sha256": "7aee276c2555ab21744cfe3388f6061f5d7e7177a12c86b6e2568837a8ae4671"
+  },
+  {
+    "lang": "en",
+    "format": "png",
+    "bytes": 121644,
+    "sha256": "a1427b9eb2260202d3d014b2e428c0fbfab88378480a7fd4aafb25500cb9bf77"
+  },
+  {
+    "lang": "en",
+    "format": "svg",
+    "bytes": 2941,
+    "sha256": "b5fe48c2dabba209069eb42b5c5b5ba50b7bdb98512547658163df23420d23d9"
+  },
+  {
+    "lang": "en",
+    "format": "pptx",
+    "bytes": 403309,
+    "sha256": "2d5a081297f9cb0ed4784550ac5dc4e91bb34664b8f1620c1c1897f2867530aa"
+  },
+  {
+    "lang": "en",
+    "format": "pdf",
+    "bytes": 423642,
+    "sha256": "44b76582db41f05a5ab90b5941d1f77fc1da2b9a10b12b64e691f62f7fcf3ce5"
+  },
+  {
+    "lang": "en",
+    "format": "xlsx",
+    "bytes": 353843,
+    "sha256": "e0ef98544df140bbe9bb75aa28266940565ec0b1226937080811b3a53907717a"
+  }
+]

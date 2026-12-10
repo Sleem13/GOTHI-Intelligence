@@ -6,7 +6,7 @@ import os
 import re
 import secrets
 import time
-from typing import Annotated, Literal
+from typing import TYPE_CHECKING, Annotated, Literal
 from uuid import uuid4
 
 from argon2 import PasswordHasher
@@ -16,7 +16,8 @@ from pydantic import Field, SecretStr, field_validator
 
 from .audit import record
 from .contracts import Contract
-from .storage import SqliteRuns
+if TYPE_CHECKING:
+    from .storage import SqliteRuns
 
 
 Role = Literal["admin", "analyst", "reviewer", "executive"]
@@ -87,7 +88,7 @@ def permit(user: User, *roles: Role) -> User:
 
 
 class Identity:
-    def __init__(self, store: SqliteRuns):
+    def __init__(self, store: "SqliteRuns"):
         self.store = store
         self.dummy_hash: str | None = None
 

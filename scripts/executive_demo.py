@@ -16,6 +16,20 @@ REQUIRED_TABLES = {
     2: {"users", "sessions", "login_limits", "governance_audit", "policies", "reports",
         "report_versions", "review_decisions", "alerts", "alert_acknowledgments"},
     3: {"agent_executions", "agent_facility_grants"},
+    4: {"approval_seals"},
+    5: {
+        "facilities", "reporting_groups", "reporting_group_members", "facility_aliases",
+        "facility_domain_participation", "departments", "medical_services", "medical_specialties",
+        "financial_coverage_categories", "reporting_periods", "facility_grants_v2",
+        "source_documents", "source_document_versions", "import_batches",
+        "raw_observations", "validated_observations", "reconciliation_issues", "reconciliation_decisions",
+    },
+    6: {
+        "kpi_definitions_v2", "calculation_snapshots", "calculated_kpi_results", "institutional_observations",
+    },
+    7: {
+        "agent_tasks", "agent_task_checkpoints", "agent_task_traces", "institutional_policy_versions",
+    },
 }
 
 

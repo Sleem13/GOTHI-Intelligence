@@ -1,0 +1,663 @@
+{
+  "schema_version": "1.0",
+  "generated_at_utc": "2026-12-07T17:50:49.691271+00:00",
+  "repository": "Sleem13/GOTHI-Intelligence",
+  "branch": "feature/institutional-production-readiness",
+  "base_commit_at_generation": "5f44d62d368268384ce2a73ea64e9d8d37726e12",
+  "data_classification": "synthetic_demonstration",
+  "gitignore_policy_note": "Repository .gitignore intentionally excludes *.pdf and *.xlsx files to prevent accidental commit of spreadsheets or document exports. Those synthetic acceptance artifacts are verified locally and deterministically reproducible via the listed generation commands.",
+  "reproducible_commands": {
+    "full_sequential_regression": "python -m scripts.run_phase41_regression",
+    "bilingual_acceptance_and_exports": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+    "integrity_audit": "python -m scripts.verify_phase41_integrity",
+    "synthetic_scale_benchmark": "python -m scripts.benchmark_scale --output docs/demo/ACCEPTANCE/performance_benchmark.json",
+    "manifest_generation": "python -m scripts.generate_acceptance_manifest"
+  },
+  "summary": {
+    "total_artifacts": 64,
+    "tracked_in_git": 58,
+    "gitignored_reproducible_locally": 6
+  },
+  "artifacts": [
+    {
+      "path": "docs/demo/ACCEPTANCE/exports/export_acceptance_report.json",
+      "category": "export_audit_report",
+      "bytes": 3557,
+      "sha256": "58b2db63c2aa68799bf9b85bb4ae75dd9de1b59a3e9568eae41961739ed777f5",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/exports/GOTHI_Executive_Infographic_AR.png",
+      "category": "export_visual_artifact",
+      "bytes": 119242,
+      "sha256": "02c9268d3cc56e2d6fe1e656c03f722161463d47677427fc5876deabc3bb0f42",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "VERIFIED PASS (structurally, numerically, and visually inspected on synthetic data)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/exports/GOTHI_Executive_Infographic_AR.svg",
+      "category": "export_visual_artifact",
+      "bytes": 2960,
+      "sha256": "ef8ba41f035531bd006b656f4f13ad639884a80183314fb564024e009ea97764",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "VERIFIED PASS (structurally, numerically, and visually inspected on synthetic data)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/exports/GOTHI_Executive_Infographic_EN.png",
+      "category": "export_visual_artifact",
+      "bytes": 119540,
+      "sha256": "24a2fdceb8c675866b53ffbb6b0da3247f92c22b3214070c1972a33daa74d029",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "VERIFIED PASS (structurally, numerically, and visually inspected on synthetic data)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/exports/GOTHI_Executive_Infographic_EN.svg",
+      "category": "export_visual_artifact",
+      "bytes": 2871,
+      "sha256": "95da954c9fb9a8737864a1560cbc1e6fcfa548cb3aeab0dc63a5833efcb2c030",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "VERIFIED PASS (structurally, numerically, and visually inspected on synthetic data)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/exports/GOTHI_Executive_Performance_Report_AR.pdf",
+      "category": "export_visual_artifact",
+      "bytes": 472825,
+      "sha256": "0df8d198f2f3adb2d220cefcb9b14bcb8499a50b8625326e245393f1a4e784ae",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "gitignored_reproducible_locally",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "VERIFIED PASS (structurally, numerically, and visually inspected on synthetic data)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/exports/GOTHI_Executive_Performance_Report_AR.xlsx",
+      "category": "export_office_artifact",
+      "bytes": 358463,
+      "sha256": "37244191b46b3b5d3820a16d6b365cdd74c0b325d004d8fd75630e5b039388f8",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "gitignored_reproducible_locally",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "CONDITIONAL PASS (structurally and numerically verified; desktop Office visual rendering NOT VERIFIED)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/exports/GOTHI_Executive_Performance_Report_EN.pdf",
+      "category": "export_visual_artifact",
+      "bytes": 434760,
+      "sha256": "fc78a0bd35f6c75edcdc4627474b14a6338cb9bd2b640fa681d8be5bb25f072b",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "gitignored_reproducible_locally",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "VERIFIED PASS (structurally, numerically, and visually inspected on synthetic data)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/exports/GOTHI_Executive_Performance_Report_EN.xlsx",
+      "category": "export_office_artifact",
+      "bytes": 357100,
+      "sha256": "e58e0c6f0888cbbf4f5f19b55a58f9f366d438b2480809a0f6c154084f27cd81",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "gitignored_reproducible_locally",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "CONDITIONAL PASS (structurally and numerically verified; desktop Office visual rendering NOT VERIFIED)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/exports/GOTHI_Executive_Presentation_AR.pptx",
+      "category": "export_office_artifact",
+      "bytes": 410584,
+      "sha256": "5443f1123b47bc7c821e6f0d23b634f760b0108de05c7d9144e4c63aa046ebdf",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "CONDITIONAL PASS (structurally and numerically verified; desktop Office visual rendering NOT VERIFIED)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/exports/GOTHI_Executive_Presentation_EN.pptx",
+      "category": "export_office_artifact",
+      "bytes": 408946,
+      "sha256": "a1ef0be4a12aae00cde8d9c530f098a81f0fbc7274d70413c4ae65cc0b2ffed1",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "CONDITIONAL PASS (structurally and numerically verified; desktop Office visual rendering NOT VERIFIED)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/performance_benchmark.json",
+      "category": "scale_benchmark_evidence",
+      "bytes": 2483,
+      "sha256": "e841153e846f032038796fb0eb53d9d33b53f525c758bed03215572099596963",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.benchmark_scale --output docs/demo/ACCEPTANCE/performance_benchmark.json",
+      "verification_status": "VERIFIED PASS (synthetic local hardware measurement)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/phase41_regression_summary.json",
+      "category": "regression_summary",
+      "bytes": 6263,
+      "sha256": "9cde8547744ec191e435e4096ca24d74fbaff36f0a07f4b5094188e266672f57",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.run_phase41_regression",
+      "verification_status": "VERIFIED PASS (sequential full-suite verification)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/rehearse_studio/01-library.png",
+      "category": "official_studio_rehearsal",
+      "bytes": 96307,
+      "sha256": "e25e9fcac011c4e25e215c1476ff9d8e6e9edf5ab9699fd8253a98ddfd2ffb8a",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_studio --browser \"<chromium>\" --output docs/demo/ACCEPTANCE/rehearse_studio",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/rehearse_studio/02-builder.png",
+      "category": "official_studio_rehearsal",
+      "bytes": 98086,
+      "sha256": "b2c52b89fc202998336aa8029ff34a610723c3a2c66d2a7909800730a3e118ed",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_studio --browser \"<chromium>\" --output docs/demo/ACCEPTANCE/rehearse_studio",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/rehearse_studio/03-chart-options.png",
+      "category": "official_studio_rehearsal",
+      "bytes": 97806,
+      "sha256": "aaebdebbe1844a4410d169945fac4dc3176f2bba4222a8d200d03fe42d8d6e84",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_studio --browser \"<chromium>\" --output docs/demo/ACCEPTANCE/rehearse_studio",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/rehearse_studio/04-preview.png",
+      "category": "official_studio_rehearsal",
+      "bytes": 98163,
+      "sha256": "368dea9a45144253452ef3fcc2a157fe9406e7169c8ee7c7d58b64fbbcb9a38a",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_studio --browser \"<chromium>\" --output docs/demo/ACCEPTANCE/rehearse_studio",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/rehearse_studio/05-evidence-table.png",
+      "category": "official_studio_rehearsal",
+      "bytes": 102743,
+      "sha256": "bb9237c5b7e2b9b8609598d8318ff3f389e7631d5f020891edfdc1d2d43353c4",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_studio --browser \"<chromium>\" --output docs/demo/ACCEPTANCE/rehearse_studio",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/rehearse_studio/06-download-center.png",
+      "category": "official_studio_rehearsal",
+      "bytes": 94880,
+      "sha256": "3c36b40ce9ff5f4029702dd5c2b730ddc222031f6dea73b46318930df746da12",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_studio --browser \"<chromium>\" --output docs/demo/ACCEPTANCE/rehearse_studio",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/rehearse_studio/06a-generation-status.png",
+      "category": "official_studio_rehearsal",
+      "bytes": 102786,
+      "sha256": "d182ce0f338941d7273ce5802828e04b25f321c27ce964e94952010aec5065cb",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_studio --browser \"<chromium>\" --output docs/demo/ACCEPTANCE/rehearse_studio",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/rehearse_studio/07-mobile.png",
+      "category": "official_studio_rehearsal",
+      "bytes": 40880,
+      "sha256": "e25b5a2435b960e5dccbea3433d7aa180721997992008f5bf9f46969774c45da",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_studio --browser \"<chromium>\" --output docs/demo/ACCEPTANCE/rehearse_studio",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/rehearse_studio/GOTHI_Executive_Infographic.png",
+      "category": "official_studio_rehearsal",
+      "bytes": 119215,
+      "sha256": "3ad51f63232032c9e2636c5f6e746a667da0974ae394541c973910169d567b2b",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_studio --browser \"<chromium>\" --output docs/demo/ACCEPTANCE/rehearse_studio",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/rehearse_studio/GOTHI_Executive_Infographic.svg",
+      "category": "official_studio_rehearsal",
+      "bytes": 2960,
+      "sha256": "5b9e9ba189c732de5658e9a2845a39b53d94991cddd2afc3cdae2db1fba35848",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_studio --browser \"<chromium>\" --output docs/demo/ACCEPTANCE/rehearse_studio",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/rehearse_studio/GOTHI_Executive_Performance_Report.xlsx",
+      "category": "official_studio_rehearsal",
+      "bytes": 355048,
+      "sha256": "ea97f200da379dcf90792a2f08c78663c26317dc1d2bf08595d24221ea5475e3",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "gitignored_reproducible_locally",
+      "generation_command": "python -m scripts.rehearse_studio --browser \"<chromium>\" --output docs/demo/ACCEPTANCE/rehearse_studio",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/rehearse_studio/GOTHI_Executive_Performance_Report_AR.pdf",
+      "category": "official_studio_rehearsal",
+      "bytes": 467856,
+      "sha256": "bc90567f3bd9af0cbd4d2848fc58d473801f84d1739474c9bcb3dff037fa6de2",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "gitignored_reproducible_locally",
+      "generation_command": "python -m scripts.rehearse_studio --browser \"<chromium>\" --output docs/demo/ACCEPTANCE/rehearse_studio",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/rehearse_studio/GOTHI_Executive_Presentation_AR.pptx",
+      "category": "official_studio_rehearsal",
+      "bytes": 404331,
+      "sha256": "f0831322666cbb37650b43c4284fbf6ae4aa8bef7d7b571f75dc0d30eb7e01cc",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_studio --browser \"<chromium>\" --output docs/demo/ACCEPTANCE/rehearse_studio",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/rehearse_ui/01_SIGNATURE_LOGIN.png",
+      "category": "official_ui_rehearsal",
+      "bytes": 83744,
+      "sha256": "119507eb313aad17a12336745662ce14779e199fb501b81c6ef64a8b42611dfa",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_ui --next-generation --ui-port 5173 --browser \"<chromium>\" --output docs/demo/ACCEPTANCE/rehearse_ui",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/rehearse_ui/02_COMMAND_CENTER.png",
+      "category": "official_ui_rehearsal",
+      "bytes": 105156,
+      "sha256": "c0759164870ada36307e63e443dfc1702354548fc7641bd737da95e0d5e3235e",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_ui --next-generation --ui-port 5173 --browser \"<chromium>\" --output docs/demo/ACCEPTANCE/rehearse_ui",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/rehearse_ui/03_FACILITY_DIRECTORY.png",
+      "category": "official_ui_rehearsal",
+      "bytes": 103280,
+      "sha256": "149e29de4021ec35b959db0d15aaba562ae5f85458174d5ecc430dbd1f66cf80",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_ui --next-generation --ui-port 5173 --browser \"<chromium>\" --output docs/demo/ACCEPTANCE/rehearse_ui",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/rehearse_ui/04_FACILITY_360.png",
+      "category": "official_ui_rehearsal",
+      "bytes": 101967,
+      "sha256": "b9f3f32c21597deca4ea020d1a3e620f09b22f84d6adfa42db587fc23dcf8842",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_ui --next-generation --ui-port 5173 --browser \"<chromium>\" --output docs/demo/ACCEPTANCE/rehearse_ui",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/rehearse_ui/05_GEOGRAPHIC_INTELLIGENCE.png",
+      "category": "official_ui_rehearsal",
+      "bytes": 105330,
+      "sha256": "fc2ae17f37fdce240089f1c1cd9c51da16bf643e4e444a6b8f9467d880d579e0",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_ui --next-generation --ui-port 5173 --browser \"<chromium>\" --output docs/demo/ACCEPTANCE/rehearse_ui",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/rehearse_ui/06_MAP_FACILITY_SELECTION.png",
+      "category": "official_ui_rehearsal",
+      "bytes": 104243,
+      "sha256": "cf64a3d5538c2dfc79a56299d34ae0c7710f36fc4882d06867b71f7cfd111b1a",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_ui --next-generation --ui-port 5173 --browser \"<chromium>\" --output docs/demo/ACCEPTANCE/rehearse_ui",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/rehearse_ui/07_EXECUTIVE_BRIEFING.png",
+      "category": "official_ui_rehearsal",
+      "bytes": 112511,
+      "sha256": "daea6cea98510e8462ff1735fd5a7e8e1fbd5a14ede655a1999831a49df513c1",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_ui --next-generation --ui-port 5173 --browser \"<chromium>\" --output docs/demo/ACCEPTANCE/rehearse_ui",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/rehearse_ui/08_SMART_FILTERS.png",
+      "category": "official_ui_rehearsal",
+      "bytes": 102807,
+      "sha256": "475a737921c7c8af53135021b4d84ede6be5111ad45d6abc711db74e7e6974ef",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_ui --next-generation --ui-port 5173 --browser \"<chromium>\" --output docs/demo/ACCEPTANCE/rehearse_ui",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/rehearse_ui/09_DRILL_DOWN_EVIDENCE.png",
+      "category": "official_ui_rehearsal",
+      "bytes": 114568,
+      "sha256": "e934abb547d7b22101d673a80f36efb2709ca1f872e298bb491243eb1ef290fb",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_ui --next-generation --ui-port 5173 --browser \"<chromium>\" --output docs/demo/ACCEPTANCE/rehearse_ui",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/rehearse_ui/10_COPILOT.png",
+      "category": "official_ui_rehearsal",
+      "bytes": 111155,
+      "sha256": "3b35447b109066399e49c8a85cf748b676e300dac589fd30ac38a02ad3ddc19e",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_ui --next-generation --ui-port 5173 --browser \"<chromium>\" --output docs/demo/ACCEPTANCE/rehearse_ui",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/rehearse_ui/11_REPORTING.png",
+      "category": "official_ui_rehearsal",
+      "bytes": 107577,
+      "sha256": "e52ea0afc976c0bf68f34971da3da867bd5fdb06226060afc1dec87f7678357f",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_ui --next-generation --ui-port 5173 --browser \"<chromium>\" --output docs/demo/ACCEPTANCE/rehearse_ui",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/rehearse_ui/12_MOBILE_EXPERIENCE.png",
+      "category": "official_ui_rehearsal",
+      "bytes": 40039,
+      "sha256": "207c3a1d95ecfaccdf24a5d3f3b3e73c03511ed4fb9a525be38dd8f40dccfcc2",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_ui --next-generation --ui-port 5173 --browser \"<chromium>\" --output docs/demo/ACCEPTANCE/rehearse_ui",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/screenshots/01_login_ar.png",
+      "category": "browser_screenshot",
+      "bytes": 79263,
+      "sha256": "eaaa65420577f6d5924948749aeed619f2a110a72ab8d6b7a524aafb522a5c22",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "VERIFIED PASS (real Chrome capture, 0 serious axe-core violations, 0 px overflow)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/screenshots/02_login_en.png",
+      "category": "browser_screenshot",
+      "bytes": 80230,
+      "sha256": "16abc270cb33b75b88b60295961f763df13043aa7d4380621e1f871f98754ff7",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "VERIFIED PASS (real Chrome capture, 0 serious axe-core violations, 0 px overflow)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/screenshots/03_command_ar_1366x768.png",
+      "category": "browser_screenshot",
+      "bytes": 251670,
+      "sha256": "f2819a846d8fd067b32212892fc90183e007b6bc5e214774f826e52f44bb374c",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "VERIFIED PASS (real Chrome capture, 0 serious axe-core violations, 0 px overflow)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/screenshots/03_command_ar_1440x900.png",
+      "category": "browser_screenshot",
+      "bytes": 254311,
+      "sha256": "4f65b5c60dc1d7183b000ab137bbdc0ff24112a9b6698dfbbc366ea56da7ee26",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "VERIFIED PASS (real Chrome capture, 0 serious axe-core violations, 0 px overflow)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/screenshots/03_command_ar_1920x1080.png",
+      "category": "browser_screenshot",
+      "bytes": 266971,
+      "sha256": "a45433a927ff3ff13b87c8bc666a23b24bd1dc003540e2634dd63c8dbf2c9d04",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "VERIFIED PASS (real Chrome capture, 0 serious axe-core violations, 0 px overflow)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/screenshots/03_command_ar_tablet-768x1024.png",
+      "category": "browser_screenshot",
+      "bytes": 232681,
+      "sha256": "9e4a214433aa18b530ac83fdacc44da6b7aaad4f9a2e18ad03eb7387a4307074",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "VERIFIED PASS (real Chrome capture, 0 serious axe-core violations, 0 px overflow)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/screenshots/04_command_en_1366x768.png",
+      "category": "browser_screenshot",
+      "bytes": 297166,
+      "sha256": "ef1b3e7fe9c14f1a38982aed8d7c1b67d57beb8da51c317ab79764c432c66ad2",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "VERIFIED PASS (real Chrome capture, 0 serious axe-core violations, 0 px overflow)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/screenshots/04_command_en_1440x900.png",
+      "category": "browser_screenshot",
+      "bytes": 300854,
+      "sha256": "f05c1237424d8734f8b1f6a1260abcb440e61f4bbd3efb0cfa0a3da5669c380d",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "VERIFIED PASS (real Chrome capture, 0 serious axe-core violations, 0 px overflow)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/screenshots/04_command_en_1920x1080.png",
+      "category": "browser_screenshot",
+      "bytes": 314658,
+      "sha256": "171530abc8abe3baa10fc091b25db33ad5401b275b9290cd0129932f306f18af",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "VERIFIED PASS (real Chrome capture, 0 serious axe-core violations, 0 px overflow)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/screenshots/04_command_en_tablet-768x1024.png",
+      "category": "browser_screenshot",
+      "bytes": 274244,
+      "sha256": "a17cfa051fe9518bc9c413c7f7782237ca902a617737bee89cea2bca35a38886",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "VERIFIED PASS (real Chrome capture, 0 serious axe-core violations, 0 px overflow)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/screenshots/05_capacity_en.png",
+      "category": "browser_screenshot",
+      "bytes": 130654,
+      "sha256": "a1ab3d288e63c656652dba0b0236ba80291bde33336fd51c8ff11460280d2623",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "VERIFIED PASS (real Chrome capture, 0 serious axe-core violations, 0 px overflow)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/screenshots/06_geography_en.png",
+      "category": "browser_screenshot",
+      "bytes": 137251,
+      "sha256": "0b676de7514e49166262616c9d1b4af66405bc89e203c640b7e14ce09b5379a8",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "VERIFIED PASS (real Chrome capture, 0 serious axe-core violations, 0 px overflow)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/screenshots/07_executive_report_en.png",
+      "category": "browser_screenshot",
+      "bytes": 199284,
+      "sha256": "4beb1ac64e51b44f96ef21c3fd492782aa41d9549a2eac7276e71dcbbaf3b3f2",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "VERIFIED PASS (real Chrome capture, 0 serious axe-core violations, 0 px overflow)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/screenshots/08_studio_en.png",
+      "category": "browser_screenshot",
+      "bytes": 183280,
+      "sha256": "98edf8b0919cc7d6e5d95220220728cb1e0e0e68bafc2f93c8f0ee3cee043445",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "VERIFIED PASS (real Chrome capture, 0 serious axe-core violations, 0 px overflow)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/screenshots/09_dashboard_en.png",
+      "category": "browser_screenshot",
+      "bytes": 148132,
+      "sha256": "3d791cf2f96c3afa0183f9f76cf96de18e49c23b50eb0f97d38d119dd277f015",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "VERIFIED PASS (real Chrome capture, 0 serious axe-core violations, 0 px overflow)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/screenshots/10_registry_en.png",
+      "category": "browser_screenshot",
+      "bytes": 84720,
+      "sha256": "a4c09385f55a4182c8fccfa1b8516ff0dfb29c072b5b0bd718e1d2cd14f3d5e8",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "VERIFIED PASS (real Chrome capture, 0 serious axe-core violations, 0 px overflow)"
+    },
+    {
+      "path": "docs/demo/ACCEPTANCE/screenshots/browser_acceptance_report.json",
+      "category": "browser_screenshot",
+      "bytes": 6009,
+      "sha256": "1b20b6a28b4991f8f0613307b7067daaa6302be5a9d0bf2243f1ff82bec05934",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "python -m scripts.rehearse_acceptance --browser \"<chromium>\" --output docs/demo/ACCEPTANCE",
+      "verification_status": "VERIFIED PASS (real Chrome capture, 0 serious axe-core violations, 0 px overflow)"
+    },
+    {
+      "path": "WORKTREE_RECONCILIATION_REPORT.md",
+      "category": "governance_and_validation_report",
+      "bytes": 6569,
+      "sha256": "8aa20acad429d103d2397abe8ae466133f6cf9f7fc0a50dde5b4176076f270b2",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "authored_from_verified_tool_outputs",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "PERFORMANCE_BENCHMARK_REPORT.md",
+      "category": "governance_and_validation_report",
+      "bytes": 3908,
+      "sha256": "41c85deb9d1e70eef36868c8706076360cf8a3684ca0de2500752e9c3a8063e3",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "authored_from_verified_tool_outputs",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "OFFICE_MANUAL_ACCEPTANCE_CHECKLIST.md",
+      "category": "governance_and_validation_report",
+      "bytes": 3370,
+      "sha256": "23b83af4c237df0d0dc5e37380ed09f2ae88ab33b4a2426a3c1f4c4b9dde9228",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "authored_from_verified_tool_outputs",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "INSTITUTIONAL_INFRASTRUCTURE_PLAN.md",
+      "category": "governance_and_validation_report",
+      "bytes": 4681,
+      "sha256": "2cde4bedf9236d1b9646483c48a04516da669a539d25c0267593e329160248c6",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "authored_from_verified_tool_outputs",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "INSTITUTIONAL_ACCEPTANCE_REPORT.md",
+      "category": "governance_and_validation_report",
+      "bytes": 8178,
+      "sha256": "007af4900c808266be9f56ff5963542e861ae19e2c6d6b8db4c7b48db286fec2",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "authored_from_verified_tool_outputs",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "PRODUCTION_READINESS_MATRIX.md",
+      "category": "governance_and_validation_report",
+      "bytes": 7284,
+      "sha256": "4c22770c4540182715897cd5b8b155e8edad67e2f078b23f30185570807d7493",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "authored_from_verified_tool_outputs",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "UI_UX_VALIDATION_REPORT.md",
+      "category": "governance_and_validation_report",
+      "bytes": 6596,
+      "sha256": "340319c9595d6daa1418b223bae8d0be32d3e93a8d6772291dce7e0ef97c30c5",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "authored_from_verified_tool_outputs",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "RELEASE_CANDIDATE_REPORT.md",
+      "category": "governance_and_validation_report",
+      "bytes": 9156,
+      "sha256": "051b52c92c3b624991b5413da0fbd37f8b195ef10a0013ca3bab7d6569b7d206",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "authored_from_verified_tool_outputs",
+      "verification_status": "VERIFIED PASS"
+    },
+    {
+      "path": "HANDOFF.md",
+      "category": "governance_and_validation_report",
+      "bytes": 13199,
+      "sha256": "056d9dbe3076a88a13a55ee263b0e800d24614cd3773eba3185fba9a5f1bfcc8",
+      "data_classification": "synthetic_demonstration",
+      "git_status": "tracked_in_git",
+      "generation_command": "authored_from_verified_tool_outputs",
+      "verification_status": "VERIFIED PASS"
+    }
+  ]
+}

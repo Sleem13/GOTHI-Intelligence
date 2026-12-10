@@ -1,0 +1,121 @@
+{
+  "expected_occupancy_pct": 71.46,
+  "expected_bed_days": 480,
+  "expected_occupied": 343,
+  "artifacts": [
+    {
+      "language": "ar",
+      "format": "xlsx",
+      "file": "GOTHI_Executive_Performance_Report_AR.xlsx",
+      "bytes": 358463,
+      "sha256": "37244191b46b3b5d3820a16d6b365cdd74c0b325d004d8fd75630e5b039388f8",
+      "sheets": [
+        "Executive Dashboard",
+        "KPI Summary",
+        "Executive Findings",
+        "Performance Scorecard",
+        "Geographic Overview",
+        "Facility Comparison",
+        "Daily Analysis",
+        "Data Quality",
+        "Approval History",
+        "Evidence",
+        "Data Dictionary",
+        "Period Comparison",
+        "Authorized Source Data",
+        "Report Metadata"
+      ],
+      "rtl": true,
+      "charts_on_dashboard": 2
+    },
+    {
+      "language": "ar",
+      "format": "pdf",
+      "file": "GOTHI_Executive_Performance_Report_AR.pdf",
+      "bytes": 472825,
+      "sha256": "0df8d198f2f3adb2d220cefcb9b14bcb8499a50b8625326e245393f1a4e784ae"
+    },
+    {
+      "language": "ar",
+      "format": "pptx",
+      "file": "GOTHI_Executive_Presentation_AR.pptx",
+      "bytes": 410584,
+      "sha256": "5443f1123b47bc7c821e6f0d23b634f760b0108de05c7d9144e4c63aa046ebdf",
+      "slides": 12,
+      "charts": 2,
+      "tables": 6,
+      "notes_count": 12
+    },
+    {
+      "language": "ar",
+      "format": "svg",
+      "file": "GOTHI_Executive_Infographic_AR.svg",
+      "bytes": 2960,
+      "sha256": "ef8ba41f035531bd006b656f4f13ad639884a80183314fb564024e009ea97764"
+    },
+    {
+      "language": "ar",
+      "format": "png",
+      "file": "GOTHI_Executive_Infographic_AR.png",
+      "bytes": 119242,
+      "sha256": "02c9268d3cc56e2d6fe1e656c03f722161463d47677427fc5876deabc3bb0f42"
+    },
+    {
+      "language": "en",
+      "format": "xlsx",
+      "file": "GOTHI_Executive_Performance_Report_EN.xlsx",
+      "bytes": 357100,
+      "sha256": "e58e0c6f0888cbbf4f5f19b55a58f9f366d438b2480809a0f6c154084f27cd81",
+      "sheets": [
+        "Executive Dashboard",
+        "KPI Summary",
+        "Executive Findings",
+        "Performance Scorecard",
+        "Geographic Overview",
+        "Facility Comparison",
+        "Daily Analysis",
+        "Data Quality",
+        "Approval History",
+        "Evidence",
+        "Data Dictionary",
+        "Period Comparison",
+        "Authorized Source Data",
+        "Report Metadata"
+      ],
+      "rtl": false,
+      "charts_on_dashboard": 2
+    },
+    {
+      "language": "en",
+      "format": "pdf",
+      "file": "GOTHI_Executive_Performance_Report_EN.pdf",
+      "bytes": 434760,
+      "sha256": "fc78a0bd35f6c75edcdc4627474b14a6338cb9bd2b640fa681d8be5bb25f072b"
+    },
+    {
+      "language": "en",
+      "format": "pptx",
+      "file": "GOTHI_Executive_Presentation_EN.pptx",
+      "bytes": 408946,
+      "sha256": "a1ef0be4a12aae00cde8d9c530f098a81f0fbc7274d70413c4ae65cc0b2ffed1",
+      "slides": 12,
+      "charts": 2,
+      "tables": 6,
+      "notes_count": 12
+    },
+    {
+      "language": "en",
+      "format": "svg",
+      "file": "GOTHI_Executive_Infographic_EN.svg",
+      "bytes": 2871,
+      "sha256": "95da954c9fb9a8737864a1560cbc1e6fcfa548cb3aeab0dc63a5833efcb2c030"
+    },
+    {
+      "language": "en",
+      "format": "png",
+      "file": "GOTHI_Executive_Infographic_EN.png",
+      "bytes": 119540,
+      "sha256": "24a2fdceb8c675866b53ffbb6b0da3247f92c22b3214070c1972a33daa74d029"
+    }
+  ]
+}

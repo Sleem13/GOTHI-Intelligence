@@ -21,13 +21,14 @@ it('toggles password visibility without submitting or losing the entered value',
 })
 
 it('retains accessible navigation and role-limited profile controls in the compact rail', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => Response.json([])))
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => Response.json(path === '/v1/command/catalog' ? { runs: [], reports: [], facilities: [] } : [])))
   const user = userEvent.setup()
   render(<Workspace session={{ csrf: 'test', user: { id: 'viewer', username: 'demo-executive', role: 'executive', active: true } }} signOut={vi.fn()}/>)
   await user.click(screen.getByRole('button', { name: 'طي القائمة' }))
   expect(screen.getByRole('button', { name: 'توسيع القائمة' })).toHaveAttribute('aria-expanded', 'false')
-  expect(screen.getByRole('button', { name: 'مركز التقارير' })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'إدارة البيانات' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'التقارير والمتابعة' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'إدارة ومراجعة البيانات' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'الإعدادات والصلاحيات' })).toBeNull()
   await user.click(screen.getByRole('button', { name: /demo-executive/ }))
   expect(screen.getByRole('button', { name: 'خروج' })).toBeVisible()
 })

@@ -1,0 +1,283 @@
+{
+  "viewports": [
+    {
+      "lang": "ar",
+      "viewport": "1920x1080"
+    },
+    {
+      "lang": "ar",
+      "viewport": "1440x900"
+    },
+    {
+      "lang": "ar",
+      "viewport": "1366x768"
+    },
+    {
+      "lang": "ar",
+      "viewport": "tablet-768x1024"
+    },
+    {
+      "lang": "en",
+      "viewport": "1920x1080"
+    },
+    {
+      "lang": "en",
+      "viewport": "1440x900"
+    },
+    {
+      "lang": "en",
+      "viewport": "1366x768"
+    },
+    {
+      "lang": "en",
+      "viewport": "tablet-768x1024"
+    }
+  ],
+  "axe_checks": [
+    {
+      "label": "login-ar-1440x900",
+      "lang": "ar",
+      "dir": "rtl",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "overflow_px": 0,
+      "passes": 18,
+      "violations": [],
+      "serious_count": 0
+    },
+    {
+      "label": "login-en-1440x900",
+      "lang": "en",
+      "dir": "ltr",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "overflow_px": 0,
+      "passes": 18,
+      "violations": [],
+      "serious_count": 0
+    },
+    {
+      "label": "command-ar-1920x1080",
+      "lang": "ar",
+      "dir": "rtl",
+      "scrollWidth": 1920,
+      "clientWidth": 1920,
+      "overflow_px": 0,
+      "passes": 31,
+      "violations": [],
+      "serious_count": 0
+    },
+    {
+      "label": "command-ar-1440x900",
+      "lang": "ar",
+      "dir": "rtl",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "overflow_px": 0,
+      "passes": 31,
+      "violations": [],
+      "serious_count": 0
+    },
+    {
+      "label": "command-ar-1366x768",
+      "lang": "ar",
+      "dir": "rtl",
+      "scrollWidth": 1366,
+      "clientWidth": 1366,
+      "overflow_px": 0,
+      "passes": 32,
+      "violations": [],
+      "serious_count": 0
+    },
+    {
+      "label": "command-ar-tablet-768x1024",
+      "lang": "ar",
+      "dir": "rtl",
+      "scrollWidth": 768,
+      "clientWidth": 768,
+      "overflow_px": 0,
+      "passes": 31,
+      "violations": [],
+      "serious_count": 0
+    },
+    {
+      "label": "command-en-1920x1080",
+      "lang": "en",
+      "dir": "ltr",
+      "scrollWidth": 1920,
+      "clientWidth": 1920,
+      "overflow_px": 0,
+      "passes": 31,
+      "violations": [],
+      "serious_count": 0
+    },
+    {
+      "label": "command-en-1440x900",
+      "lang": "en",
+      "dir": "ltr",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "overflow_px": 0,
+      "passes": 31,
+      "violations": [],
+      "serious_count": 0
+    },
+    {
+      "label": "command-en-1366x768",
+      "lang": "en",
+      "dir": "ltr",
+      "scrollWidth": 1366,
+      "clientWidth": 1366,
+      "overflow_px": 0,
+      "passes": 32,
+      "violations": [],
+      "serious_count": 0
+    },
+    {
+      "label": "command-en-tablet-768x1024",
+      "lang": "en",
+      "dir": "ltr",
+      "scrollWidth": 768,
+      "clientWidth": 768,
+      "overflow_px": 0,
+      "passes": 31,
+      "violations": [],
+      "serious_count": 0
+    },
+    {
+      "label": "capacity-en-1440x900",
+      "lang": "en",
+      "dir": "ltr",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "overflow_px": 0,
+      "passes": 28,
+      "violations": [],
+      "serious_count": 0
+    },
+    {
+      "label": "geography-en-1440x900",
+      "lang": "en",
+      "dir": "ltr",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "overflow_px": 0,
+      "passes": 26,
+      "violations": [],
+      "serious_count": 0
+    },
+    {
+      "label": "executive-report-en-1440x900",
+      "lang": "en",
+      "dir": "ltr",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "overflow_px": 0,
+      "passes": 27,
+      "violations": [],
+      "serious_count": 0
+    },
+    {
+      "label": "studio-en-1440x900",
+      "lang": "en",
+      "dir": "ltr",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "overflow_px": 0,
+      "passes": 15,
+      "violations": [],
+      "serious_count": 0
+    },
+    {
+      "label": "dashboard-en-1440x900",
+      "lang": "en",
+      "dir": "ltr",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "overflow_px": 0,
+      "passes": 28,
+      "violations": [],
+      "serious_count": 0
+    },
+    {
+      "label": "registry-en-1440x900",
+      "lang": "en",
+      "dir": "ltr",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "overflow_px": 0,
+      "passes": 24,
+      "violations": [],
+      "serious_count": 0
+    }
+  ],
+  "screenshots": [
+    {
+      "label": "login-ar-1440x900",
+      "file": "01_login_ar.png"
+    },
+    {
+      "label": "login-en-1440x900",
+      "file": "02_login_en.png"
+    },
+    {
+      "label": "command-ar-1920x1080",
+      "file": "03_command_ar_1920x1080.png"
+    },
+    {
+      "label": "command-ar-1440x900",
+      "file": "03_command_ar_1440x900.png"
+    },
+    {
+      "label": "command-ar-1366x768",
+      "file": "03_command_ar_1366x768.png"
+    },
+    {
+      "label": "command-ar-tablet-768x1024",
+      "file": "03_command_ar_tablet-768x1024.png"
+    },
+    {
+      "label": "command-en-1920x1080",
+      "file": "04_command_en_1920x1080.png"
+    },
+    {
+      "label": "command-en-1440x900",
+      "file": "04_command_en_1440x900.png"
+    },
+    {
+      "label": "command-en-1366x768",
+      "file": "04_command_en_1366x768.png"
+    },
+    {
+      "label": "command-en-tablet-768x1024",
+      "file": "04_command_en_tablet-768x1024.png"
+    },
+    {
+      "label": "capacity-en-1440x900",
+      "file": "05_capacity_en.png"
+    },
+    {
+      "label": "geography-en-1440x900",
+      "file": "06_geography_en.png"
+    },
+    {
+      "label": "executive-report-en-1440x900",
+      "file": "07_executive_report_en.png"
+    },
+    {
+      "label": "studio-en-1440x900",
+      "file": "08_studio_en.png"
+    },
+    {
+      "label": "dashboard-en-1440x900",
+      "file": "09_dashboard_en.png"
+    },
+    {
+      "label": "registry-en-1440x900",
+      "file": "10_registry_en.png"
+    }
+  ],
+  "console_errors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ]
+}

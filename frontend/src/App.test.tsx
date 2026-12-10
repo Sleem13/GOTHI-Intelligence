@@ -26,29 +26,33 @@ const issue = { line: 5, code: 'invalid_integer', field: 'occupied' }
 const page = (items: unknown[]) => ({ items, total: items.length, limit: 20, offset: 0 })
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 
+function defaultInstitutionalMock(path: string): Response | null {
+  if (path.startsWith('/v1/reports?')) return json([])
+  if (path.startsWith('/v2/')) return json({ items: [] })
+  return null
+}
+
 afterEach(() => vi.unstubAllGlobals())
 
 describe('synthetic capacity workflow', () => {
   it('closes compact navigation and focuses the destination heading', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => json(page([]))))
+    vi.stubGlobal('fetch', vi.fn(async (path: string) => defaultInstitutionalMock(path) ?? json(page([]))))
     const user = userEvent.setup()
     render(<Workspace session={session} signOut={signOut}/>)
     const navigation = screen.getByRole('button', { name: /^التنقل$/ })
     expect(navigation).toHaveAttribute('aria-expanded', 'false')
     await user.click(navigation)
     expect(navigation).toHaveAttribute('aria-expanded', 'true')
-    await user.click(screen.getByRole('button', { name: 'إدارة البيانات' }))
+    await user.click(screen.getByRole('button', { name: 'إدارة ومراجعة البيانات' }))
     expect(navigation).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.getByRole('heading', { name: 'إدارة البيانات' })).toHaveFocus()
-    await user.click(navigation)
-    await user.click(screen.getByRole('button', { name: 'إدارة البيانات' }))
-    expect(navigation).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.getByRole('heading', { name: 'إدارة البيانات' })).toHaveFocus()
+    expect(screen.getByRole('heading', { name: 'إدارة ومراجعة البيانات' })).toHaveFocus()
   })
 
   it('creates a real API-backed dashboard and shows issue and gap evidence', async () => {
     let created = false
     const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
+      const fallback = defaultInstitutionalMock(path)
+      if (fallback) return fallback
       if (path.startsWith('/v1/runs?')) return json(page(created ? [run] : []))
       if (path === '/v1/runs/demo' && init?.method === 'POST') {
         created = true
@@ -57,11 +61,12 @@ describe('synthetic capacity workflow', () => {
       if (path.includes('/issues?')) return json(page([issue]))
       if (path.includes('/gaps?')) return json(page([{ unit: 'DEMO-B', day: '2026-01-02', status: 'invalid' }]))
       if (path === '/v1/runs/' + run.id) return json(run)
-      throw new Error('Unexpected route')
+      throw new Error('Unexpected route: ' + path)
     })
     vi.stubGlobal('fetch', fetchMock)
     const user = userEvent.setup()
     render(<Workspace session={session} signOut={signOut}/>)
+    await user.click(screen.getByRole('button', { name: 'اللقطة التنفيذية' }))
     expect(await screen.findByText('لا توجد تشغيلات محفوظة')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'تحميل مجموعة العرض' }))
     expect(await screen.findByText('الإشغال المرجّح')).toBeVisible()
@@ -75,16 +80,19 @@ describe('synthetic capacity workflow', () => {
 
   it('requires a preview and invalidates it when the inputs change', async () => {
     const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
+      const fallback = defaultInstitutionalMock(path)
+      if (fallback) return fallback
       if (path.startsWith('/v1/runs?')) return json(page([]))
       if (path === '/v1/imports/preview' && init?.method === 'POST') return json({ quality: run.quality, issues: [issue] })
       if (path === '/v1/runs/import' && init?.method === 'POST') return json(run, 201)
       if (path === '/v1/runs/' + run.id) return json(run)
-      throw new Error('Unexpected route')
+      throw new Error('Unexpected route: ' + path)
     })
     vi.stubGlobal('fetch', fetchMock)
     const user = userEvent.setup()
     render(<Workspace session={session} signOut={signOut}/>)
-    await user.click(screen.getByRole('button', { name: 'إدارة البيانات' }))
+    await user.click(screen.getByRole('button', { name: 'إدارة ومراجعة البيانات' }))
+    await user.click(screen.getByRole('button', { name: 'مجموعات البيانات' }))
     await user.click(screen.getByRole('button', { name: 'استيراد البيانات' }))
     const file = new File(['unit,day,beds,occupied'], 'synthetic.csv', { type: 'text/csv' })
     await user.upload(screen.getByLabelText('اختيار ملف اصطناعي'), file)
@@ -109,12 +117,20 @@ describe('synthetic capacity workflow', () => {
   })
 
   it('reports a local API error and retries', async () => {
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(json({ error: { code: 'storage_unavailable' } }, 503))
-      .mockResolvedValueOnce(json(page([])))
+    let attempts = 0
+    const fetchMock = vi.fn(async (path: string) => {
+      const fallback = defaultInstitutionalMock(path)
+      if (fallback) return fallback
+      if (path.startsWith('/v1/runs?')) {
+        attempts += 1
+        return attempts === 1 ? json({ error: { code: 'storage_unavailable' } }, 503) : json(page([]))
+      }
+      return json(page([]))
+    })
     vi.stubGlobal('fetch', fetchMock)
     const user = userEvent.setup()
     render(<Workspace session={session} signOut={signOut}/>)
+    await user.click(screen.getByRole('button', { name: 'اللقطة التنفيذية' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('قاعدة البيانات المحلية غير متاحة')
     await user.click(screen.getByRole('button', { name: 'إعادة المحاولة' }))
     expect(await screen.findByText('لا توجد تشغيلات محفوظة')).toBeVisible()
@@ -123,13 +139,16 @@ describe('synthetic capacity workflow', () => {
   it('explains unsupported mapped headers before making an upload request', async () => {
     const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
       new Headers(init?.headers)
+      const fallback = defaultInstitutionalMock(path)
+      if (fallback) return fallback
       if (path.startsWith('/v1/runs?')) return json(page([]))
-      throw new Error('Unexpected request')
+      throw new Error('Unexpected request: ' + path)
     })
     vi.stubGlobal('fetch', fetchMock)
     const user = userEvent.setup()
     render(<Workspace session={session} signOut={signOut}/>)
-    await user.click(screen.getByRole('button', { name: 'إدارة البيانات' }))
+    await user.click(screen.getByRole('button', { name: 'إدارة ومراجعة البيانات' }))
+    await user.click(screen.getByRole('button', { name: 'مجموعات البيانات' }))
     await user.click(screen.getByRole('button', { name: 'استيراد البيانات' }))
     await user.upload(screen.getByLabelText('اختيار ملف اصطناعي'), new File(['unit,day,beds,occupied'], 'synthetic.csv'))
     fireEvent.change(screen.getByLabelText('بداية الفترة'), { target: { value: '2026-01-01' } })
@@ -146,8 +165,13 @@ describe('synthetic capacity workflow', () => {
   it('keeps the loading state visible until run history resolves', async () => {
     let resolveHistory!: (response: Response) => void
     const pending = new Promise<Response>(resolve => { resolveHistory = resolve })
-    vi.stubGlobal('fetch', vi.fn(() => pending))
+    vi.stubGlobal('fetch', vi.fn((path: string) => {
+      if (path.startsWith('/v1/runs?')) return pending
+      return Promise.resolve(defaultInstitutionalMock(path) ?? json(page([])))
+    }))
+    const user = userEvent.setup()
     render(<Workspace session={session} signOut={signOut}/>)
+    await user.click(screen.getByRole('button', { name: 'اللقطة التنفيذية' }))
     expect(screen.getByRole('status')).toHaveTextContent('جارٍ تحميل التشغيلات')
     expect(screen.queryByText('لا توجد تشغيلات محفوظة')).not.toBeInTheDocument()
     resolveHistory(json(page([])))

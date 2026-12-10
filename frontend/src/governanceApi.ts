@@ -54,8 +54,8 @@ export const logout = () => write<void>('/v1/session/logout')
 export const getRegistry = (signal: AbortSignal) => request<{ provisional: true; definitions: Definition[] }>('/v1/kpis', { signal })
 export const listReports = (signal: AbortSignal, status?: ReportState, offset = 0) =>
   request<Version[]>(`/v1/reports?offset=${offset}` + (status ? `&status=${status}` : ''), { signal })
-export const reportPath = (version: Version) => `/v1/reports/${encodeURIComponent(version.report_id)}/${version.version}`
-export const getReport = (version: Version, signal: AbortSignal) => request<Report>(reportPath(version), { signal })
+export const reportPath = (version: Pick<Version,"report_id"|"version">) => `/v1/reports/${encodeURIComponent(version.report_id)}/${version.version}`
+export const getReport = (version: Pick<Version,"report_id"|"version">, signal: AbortSignal) => request<Report>(reportPath(version), { signal })
 export const createReport = (run_id: string, from?: Version) =>
   write<Version>(from ? reportPath(from) + '/revise' : '/v1/reports', { run_id })
 export const submitReport = (version: Version) => write<Version>(reportPath(version) + '/submit')

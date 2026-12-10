@@ -1,0 +1,52 @@
+:root {--navy:#10233d;--canvas:#f1f5f9;--gold:#d4b46c}
+.login-brand {position:relative;isolation:isolate;overflow:hidden;background:#10233d}
+.login-emblem {position:absolute;inset:0;pointer-events:none;z-index:-1;overflow:hidden}
+.login-emblem i {position:absolute;left:-28%;bottom:-65%;width:90%;height:140%;border:1px solid #738991;transform:rotate(36deg)}
+.login-emblem i:nth-child(2){left:-17%;border-color:#998658}
+.login-emblem i:nth-child(3){left:-6%;border-color:#476971}
+.cmd-space {display:grid;gap:1rem;min-width:0}
+.cmd-tabs,.cmd-tools,.cmd-context,.cmd-brief .actions {display:flex;flex-wrap:wrap;align-items:center;gap:.65rem}
+.cmd-tabs {border-bottom:1px solid #cbd5df}
+.cmd-tabs button,.cmd-tools button,.cmd-brief button,.cmd-space aside button {background:white;color:#10233d;border:1px solid #b7c8ce;padding:.55rem .85rem;border-radius:.35rem;font:inherit;cursor:pointer}
+.cmd-tabs button {border:none;background:transparent;border-radius:0}
+.cmd-tabs button[aria-current=page]{border-bottom:3px solid #087f83;font-weight:700}
+.cmd-filter {display:grid;grid-template-columns:2fr 1.4fr 1fr 1fr auto;align-items:end;gap:.8rem;padding:1rem}
+.cmd-filter .field,.cmd-filter select,.cmd-filter input {min-width:0;width:100%}
+.cmd-context {background:#10233d;color:#fff;padding:1rem 1.25rem;border-inline-start:4px solid #d4b46c;justify-content:space-between}
+.cmd-kpis,.cmd-directory {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:.8rem}
+.cmd-kpis button,.cmd-directory button {text-align:start;display:grid;gap:.5rem;border:1px solid #c8d7dc;background:white;color:#10233d;padding:1rem;border-radius:.45rem;cursor:pointer;font:inherit}
+.cmd-kpis strong {font-size:1.65rem;color:#09666b}
+.cmd-identity h2,.cmd-brief h2{color:#10233d}
+.cmd-hash{overflow-wrap:anywhere}
+.cmd-summary{white-space:pre-line;line-height:2}
+.cmd-launch{display:inline-flex;align-items:center;gap:.6rem;background:#10233d;color:white;font:inherit;border:0;border-inline-start:4px solid #d4b46c;padding:.65rem 1rem;margin-bottom:1rem;cursor:pointer}
+.cmd-launch svg{width:1.1rem;height:1.1rem}
+@media(max-width:1050px){.cmd-filter{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:500px){.cmd-tabs{gap:0}.cmd-filter{grid-template-columns:minmax(0,1fr)}.cmd-tabs button{padding:.5rem}.cmd-context{align-items:start;flex-direction:column}}
+@media print{body:has(.cmd-brief) .sidebar,body:has(.cmd-brief) .topline,body:has(.cmd-brief) .cmd-space>:not(.cmd-brief),.cmd-brief button{display:none!important}body:has(.cmd-brief) .shell{display:block}}
+
+.cmd-filter-toggle{display:none}
+@media(max-width:500px){
+ .cmd-filter-toggle{display:block;width:fit-content;font:inherit;border:1px solid #a9bac0;background:white;color:#10233d;border-radius:.35rem;padding:.5rem .85rem}
+ .cmd-filter[data-expanded=false]{display:none}
+ .cmd-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+.ops-outcome {display:grid;gap:.45rem;padding:.8rem;background:#f0f5f6;border-inline-start:3px solid #087f83}
+.ops-outcome h3{margin:0}.ops-outcome>div{display:grid;grid-template-columns:minmax(6rem,auto) 1fr 2rem;align-items:center;gap:.6rem}
+.ops-outcome meter{width:100%;accent-color:#087f83}
+@media(max-width:500px){.cmd-tabs{flex-wrap:nowrap;overflow-x:auto}.cmd-tabs button{flex:none}}
+.va-spark {width:5rem;height:1.5rem;direction:ltr}.va-spark polyline{fill:none;stroke:#12666a;stroke-width:2}.va-spark circle{fill:#12666a}
+
+.cmd-kpis button{position:relative}.cmd-kpis .va-spark{position:absolute;inset-inline-end:.65rem;bottom:.8rem;max-width:35%}
+.cmd-delta{font-size:.78rem;color:#08686b;font-weight:700}
+.topline-actions{display:flex;align-items:center;gap:.55rem}
+.icon{width:1.1rem;height:1.1rem;flex:none}
+.sidebar-footer .icon{width:1rem;height:1rem;flex:none}
+.login-top-bar{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
+.lang-toggle{font:inherit;font-size:.82rem;font-weight:700;padding:.32rem .68rem;border:1px solid #b7c8ce;border-radius:.35rem;background:#ffffff;color:#10233d;cursor:pointer}
+.lang-toggle:hover,.lang-toggle:focus-visible{border-color:#087f83;background:#edf6f6}
+html[dir=ltr] .breadcrumb svg.icon:last-of-type,html[dir=ltr] .cmd-launch svg.icon:last-of-type{transform:scaleX(-1)}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #087f83;outline-offset:2px}
+@media(max-width:1024px) and (min-width:761px){.cmd-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}

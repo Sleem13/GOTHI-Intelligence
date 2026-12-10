@@ -1,0 +1,86 @@
+{
+  "viewports_verified": [
+    "1920x1080 (Critical Care Dashboard 1920x1080 AR RTL)",
+    "1440x900 (Critical Care Dashboard 1440x900 EN LTR)",
+    "1366x768 (Critical Care Filtered 1366x768 AR RTL)",
+    "768x1024 (Critical Care Tablet 768x1024 AR RTL)"
+  ],
+  "screenshots": [
+    {
+      "label": "Critical Care Dashboard 1920x1080 AR RTL",
+      "file": "01_CRITICAL_CARE_DASHBOARD_1920_AR.png",
+      "viewport": "1920x1080",
+      "dir": "rtl"
+    },
+    {
+      "label": "Cell-Level Provenance Modal 1440x900 AR RTL",
+      "file": "02_CRITICAL_CARE_PROVENANCE_1440_AR.png",
+      "viewport": "1440x900",
+      "dir": "rtl"
+    },
+    {
+      "label": "Critical Care Dashboard 1440x900 EN LTR",
+      "file": "03_CRITICAL_CARE_DASHBOARD_1440_EN.png",
+      "viewport": "1440x900",
+      "dir": "ltr"
+    },
+    {
+      "label": "Critical Care Filtered 1366x768 AR RTL",
+      "file": "04_CRITICAL_CARE_1366_AR.png",
+      "viewport": "1366x768",
+      "dir": "rtl"
+    },
+    {
+      "label": "Critical Care Tablet 768x1024 AR RTL",
+      "file": "05_CRITICAL_CARE_TABLET_768_AR.png",
+      "viewport": "768x1024",
+      "dir": "rtl"
+    }
+  ],
+  "axe_checks": [
+    {
+      "label": "Critical Care Dashboard 1920x1080 AR RTL",
+      "viewport": "1920x1080",
+      "dir": "rtl",
+      "overflow_px": 0,
+      "passes": 32,
+      "serious_count": 0,
+      "violations": []
+    },
+    {
+      "label": "Critical Care Dashboard 1440x900 EN LTR",
+      "viewport": "1440x900",
+      "dir": "ltr",
+      "overflow_px": 0,
+      "passes": 33,
+      "serious_count": 0,
+      "violations": []
+    },
+    {
+      "label": "Critical Care Filtered 1366x768 AR RTL",
+      "viewport": "1366x768",
+      "dir": "rtl",
+      "overflow_px": 0,
+      "passes": 34,
+      "serious_count": 0,
+      "violations": []
+    },
+    {
+      "label": "Critical Care Tablet 768x1024 AR RTL",
+      "viewport": "768x1024",
+      "dir": "rtl",
+      "overflow_px": 0,
+      "passes": 31,
+      "serious_count": 0,
+      "violations": []
+    }
+  ],
+  "interaction_checks": {
+    "executive_approved_snapshot": true,
+    "cell_level_provenance_modal": true,
+    "care_filter_and_trend_table": true,
+    "analyst_actions_and_snapshot_exports": true
+  },
+  "console_errors": [],
+  "external_requests": []
+}

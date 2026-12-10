@@ -9,10 +9,17 @@ import { chromium } from 'playwright-core'
 
 const require = createRequire(import.meta.url)
 const url = process.env.QA_URL
-assert.equal(url, 'http://127.0.0.1:5173')
+assert.ok(['http://127.0.0.1:5173','http://127.0.0.1:4173'].includes(url))
 const fixture = process.env.QA_FIXTURE
 const scope = JSON.parse(await readFile(path.join(fixture, 'A_scope.json'), 'utf8'))
 assert.equal(scope.synthetic_only, true)
+const visual = process.env.QA_VISUAL === '1'
+const nextGeneration = process.env.QA_NEXT_GENERATION === '1'
+const galleryNames = {
+  '01_LOGIN': '01_SIGNATURE_LOGIN',
+  '06_INTELLIGENCE_COPILOT': '10_COPILOT',
+  '08_REPORTING_CENTER': '11_REPORTING',
+}
 const output = process.env.QA_SCREENSHOTS
 if (output) await mkdir(output, { recursive: true })
 const browser = await chromium.launch({ executablePath: process.env.QA_BROWSER, headless: true })
@@ -49,7 +56,11 @@ async function inspect(name, capture = true) {
     const box = await note.boundingBox()
     assert.ok(box && box.y >= 0 && box.y + box.height <= page.viewportSize().height, 'visible provenance: ' + name)
   }
-  if (output && capture) await page.screenshot({ path: path.join(output, name + '.png'), animations: 'disabled' })
+  const visualNames = {'01_LOGIN':'00_LOGIN','NG-02_COMMAND_CENTER':'01_EXECUTIVE','NG-05_GEOGRAPHIC_INTELLIGENCE':'04_GEOGRAPHY','09_APPROVAL_WORKFLOW':'06_APPROVAL','10_INTELLIGENT_OPERATIONS':'07_OPERATIONS'}
+  const filename = visual ? (name.startsWith('VIS-')?name.slice(4):visualNames[name]) : nextGeneration ? (galleryNames[name] ?? (name.startsWith('NG-') ? name.slice(3) : undefined)) : name
+  if (output && capture && filename) {
+    await page.screenshot({ path: path.join(output, filename + '.png'), animations: 'disabled' })
+  }
 }
 async function login(role) {
   await page.getByLabel('اسم المستخدم').fill('demo-' + role)
@@ -65,7 +76,42 @@ async function logout() {
 async function navigate(name) {
   const menu = button('التنقل')
   if (await menu.isVisible() && await menu.getAttribute('aria-expanded') === 'false') await menu.click()
-  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name, exact: true }).click()
+  const nav = page.getByRole('navigation', { name: 'التنقل الرئيسي' })
+  if (name === 'المساعد الذكي') {
+    await page.locator('.topline-actions').getByRole('button', { name: 'المساعد الذكي', exact: true }).click()
+    return
+  }
+  const routes = {
+    'الرئيسية': ['الرئيسية', 'اللقطة التنفيذية'],
+    'مركز القيادة': ['الرئيسية', 'تحليلات السعة والمنشآت', 'مركز القيادة'],
+    'تحليل السعة': ['الرئيسية', 'تحليلات السعة والمنشآت', 'تحليل السعة'],
+    'جودة التغطية': ['الرئيسية', 'تحليلات السعة والمنشآت', 'جودة التغطية'],
+    'دليل المنشآت': ['الرئيسية', 'تحليلات السعة والمنشآت', 'دليل المنشآت'],
+    'الذكاء الجغرافي': ['الرئيسية', 'تحليلات السعة والمنشآت', 'الذكاء الجغرافي'],
+    'الموجز التنفيذي': ['الرئيسية', 'تحليلات السعة والمنشآت', 'الموجز التنفيذي'],
+    'مركز التقارير': ['التقارير والمتابعة', 'التقارير الرسمية'],
+    'المراجعة والاعتماد': ['التقارير والمتابعة', 'المراجعة والاعتماد'],
+    'التنبيهات': ['التقارير والمتابعة', 'النتائج والمتابعة'],
+    'إدارة البيانات': ['إدارة ومراجعة البيانات', 'مجموعات البيانات'],
+    'جودة البيانات': ['إدارة ومراجعة البيانات', 'جودة البيانات'],
+    'الإدارة والحوكمة': ['الإعدادات والصلاحيات', 'المستخدمون والصلاحيات'],
+    'التحليلات والمؤشرات': ['الإعدادات والصلاحيات', 'دليل المؤشرات'],
+    'سجل التدقيق': ['الإعدادات والصلاحيات', 'سجل التدقيق'],
+    'مركز العمليات الذكية': ['الإعدادات والصلاحيات', 'التشخيص والقدرات الذكية'],
+    'عن المشروع': ['الإعدادات والصلاحيات', 'عن المنصة'],
+  }
+  const steps = routes[name]
+  if (!steps) {
+    await nav.getByRole('button', { name, exact: true }).click()
+    return
+  }
+  await nav.getByRole('button', { name: steps[0], exact: true }).click()
+  if (steps[1]) {
+    await page.locator('.inst-subtabs').getByRole('button', { name: steps[1], exact: true }).click()
+  }
+  if (steps[2]) {
+    await page.locator('.cmd-tabs').getByRole('button', { name: steps[2], exact: true }).click()
+  }
 }
 async function importExercise(filename, valid, quarantined) {
   await navigate('إدارة البيانات')
@@ -136,6 +182,7 @@ async function verifyStaffControls() {
   await navigate('التحليلات والمؤشرات')
   await page.locator('.definition-row summary').first().click()
   await visible(page.locator('.definition-row[open] dl'))
+  await page.locator('.brand .gothi-emblem').evaluate(image=>image.decode())
   await navigate('الرئيسية')
   await button('تحميل مجموعة العرض').click()
   await visible(page.getByText('seed-v1', { exact: true }))
@@ -166,11 +213,13 @@ async function verifyStaffControls() {
 try {
   await page.goto(url)
   await visible(heading('تسجيل الدخول'))
+  await page.locator('.signature .gothi-emblem').evaluate(image=>image.decode())
   await inspect('01_LOGIN')
   await button('إظهار كلمة المرور').click()
   assert.equal(await page.getByLabel('كلمة المرور',{exact:true}).getAttribute('type'),'text')
   await button('إخفاء كلمة المرور').click()
   await login('executive')
+  await navigate('الرئيسية')
   await visible(heading('اتجاه الإشغال اليومي'))
   const metric = page.getByRole('region', { name: 'مؤشرات لقطة الأدلة' })
   assert.match(await metric.innerText(), /٧١٫٤٦٪/)
@@ -262,8 +311,16 @@ try {
   await button('طي القائمة').click()
   await visible(button('توسيع القائمة'))
   await button('توسيع القائمة').click()
-  for (const name of ['التحليلات والمؤشرات','التنبيهات','سجل التدقيق','الإدارة والحوكمة','عن المشروع']) {
-    await navigate(name); await visible(heading(name)); await inspect(name,false)
+  for (const [name, locator] of [
+    ['التحليلات والمؤشرات', page.locator('.definition-row').first()],
+    ['التنبيهات', page.getByRole('heading', { name: 'تصنيفات الملاحظات والمتابعة المؤسسية' })],
+    ['سجل التدقيق', page.getByRole('table', { name: 'سجل التدقيق' })],
+    ['الإدارة والحوكمة', page.getByLabel('اسم الحساب الاصطناعي')],
+    ['عن المشروع', page.getByRole('heading', { name: 'المنظومة الذكية للتحليل المؤسسي ودعم اتخاذ القرار' })],
+  ]) {
+    await navigate(name)
+    await visible(locator)
+    await inspect(name, false)
   }
   await logout()
   await login('reviewer')
@@ -287,6 +344,7 @@ try {
   }
   await logout()
   await login('executive')
+  await navigate('الرئيسية')
   const picker = page.getByLabel('نسخة التقرير المعتمد')
   await visible(picker)
   const options = await picker.locator('option').evaluateAll(items => items.map(item => item.value))
@@ -299,6 +357,14 @@ try {
   assert.ok(await picker.evaluate(element => document.activeElement === element))
   await logout()
   await verifyStaffControls()
+  if (nextGeneration) {
+    const { commandJourney } = await import('./command-center.mjs')
+    await commandJourney({ page, login, logout, navigate, inspect, button, visible, sizes, desktop })
+  }
+  if (visual) {
+    const { visualJourney } = await import('./visual.mjs')
+    await visualJourney({page,login,logout,navigate,inspect,button,visible})
+  }
   assert.deepEqual(externalRequests,[])
   assert.deepEqual(pageErrors,[])
   assert.deepEqual(issues,[])

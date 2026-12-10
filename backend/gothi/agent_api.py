@@ -7,7 +7,17 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
 from pydantic import ValidationError
 
-from .agent_contracts import Catalog, Confirmation, Execution, Grant, Question
+from .agent_contracts import (
+    AgentCheckpoint,
+    AgentTaskExecution,
+    AgentTaskRequest,
+    Catalog,
+    Confirmation,
+    Execution,
+    Grant,
+    Question,
+    ToolTraceEntry,
+)
 from .agent_routing import AGENTS
 from .agent_runtime import AgentRuntime
 from .agent_scope import active_actor, facilities, set_facilities
@@ -16,7 +26,7 @@ from .governance_api import Admin, Member
 from .identity import AccessError
 
 
-def bounded_json[T](schema: type[T]):
+def bounded_json[T](schema: type[T], *, max_bytes: int = 4096):
     async def contract(request: Request) -> T:
         if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
             raise AccessError(415, "unsupported_media", "Send a JSON request.")
@@ -24,7 +34,7 @@ def bounded_json[T](schema: type[T]):
         try:
             async with asyncio.timeout(3):
                 async for chunk in request.stream():
-                    if len(body) + len(chunk) > 4096:
+                    if len(body) + len(chunk) > max_bytes:
                         raise AccessError(413, "copilot_payload_limit", "The request exceeds the Copilot input limit.")
                     body.extend(chunk)
             return schema.model_validate_json(body)
@@ -87,5 +97,75 @@ def router(runtime: AgentRuntime) -> APIRouter:
     @routes.put("/facilities/{actor_id}")
     def grant(request: Request, actor_id: UUID, user: Admin, form: Grant = Depends(grant_contract)) -> Grant:
         return set_facilities(runtime.store, user, str(actor_id), form, request.state.correlation)
+
+    return routes
+
+
+def agent_v2_router(runtime: AgentRuntime) -> APIRouter:
+    """Phase 1A Agent-First Runtime API routes (/v2/agent/*)."""
+    routes = APIRouter(prefix="/v2/agent", tags=["agent-v2"])
+    task_contract = bounded_json(AgentTaskRequest, max_bytes=16384)
+    confirmation_contract = bounded_json(Confirmation, max_bytes=4096)
+
+    @routes.get("/tools")
+    def tools(_: Member) -> dict:
+        return {"tools": runtime.list_agent_tools()}
+
+    @routes.get("/policies")
+    def policies(_: Member) -> dict:
+        return runtime.list_institutional_policies()
+
+    @routes.get("/provider")
+    def provider(_: Member) -> dict:
+        return runtime.provider_status()
+
+    @routes.post("/tasks", status_code=202)
+    def create_task(
+        request: Request,
+        user: Member,
+        tasks: BackgroundTasks,
+        body: AgentTaskRequest = Depends(task_contract),
+    ) -> AgentTaskExecution:
+        queued = runtime.enqueue_task(user, request.state.correlation, body)
+        tasks.add_task(runtime.run_task, queued.id, user.id, body)
+        return queued
+
+    @routes.get("/tasks")
+    def list_tasks(
+        user: Member,
+        limit: Annotated[int, Query(ge=1, le=40)] = 20,
+        offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
+        all_actors: bool = False,
+    ) -> tuple[AgentTaskExecution, ...]:
+        return runtime.list_tasks(user, limit, offset, all_actors)
+
+    @routes.get("/tasks/{task_id}")
+    def get_task(task_id: UUID, user: Member) -> AgentTaskExecution:
+        return runtime.get_task(user, task_id)
+
+    @routes.get("/tasks/{task_id}/traces")
+    def get_traces(task_id: UUID, user: Member) -> dict:
+        return {"items": runtime.get_task_traces(user, task_id)}
+
+    @routes.get("/tasks/{task_id}/checkpoints")
+    def get_checkpoints(task_id: UUID, user: Member) -> dict:
+        return {"items": runtime.get_task_checkpoints(user, task_id)}
+
+    @routes.post("/tasks/{task_id}/resume")
+    def resume_task(request: Request, task_id: UUID, user: Member) -> AgentTaskExecution:
+        return runtime.resume_task(user, task_id, request.state.correlation)
+
+    @routes.post("/tasks/{task_id}/cancel")
+    def cancel_task(request: Request, task_id: UUID, user: Member) -> AgentTaskExecution:
+        return runtime.cancel_task(user, task_id, request.state.correlation)
+
+    @routes.post("/tasks/{task_id}/confirm")
+    def confirm_task(
+        request: Request,
+        task_id: UUID,
+        user: Member,
+        _: Confirmation = Depends(confirmation_contract),
+    ) -> AgentTaskExecution:
+        return runtime.confirm_task(user, task_id, request.state.correlation)
 
     return routes

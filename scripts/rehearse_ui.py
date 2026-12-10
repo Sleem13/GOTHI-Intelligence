@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 import time
 from unittest.mock import patch
 from urllib.error import URLError
-from urllib.request import urlopen
+from urllib.request import ProxyHandler, build_opener
 
 from fastapi.testclient import TestClient
 
@@ -36,9 +36,12 @@ def prepare(root: Path, accounts: dict[str, str]) -> None:
         with TestClient(app) as author, TestClient(app) as reviewer:
             sign_in(author, "demo-author", accounts["author"])
             for role in ("reviewer", "executive"):
-                check(author.post("/v1/governance/users", json={
+                account = check(author.post("/v1/governance/users", json={
                     "username": "demo-" + role, "password": accounts[role], "role": role,
                 }), 201)
+                check(author.put(f"/v1/copilot/facilities/{account['id']}", json={
+                    "facilities": ["DEMO-A", "DEMO-B", "DEMO-C"],
+                }))
             run = check(author.post("/v1/runs/import", content=fixture.csv_bytes(corrected=True),
                                     headers={"content-type": "text/csv", "x-gothi-import": json.dumps(fixture.metadata)}), 201)
             report = check(author.post("/v1/reports", json={"run_id": run["id"]}), 201)
@@ -60,15 +63,16 @@ def stop(process: subprocess.Popen) -> None:
 def serve(stack: ExitStack, command: list[str], env: dict[str, str], check_url: str) -> None:
     process = subprocess.Popen(command, cwd=ROOT, env=env)
     stack.callback(stop, process)
+    opener = build_opener(ProxyHandler({}))
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
         if process.poll() is not None:
             raise RuntimeError("Rehearsal server exited during startup.")
         try:
-            with urlopen(check_url, timeout=1) as response:
+            with opener.open(check_url, timeout=1) as response:
                 if response.status == 200:
                     return
-        except (URLError, TimeoutError):
+        except (URLError, TimeoutError, OSError):
             time.sleep(0.2)
     raise RuntimeError("Rehearsal server failed its readiness check.")
 
@@ -78,7 +82,12 @@ def main() -> None:
     parser.add_argument("--browser", default=shutil.which("google-chrome") or shutil.which("chromium"),
                         help="Installed Chromium-family executable, e.g. msedge.exe on Windows.")
     parser.add_argument("--screenshots", type=Path, help="Save validated synthetic screen captures to this directory.")
+    parser.add_argument("--next-generation", action="store_true",
+                        help="Also exercise the command center and capture its twelve-screen gallery.")
+    parser.add_argument("--ui-port", type=int, choices=(4173,5173), default=5173)
+    parser.add_argument("--visual", action="store_true", help="Exercise the specialized analytical dashboards and presentation controls.")
     args = parser.parse_args()
+    ui_url = f"http://127.0.0.1:{args.ui_port}"
     node = shutil.which("node")
     if not args.browser or not Path(args.browser).is_file() or not node:
         parser.error("Supply --browser with a local browser executable and install Node.js.")
@@ -86,7 +95,7 @@ def main() -> None:
         parser.error("Build the frontend first using npm run build.")
     # Refuse occupied ports before submitting any generated credentials.
     with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 5173))
+        sock.bind(("127.0.0.1", args.ui_port))
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         api_port = str(sock.getsockname()[1])
@@ -100,12 +109,14 @@ def main() -> None:
         site = Path(tmp) / "site"
         shutil.copytree(ROOT / "frontend/dist", site / "dist")
         serve(stack, [node, "frontend/node_modules/vite/bin/vite.js", "preview", str(site), "--config",
-                      "frontend/vite.config.ts", "--port", "5173", "--strictPort"], env, "http://127.0.0.1:5173")
-        browser_env = {**env, **{"QA_" + k: v for k, v in accounts.items()}, "QA_URL": "http://127.0.0.1:5173",
+                      "frontend/vite.config.ts", "--port", str(args.ui_port), "--strictPort"], env, ui_url)
+        browser_env = {**env, **{"QA_" + k: v for k, v in accounts.items()}, "QA_URL": ui_url,
                        "QA_FIXTURE": str(root), "QA_BROWSER": str(Path(args.browser).resolve())}
+        browser_env["QA_NEXT_GENERATION"] = "1" if args.next_generation or args.visual else "0"
+        browser_env["QA_VISUAL"] = "1" if args.visual else "0"
         if args.screenshots:
             browser_env["QA_SCREENSHOTS"] = str(args.screenshots.resolve())
-        subprocess.run([node, "frontend/qa/executive.mjs"], cwd=ROOT, env=browser_env, check=True, timeout=360)
+        subprocess.run([node, "frontend/qa/executive.mjs"], cwd=ROOT, env=browser_env, check=True, timeout=600)
 
 
 if __name__ == "__main__":

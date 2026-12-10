@@ -25,6 +25,7 @@ it('authenticates through the login screen and limits an executive to published 
   await user.type(await screen.findByLabelText('اسم المستخدم'), 'demo-viewer')
   await user.type(screen.getByLabelText('كلمة المرور'), 'synthetic input for mock')
   await user.click(screen.getByRole('button', { name: 'دخول' }))
+  await user.click(await screen.findByRole('button',{name:'الرئيسية'}))
   expect(await screen.findByText('لا توجد تقارير معتمدة تجريبياً.')).toBeVisible()
   expect(screen.queryByRole('button', { name: 'الإدارة والحوكمة' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'إدارة البيانات' })).not.toBeInTheDocument()

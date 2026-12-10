@@ -1,0 +1,101 @@
+{
+  "viewports_verified": [
+    "1920x1080 (Executive Overview 1920x1080 AR RTL)",
+    "1440x900 (Executive Presentation Mode 1440x900 AR RTL)",
+    "1440x900 (Executive Overview 1440x900 EN LTR)",
+    "768x1024 (Tablet Reporting & Findings 768x1024 AR RTL)",
+    "1366x768 (Critical Care Readiness 1366x768 AR RTL)"
+  ],
+  "screenshots": [
+    {
+      "label": "Executive Overview 1920x1080 AR RTL",
+      "file": "01_EXECUTIVE_OVERVIEW_1920_AR.png",
+      "viewport": "1920x1080",
+      "dir": "rtl"
+    },
+    {
+      "label": "Executive Presentation Mode 1440x900 AR RTL",
+      "file": "02_PRESENTATION_MODE_1440_AR.png",
+      "viewport": "1440x900",
+      "dir": "rtl"
+    },
+    {
+      "label": "Executive Overview 1440x900 EN LTR",
+      "file": "03_EXECUTIVE_OVERVIEW_1440_EN.png",
+      "viewport": "1440x900",
+      "dir": "ltr"
+    },
+    {
+      "label": "Tablet Reporting & Findings 768x1024 AR RTL",
+      "file": "04_TABLET_FINDINGS_768_AR.png",
+      "viewport": "768x1024",
+      "dir": "rtl"
+    },
+    {
+      "label": "Critical Care Readiness 1366x768 AR RTL",
+      "file": "05_CRITICAL_CARE_1366_AR.png",
+      "viewport": "1366x768",
+      "dir": "rtl"
+    }
+  ],
+  "axe_checks": [
+    {
+      "label": "Executive Overview 1920x1080 AR RTL",
+      "viewport": "1920x1080",
+      "dir": "rtl",
+      "overflow_px": 0,
+      "passes": 31,
+      "serious_count": 0,
+      "violations": []
+    },
+    {
+      "label": "Executive Presentation Mode 1440x900 AR RTL",
+      "viewport": "1440x900",
+      "dir": "rtl",
+      "overflow_px": 0,
+      "passes": 29,
+      "serious_count": 0,
+      "violations": []
+    },
+    {
+      "label": "Executive Overview 1440x900 EN LTR",
+      "viewport": "1440x900",
+      "dir": "ltr",
+      "overflow_px": 0,
+      "passes": 31,
+      "serious_count": 0,
+      "violations": []
+    },
+    {
+      "label": "Tablet Reporting & Findings 768x1024 AR RTL",
+      "viewport": "768x1024",
+      "dir": "rtl",
+      "overflow_px": 0,
+      "passes": 23,
+      "serious_count": 0,
+      "violations": []
+    },
+    {
+      "label": "Critical Care Readiness 1366x768 AR RTL",
+      "viewport": "1366x768",
+      "dir": "rtl",
+      "overflow_px": 0,
+      "passes": 29,
+      "serious_count": 0,
+      "violations": []
+    }
+  ],
+  "role_checks": {
+    "executive_nav_count": 6,
+    "admin_nav_count": 8
+  },
+  "interaction_checks": {
+    "kpi_drilldown_to_capacity": true,
+    "presentation_mode": true,
+    "keyboard_nav_and_unavailable_state": true,
+    "critical_care_filter": true,
+    "contextual_copilot": true
+  },
+  "console_errors": [],
+  "external_requests": []
+}

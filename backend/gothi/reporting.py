@@ -11,9 +11,12 @@ from uuid import UUID, uuid4
 from pydantic import Field
 
 from .alerts import alert_list, load_policy
+from .approval_integrity import seal, verify_approval
 from .audit import now, record
 from .contracts import Contract, Metrics, QualityIssue, RowEvidence, RunSummary, UnitDayGap
 from .core import compute_metrics
+from .db_adapter import report_visible_sql
+from .facility_access import grant_json, require_run
 from .identity import AccessError, User
 from .kpis import BlockingCode, Definition, Policy, registry
 from .storage import RunNotFound, SqliteRuns
@@ -41,6 +44,7 @@ class Group(Contract):
 
 
 class Snapshot(Contract):
+    observations: tuple[RowEvidence, ...] | None = None
     run: RunSummary
     definitions: tuple[Definition, ...]
     period: Group
@@ -93,7 +97,7 @@ def snapshot_run(db: sqlite3.Connection, run_id: UUID) -> Snapshot:
     follow_up = ("راجع السجلات المعزولة وأيام الوحدات الناقصة وفق الأدلة.",) if issues or gaps else (
         "راجع نطاق التحليل ومصدر البيانات قبل استخدام المسودة.",)
     return Snapshot(
-        run=run, definitions=registry(policy),
+        run=run, observations=rows, definitions=registry(policy),
         period=Group(key="period", start=scope.start, end=scope.end, metrics=stored_metrics,
                      source_lines=tuple(row.line for row in rows)),
         facilities=tuple(group(unit, scope.start, scope.end, by_unit[unit], days, unit)
@@ -118,6 +122,8 @@ def version_info(row: tuple) -> Version:
     return Version(report_id=row[0], version=row[1], author_id=row[2], run_id=row[3], created_at=row[4], status=row[5])
 
 
+
+
 class Reports:
     def __init__(self, store: SqliteRuns):
         self.store = store
@@ -128,20 +134,22 @@ class Reports:
                 """SELECT v.report_id,v.version,v.author_id,v.run_id,v.created_at,v.status
                    FROM report_versions AS v JOIN reports AS r ON r.id=v.report_id
                    WHERE (? IN ('admin','reviewer') OR r.owner_id=? OR v.status IN ('APPROVED','SUPERSEDED'))
-                     AND (? IS NULL OR v.status=?)
+                     AND (CAST(? AS TEXT) IS NULL OR v.status=?) AND """ + report_visible_sql(db) + """
                    ORDER BY v.created_at DESC,v.report_id,v.version DESC LIMIT ? OFFSET ?""",
-                (user.role, user.id, status, status, limit, offset),
+                (user.role, user.id, status, status, grant_json(db, user.id), limit, offset),
             ).fetchall()
         return [version_info(row) for row in rows]
 
     def load(self, db: sqlite3.Connection, report_id: str, version: int, user: User) -> tuple[Version, str, str]:
         row = db.execute(
             """SELECT v.report_id,v.version,v.author_id,v.run_id,v.created_at,v.status,v.snapshot,r.owner_id
-               FROM report_versions AS v JOIN reports AS r ON r.id=v.report_id WHERE report_id=? AND version=?""",
-            (report_id, version),
+               FROM report_versions AS v JOIN reports AS r ON r.id=v.report_id WHERE report_id=? AND version=? AND """ + report_visible_sql(db),
+            (report_id, version, grant_json(db, user.id)),
         ).fetchone()
         if row is None or (user.role not in {"admin", "reviewer"} and row[7] != user.id and row[5] not in RELEASED):
             raise AccessError(404, "report_not_found", "Report version not found.")
+        if row[5] in RELEASED:
+            verify_approval(db, report_id, version, row[6])
         return version_info(row), row[6], row[7]
 
     def get(self, report_id: str, version: int, user: User) -> dict:
@@ -153,13 +161,16 @@ class Reports:
                    WHERE report_id=? AND version=? ORDER BY id""", (report_id, version),
             ).fetchall()
             policy = load_policy(db)
-        return {**info.model_dump(), "snapshot": snapshot.model_dump(mode="json"),
+        return {**info.model_dump(), "snapshot": snapshot.model_dump(mode="json", exclude={"observations"}),
                 "evidence_sha256": sha256(raw.encode()).hexdigest(),
                 "blocking": blocking_issues(snapshot, policy) if info.status not in RELEASED else {},
                 "decisions": [{"actor": item[0], "at": item[1], "status": item[2], "comment": item[3]} for item in decisions]}
 
     def export_event(self, report_id: str, version: int, state: State, user: User, fmt: str, correlation: str) -> None:
         with self.store.transaction(write=True) as db:
+            info, _, _ = self.load(db, report_id, version, user)
+            if info.status != state:
+                raise AccessError(409, "report_changed", "Reload the report after its status changed.")
             record(db, user.id, correlation, "report.exported", report_id, version=version, format=fmt, status=state)
 
     def create(
@@ -172,6 +183,7 @@ class Reports:
         self, db: sqlite3.Connection, user: User, run_id: UUID, correlation: str,
         *, parent: tuple[str, int] | None = None,
     ) -> Version:
+        require_run(db, user.id, run_id)
         report_id, version = (parent[0], parent[1] + 1) if parent else (str(uuid4()), 1)
         created = now()
         if parent:
@@ -210,10 +222,13 @@ class Reports:
                 policy = load_policy(db)
                 if blocking_issues(Snapshot.model_validate_json(raw), policy):
                     raise AccessError(409, "quality_blocked", "Resolve the configured quality blocks before approval.")
+                seal(db, report_id, version, raw, "approval")
+                decision_metadata["evidence_sha256"] = sha256(raw.encode()).hexdigest()
                 decision_metadata["blocking_codes"] = ",".join(sorted(policy.blocking_codes))
                 prior = db.execute("SELECT version FROM report_versions WHERE report_id=? AND status='APPROVED'",
                                    (report_id,)).fetchone()
                 if prior:
+                    self.load(db, report_id, prior[0], user)
                     db.execute("UPDATE report_versions SET status='SUPERSEDED' WHERE report_id=? AND version=?",
                                (report_id, prior[0]))
                     db.execute(
