@@ -85,7 +85,7 @@ def test_bilingual_english_exports_with_performance_and_findings(client_factory,
                 assert not wb["Executive Dashboard"].sheet_view.rightToLeft
                 assert "Performance Scorecard" in wb.sheetnames
                 assert "Geographic Overview" in wb.sheetnames
-                assert "Executive Findings" in wb.sheetnames
+                assert "Executive Observations" in wb.sheetnames
             elif fmt == "pptx":
                 deck = Presentation(BytesIO(resp.content))
                 assert len(deck.slides) >= 5

@@ -20,6 +20,7 @@ import {
   SectionHeader,
 } from './InstitutionalPrimitives'
 import type { PrimarySection } from './ExecutiveOverview'
+import { OBSERVATION_CATEGORIES } from './terminology'
 import { Icon, Status } from './ui'
 
 export function CriticalCareWorkspace({
@@ -350,45 +351,41 @@ export function EquipmentIntelligenceWorkspace({
 }
 
 export function InstitutionalFindingsBoard() {
-  const { t } = useLocale()
+  const { locale, t } = useLocale()
+  const pillClass: Record<'critical' | 'warning' | 'information' | 'positive', string> = {
+    critical: 'danger',
+    warning: 'warn',
+    information: 'info',
+    positive: 'ok',
+  }
   return (
-    <section className="inst-panel" aria-label={t('تصنيفات الملاحظات المؤسسية', 'Institutional Findings Categories')}>
+    <section className="inst-panel" aria-label={t('تصنيفات الملاحظات المؤسسية', 'Institutional Observation Categories')}>
       <SectionHeader
         eyebrow={t('هيكل التقرير المؤسسي المعتمد · المرحلة C3', 'Official Report Taxonomy · Checkpoint C3')}
-        title={t('تصنيفات الملاحظات والمتابعة المؤسسية', 'Institutional Findings & Follow-up Board')}
+        title={t('تصنيفات الملاحظات والمتابعة المؤسسية', 'Institutional Observations & Follow-up Board')}
         description={t(
           'ترتبط كل ملاحظة بفترة التقرير والمنشأة والمؤشر المرصود والدليل المرجعي ورد المستشفى وإجراء المتابعة وسجل الاعتماد.',
-          'Each institutional finding links reporting period, facility, observed indicator, source evidence, hospital clarification, follow-up action, and approval trail.',
+          'Each institutional observation links reporting period, facility, observed indicator, source evidence, hospital clarification, follow-up action, and approval trail.',
         )}
       />
       <div className="inst-findings-grid">
-        <article className="inst-finding-bucket" data-category="urgent">
-          <h3>{t('السلبيات هامة وعاجلة', 'Important & Urgent Negatives')}</h3>
-          <p>{t('تتطلب تدخلاً فورياً ورداً عاجلاً من المنشأة ومتابعة مباشرة من المكتب الفني.', 'Requires immediate intervention, hospital clarification, and direct Technical Office follow-up.')}</p>
-          <span className="inst-pill danger">{t('تُفعّل في C3', 'Activates in C3')}</span>
-        </article>
-        <article className="inst-finding-bucket" data-category="chronic">
-          <h3>{t('السلبيات المزمنة', 'Chronic Negatives')}</h3>
-          <p>{t('تتكرر عبر أكثر من شهر تقريري وتتطلب خطة معالجة هيكلية ومؤشر تكرار موثّق.', 'Recurring across multiple reporting months with tracked prior occurrences and remediation owner.')}</p>
-          <span className="inst-pill warn">{t('تُفعّل في C3', 'Activates in C3')}</span>
-        </article>
-        <article className="inst-finding-bucket" data-category="important">
-          <h3>{t('السلبيات هامة وغير عاجلة', 'Important & Non-Urgent Negatives')}</h3>
-          <p>{t('ملاحظات تشغيلية هامة تُجدول ضمن خطط التحسين الدورية دون افتراض أسباب غير موثقة.', 'Scheduled into periodic improvement plans without fabricating unsupported root causes.')}</p>
-          <span className="inst-pill gold">{t('تُفعّل في C3', 'Activates in C3')}</span>
-        </article>
-        <article className="inst-finding-bucket" data-category="positive">
-          <h3>{t('الإيجابيات', 'Positives & Achievements')}</h3>
-          <p>{t('إنجازات تشغيلية وتحسنات موثّقة بالأدلة مقارنة بالفترات المرجعية السابقة.', 'Evidence-backed operational improvements verified against historical reference baselines.')}</p>
-          <span className="inst-pill ok">{t('تُفعّل في C3', 'Activates in C3')}</span>
-        </article>
+        {OBSERVATION_CATEGORIES.map(category => (
+          <article className="inst-finding-bucket" data-category={category.tone} key={category.code}>
+            <h3>
+              <span className={`inst-dot ${category.tone}`} aria-hidden="true" />
+              <span>{locale === 'en' ? category.labelEn : category.labelAr}</span>
+            </h3>
+            <p>{locale === 'en' ? category.descriptionEn : category.descriptionAr}</p>
+            <span className={`inst-pill ${pillClass[category.tone]}`}>{t('تُفعّل في C3', 'Activates in C3')}</span>
+          </article>
+        ))}
       </div>
       <div className="inst-guardrail" role="note">
         <Icon name="check" />
         <span>
           {t(
             'ضابط الحوكمة: تظل أي صياغة أو تصنيف مقترح بواسطة المساعد الذكي مسودة غير رسمية حتى يراجعها المحلل ويعتمدها المكتب الفني.',
-            'Governance rule: AI-assisted finding classifications or interpretations remain drafts until reviewed by an analyst and approved by the Technical Office.',
+            'Governance rule: AI-assisted observation classifications or interpretations remain drafts until reviewed by an analyst and approved by the Technical Office.',
           )}
         </span>
       </div>

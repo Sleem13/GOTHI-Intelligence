@@ -40,6 +40,10 @@ async function auditScreen(page, label, filename, expectedDir = 'rtl') {
     clientWidth: document.documentElement.clientWidth,
   }))
   assert.equal(metrics.dir, expectedDir, `Expected dir=${expectedDir} on ${label}, got ${metrics.dir}`)
+  const bodyText = await page.evaluate(() => document.body.innerText)
+  for (const deprecated of ['السلبيات', 'سلبيات', 'Negative Findings', 'Urgent Negatives', 'Chronic Negatives']) {
+    assert.ok(!bodyText.includes(deprecated), `Deprecated terminology "${deprecated}" rendered on ${label}`)
+  }
   const overflowPx = Math.max(0, metrics.scrollWidth - metrics.clientWidth)
 
   await page.addScriptTag({ content: axe.source })

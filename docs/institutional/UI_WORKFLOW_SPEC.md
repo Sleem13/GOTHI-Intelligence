@@ -1,7 +1,7 @@
 # Institutional UI & Workspace Workflow Specification
 
 **Phase:** B2 — Product Refocusing & Simplified Information Architecture (superseding Phase A 10-item sidebar with the refined 6 + 2 + Contextual Copilot architecture)  
-**Design Continuity [Confirmed Requirement]:** Built on the existing bilingual Arabic (RTL) / English (LTR) React + TypeScript + Vite application (`frontend/src/i18n.tsx`, `institutionalTheme.css`, `InstitutionalPrimitives.tsx`, `CommandWorkspace.tsx`, `ReportingStudio.tsx`, `InstitutionalDataHub.tsx`, `Copilot.tsx`, `Governance.tsx`) using the GOTHI Institutional Design System (Navy `#102737`, Clinical Teal `#08676A`, Restrained Gold `#B89648`, bundled local `IBM Plex Sans Arabic`, zero external CDNs, WCAG AA accessibility, `prefers-reduced-motion`).
+**Design Continuity [Confirmed Requirement]:** Built on the existing bilingual Arabic (RTL) / English (LTR) React + TypeScript + Vite application (`frontend/src/i18n.tsx`, `terminology.ts`, `institutionalTheme.css`, `InstitutionalPrimitives.tsx`, `CommandWorkspace.tsx`, `ReportingStudio.tsx`, `InstitutionalDataHub.tsx`, `Copilot.tsx`, `Governance.tsx`) using the GOTHI Premium White & Gold Institutional Design System (`#FFFFFF` crisp surfaces, `#FAF9F6` warm ivory canvas, `#B89A50`/`#8C6B26`/`#6D5117` calibrated gold accents, `#25282D` charcoal ink, bundled local `IBM Plex Sans Arabic`, zero external CDNs, WCAG 2.1 AA accessibility, `prefers-reduced-motion`).
 
 ---
 
@@ -9,7 +9,7 @@
 
 To eliminate technical sprawl and serve the actual Technical Office and Executive workflow, top-level navigation is consolidated into **six primary business sections**, **two role-gated supporting workspaces**, and a **contextual Copilot**:
 
-### Primary Business Sections (`القطاعات المؤسسية` / `Institutional Domains`)
+### Primary Business Sections (`مساحات العمل` / `Workspaces`)
 
 | # | Navigation Section (AR / EN) | Purpose & Sub-Tabs | Roles | Current Phase Status |
 | --- | --- | --- | --- | --- |
@@ -20,17 +20,18 @@ To eliminate technical sprawl and serve the actual Technical Office and Executiv
 | 5 | **`الأجهزة والأعطال` / `Equipment Intelligence`** | Medical equipment faults (`الأعطال`), downtime analysis, and service availability with `T3` serial/cost masking. | All roles | **Honest Unavailable State (B2)** → Live in Phase E |
 | 6 | **`التقارير والمتابعة` / `Reporting & Follow-up`** | Consolidated workspace with sub-tabs: (a) `التقارير الرسمية` (Reporting + Studio `.xlsx`/`.docx`/`.pdf`/`.pptx`); (b) `المراجعة والاعتماد` (`admin`/`reviewer`); (c) `النتائج والمتابعة` (4-category institutional findings board + operational alerts). | All roles (queue/alerts role-gated) | **Live Reports/Queue/Alerts + C3 Findings Blueprint (B2)** → Full Findings CRUD in C3 |
 
-### Supporting Workspaces (`التشغيل والحوكمة` / `Operations & Governance` — Role-Gated)
+### Supporting Workspaces (`إدارة العمل` / `Operations & Governance` — Role-Gated)
 
 | # | Navigation Section (AR / EN) | Consolidated Sub-Tabs | Roles | Current Phase Status |
 | --- | --- | --- | --- | --- |
 | 7 | **`إدارة ومراجعة البيانات` / `Data Management & Reconciliation`** | (a) `مركز البيانات والمطابقة` (Phase B Institutional Data Hub: source registration, Excel preflight, facility alias mapping, quarantined rows, `REC-CC-01` queue, cell provenance); (b) `مجموعات البيانات والاستيراد` (`/v1` saved datasets + CSV/XLSX import); (c) `جودة البيانات` (`QualityView`). | `admin`, `analyst`, `reviewer` (**Hidden from `executive`**) | **Live (Phase B1 + B2)** |
 | 8 | **`الإعدادات والصلاحيات` / `Administration & Permissions`** | (a) `المستخدمون والصلاحيات` (`Administration`); (b) `دليل المؤشرات` (`RegistryView`); (c) `سجل التدقيق` (`AuditView`); (d) `التشخيص والقدرات الذكية` (`AgentControl` — developer/ops diagnostics moved out of normal navigation); (e) `عن المنصة` (`About`). | `admin` only (**Hidden from non-admins**) | **Live (B2)** |
 
-### Contextual Top-Bar Controls
+### Contextual Top-Bar & Sidebar Controls
 
-- **`المساعد الذكي` / `AI Copilot`:** Accessible from the top header on any business page; opens the governed Copilot workspace pre-seeded with the active workspace context and provides a clear button to return to the previous business section.
-- **`عرض تقديمي` / `Presentation Mode`:** Toggles clean executive presentation layout (`data-presentation="true"`) hiding chrome and optimizing whitespace/typography for leadership reviews.
+- **Global Workspace Search (`بحث في المساحات…` / `Search workspaces…`):** Filters and navigates directly to any role-authorized business section or analytical sub-view.
+- **Contextual Copilot (`المساعد الذكي` in top bar + `المساعد التحليلي / GOTHI Copilot` card at sidebar footer):** Accessible from any business page; opens the governed Copilot workspace pre-seeded with the active workspace context and provides a clear button to return to the previous business section.
+- **`وضع العرض` / `Presentation Layout`:** Toggles clean executive presentation layout (`data-presentation="true"`) hiding the sidebar and emphasizing executive hierarchy for leadership reviews.
 - **`English` / `العربية`:** Instant bidirectional RTL ↔ LTR toggle.
 - **Role-Scoped Profile Menu:** Displays username, Arabic/English role title, and `خروج` / `Sign out`.
 

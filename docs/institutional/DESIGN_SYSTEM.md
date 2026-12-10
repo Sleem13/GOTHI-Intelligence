@@ -1,89 +1,59 @@
-# GOTHI Intelligence — Institutional Design System
+# GOTHI Intelligence — Institutional Design System (White & Gold)
 
-**Checkpoint:** B2 — Product Refocusing & Executive Dashboard Redesign  
-**Implementation:** `frontend/src/institutionalTheme.css` + `frontend/src/InstitutionalPrimitives.tsx` (layered over bundled `@fontsource/ibm-plex-sans-arabic` and existing base stylesheets).
+**Updated:** Mandatory White & Gold Institutional Upgrade (supersedes previous Navy-dominant theme)  
+**Implementation:** `frontend/src/institutionalTheme.css` + `frontend/src/InstitutionalPrimitives.tsx` + `backend/gothi/studio_render.py` + `backend/gothi/exporting.py`
 
 ---
 
-## 1. Visual Identity & Color Tokens **[Confirmed Requirement]**
+## 1. Visual Identity & Official Color Tokens
 
-Designed for institutional authority, clinical clarity, and executive legibility — explicitly avoiding generic AI purple/neon aesthetics, decorative gauges, or cluttered card grids.
+Derived directly from the authentic official GOTHI Gold Medallion emblem (`frontend/public/gothi-emblem.png`, preserved untouched). Combines crisp white surfaces, warm ivory backgrounds, restrained hairline borders, charcoal typography, and calibrated institutional gold accents for daily analytical clarity and boardroom presentation.
 
-| Role | Token | Hex | Contrast & Usage Guidance |
+| Role | CSS Token | Hex | Contrast & Usage Guidance |
 | --- | --- | --- | --- |
-| Institutional Navy (Primary Chrome) | `--inst-navy` | `#102737` | Sidebar navigation, primary headings, executive dark bands (`14.7:1` on white). |
-| Deep Navy Surface | `--inst-navy-deep` | `#0B1C28` | Sidebar hover/active accent & dark header edge. |
-| Restrained Gold Accent | `--inst-gold` | `#B89648` | Active sidebar edge indicator, subtle executive section rules, institutional emblem framing. |
-| Warm Gold Tint | `--inst-gold-soft` | `#F8F2E4` | Provisional/synthetic governance notices and controlled institutional callouts (paired with `#5E430F` text, `>= 7.1:1`). |
-| Clinical Teal (Primary Action) | `--inst-teal` | `#08676A` | Primary CTA buttons, active tab indicators, deterministic KPI figures (`6.5:1` on white). |
-| Neutral Canvas | `--inst-canvas` | `#F4F6F8` | Page background for calm, low-fatigue analytical scanning. |
-| Elevated Surface | `--inst-surface` | `#FFFFFF` | Analytical panels, data tables, executive KPI strips (`1px solid #D8E2E7`). |
-| Subtle Surface | `--inst-surface-alt` | `#F8FAFB` | Filter bars, status strips, table headers, provenance drawers. |
-| Primary Ink | `--inst-ink` | `#102737` | Body copy, primary values, table data. |
-| Muted Ink | `--inst-muted` | `#4A606D` | Captions, metadata, helper labels (`6.4:1` on white, WCAG AA+). |
-| Semantic Success | `--inst-ok` / `--inst-ok-bg` | `#175C49` / `#E9F5F0` | Validated batches, approved reports, positive findings (`الإيجابيات`). |
-| Semantic Warning | `--inst-warn` / `--inst-warn-bg` | `#714D0D` / `#FCF4E3` | Open reconciliation items, provisional definitions, important non-urgent items. |
-| Semantic Critical | `--inst-danger` / `--inst-danger-bg` | `#88252E` / `#FDF0F1` | Urgent negative findings (`السلبيات هامة وعاجلة`), quarantined errors, unavailable services. |
-| Focus Ring | `--inst-focus` | `#006E99` | `3px solid` outline with `2px–3px` offset on all keyboard-focusable controls. |
+| Brand Gold (Primary Accent) | `--brand-gold` | `#B89A50` | Active navigation edge, KPI bottom signature bar, primary chart series, divider rules. |
+| Brand Gold Deep (Primary CTA) | `--brand-gold-deep` | `#8C6B26` | Primary buttons with `#FFFFFF` text (`5.02:1` WCAG AA), PDF/Excel/PPTX headers. |
+| Brand Gold Text (Small Readable Ink) | `--brand-gold-text` | `#6D5117` | Small gold text links, eyebrow badges, provenance chips (`6.3:1` on `#F5EFE2`, `7.2:1` on `#FFFFFF`). |
+| Brand Gold Light (Secondary Accent) | `--brand-gold-light` | `#E8D9B5` | Secondary bar series, subtle active borders, vacant capacity ring. |
+| Brand Gold Wash (Active Surface) | `--brand-gold-wash` | `#F5EFE2` | Active sidebar navigation highlight, governance guardrail callouts. |
+| Primary Surface | `--surface-primary` | `#FFFFFF` | Cards, crisp white sidebar, crisp white top bar, tables, modals. |
+| Page Canvas | `--surface-background` | `#FAF9F6` | Warm alabaster canvas reducing visual glare during extended analyst sessions. |
+| Secondary Surface | `--surface-secondary` | `#F5F3EE` | Table headers, sub-tab strip track, neutral pills. |
+| Default Border | `--border-default` | `#E9E5DC` | Restrained 1px hairline card, table, and layout dividers. |
+| Primary Ink | `--text-primary` | `#25282D` | Headings, KPI figures, body text (`14.7:1` on white). |
+| Secondary Ink | `--text-secondary` | `#596273` | Captions, metadata, axis ticks (calibrated from `#667085` for `>= 5.7:1` WCAG AA across `#FAF9F6`/`#F5F3EE`). |
+| Status Positive (`الإيجابيات`) | `--status-positive` / `-ink` | `#16846B` / `#116854` | Positive findings dot, approved/complete status pills (`>= 6.2:1`). |
+| Status Warning (`الملاحظات المزمنة`) | `--status-warning` / `-ink` | `#B7791F` / `#82530E` | Chronic observations dot, open reconciliation alerts (`>= 6.1:1`). |
+| Status Critical (`الملاحظات الهامة والعاجلة`) | `--status-critical` / `-ink` | `#B93838` / `#992626` | Urgent observations dot, quarantined errors (`>= 6.6:1`). |
+| Status Information (`الملاحظات الهامة وغير العاجلة`) | `--status-information` / `-ink` | `#3973AC` / `#255482` | Important non-urgent observations dot, informational callouts (`>= 7.3:1`). |
 
 ---
 
-## 2. Typography & Bilingual RTL/LTR Rules
+## 2. Typography, Directionality & Executive Shell
 
-- **Primary Font Family:** `'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif` — bundled locally via `@fontsource/ibm-plex-sans-arabic` (zero external CDN requests; works completely offline).
-- **Directionality:**
-  - Arabic (`ar`) is default with `<html lang="ar" dir="rtl">`.
-  - English (`en`) switches `<html lang="en" dir="ltr">` dynamically via `LocaleProvider`.
-  - All spacing, borders, margins, and alignment use CSS logical properties (`margin-inline-start`, `padding-inline`, `border-inline-start`, `inset-inline-end`) so layouts mirror cleanly without horizontal overflow.
-- **Numeric Precision:** All KPI figures, percentages, dates, and table columns enforce `font-variant-numeric: tabular-nums` and wrap technical identifiers (`DEMO-A`, SHA-256 prefixes, `REC-CC-01`) in `<bdi>`.
-- **Type Scale:**
-  - Page Title (`h1`): `clamp(1.45rem, 2.1vw, 1.95rem)`, weight `700`, line-height `1.32`.
-  - Section Title (`h2`): `1.08rem`, weight `600`, line-height `1.45`.
-  - Executive KPI Value: `clamp(1.6rem, 2.3vw, 2.25rem)`, weight `700`, tabular numerals.
-  - Body / Table Text: `0.9rem`–`0.95rem`, line-height `1.6`.
-  - Metadata / Provenance Chips: `0.78rem`–`0.82rem`, weight `600`.
+- **Typeface:** Bundled offline `'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif` (zero third-party CDNs).
+- **Bilingual RTL/LTR:** Arabic (`ar`, `dir="rtl"`) default with instant toggle to English (`en`, `dir="ltr"`), logical CSS properties throughout, tabular numerals (`font-variant-numeric: tabular-nums`), and `<bdi>` wrappers on technical identifiers.
+- **Executive Application Shell (`App.tsx`):**
+  - Authentic GOTHI emblem + `GOTHI Intelligence` + `المكتب الفني — فريق تحليل البيانات` (`Technical Office — Data Analysis Team`).
+  - Crisp white sidebar (`#FFFFFF`) with soft warm gold active indicator (`#F5EFE2` + `#B89A50`), 6 primary business sections (`مساحات العمل`), 2 role-gated supporting workspaces (`إدارة العمل`), and bottom contextual Copilot card (`المساعد التحليلي / GOTHI Copilot`).
+  - Crisp white top bar with breadcrumb, working global workspace search, provenance pill, contextual Copilot trigger, Executive Presentation Mode toggle (`وضع العرض`), `AR / EN` switcher, and role-scoped profile menu.
 
 ---
 
-## 3. Institutional Branding Preservation
+## 3. Reusable World-Class Dashboard Primitives (`InstitutionalPrimitives.tsx`)
 
-- The existing official emblem asset (`frontend/public/gothi-emblem.png`) is preserved untouched in the sidebar header and sign-in screen.
-- No unauthorized replacement logos, decorative illustrations, or third-party badges are introduced.
-
----
-
-## 4. Layout Grid, Spacing & Responsive Breakpoints
-
-- **Shell Grid:** `248px minmax(0, 1fr)` desktop sidebar + fluid content area capped at `1480px` (`padding-inline: clamp(1rem, 2.5vw, 2.25rem)`).
-- **Compact Rail:** `72px minmax(0, 1fr)` when user toggles collapse (`طي القائمة` / `Collapse menu`).
-- **Presentation Mode (`data-presentation="true"`):**
-  - Activated from the executive top bar (`عرض تقديمي` / `Presentation Mode`).
-  - Collapses the left navigation sidebar, widens content to `100%`, emphasizes KPI legibility and executive headers, and displays a restrained gold presentation banner with one-click exit (`إنهاء العرض التقديمي` / `Exit Presentation`).
-- **Validated Breakpoints (Zero Horizontal Overflow):**
-  - `1920 × 1080` (Full HD executive display)
-  - `1440 × 900` (Standard analyst laptop)
-  - `1366 × 768` (Compact office workstation)
-  - `768 × 1024` (Tablet portrait — responsive collapsible navigation drawer, 2-column KPI grid)
-  - `390 × 844` (Mobile fallback — single-column stack)
+- `ExecutiveKpiCard` (signature gold bottom accent bar, optional `MiniSparkline`, status pill, provenance chip & click drill-down).
+- `GroupedComparisonChart` (gold & warm-sand grouped bar chart with interactive tooltips and one-click accessible HTML table toggle).
+- `CapacityDonutSummary` (crisp SVG donut summary with centered total and aligned legend).
+- `HorizontalComparisonBars` (facility comparison bars supporting interactive cross-filtering and optional ratified bullet target markers).
+- `ExecutiveObservationsList` (4 official observation categories driven by `OBSERVATION_CATEGORIES` with semantic color dots).
+- `DataStatusStrip`, `SectionHeader`, `SubTabBar`, `ProvenanceChip`, `DomainUnavailablePanel`, `ClinicalContextBanner`.
 
 ---
 
-## 5. Reusable Institutional Component Primitives (`InstitutionalPrimitives.tsx`)
+## 4. Prohibited Visual Anti-Patterns
 
-1. **`ExecutiveKpiCard`**: Displays a single verified KPI with Arabic/English title, formatted value (explicitly distinguishing `0`, `—` undefined, and unavailable), supporting subtitle, semantic state pill, optional provenance chip, and optional click-to-drill-down action.
-2. **`SectionHeader`**: Standardized institutional header with domain eyebrow tag, concise title, description, and right/end-aligned primary actions.
-3. **`SubTabBar`**: Accessible horizontal sub-navigation (`role="tablist"` or `<nav>`) used inside consolidated workspaces to eliminate sidebar sprawl while keeping every analytical workflow one click away.
-4. **`DataStatusStrip`**: Compact governance bar showing current reporting period, data source provenance (synthetic vs institutional), validation/completeness status, and open reconciliation count.
-5. **`DomainUnavailablePanel`**: Honest, structured empty/deferred state for unimplemented domains (Medical Activity, Waiting Lists, Equipment Intelligence) or gated KPI panels — lists required source templates, target phase, and actionable navigation to Data Management without fabricating any metrics or charts.
-6. **`ProvenanceChip`**: Compact clickable badge linking a displayed metric or table directly to its calculation snapshot, source document, or cell provenance view.
-
----
-
-## 6. Explicitly Prohibited Visual Anti-Patterns **[Confirmed Requirement]**
-
-- No generic AI gradients, glowing borders, or chat-first landing pages.
-- No decorative radial gauges or speedometer widgets.
-- No repeated identical charts on the same screen.
-- No fabricated numbers, placeholder percentages, or unapproved red/amber/green institutional performance thresholds.
-- No disabled/non-functional buttons masquerading as working controls.
-- No raw internal database IDs, prompt parameters, or developer jargon in executive views.
+- No navy-heavy/dark generic dashboards or purple AI gradients.
+- No metallic skeuomorphic effects, excessive drop shadows, or decorative gauges.
+- No fabricated metrics, artificial charts for unavailable domains, or unapproved thresholds.
+- No deprecated `السلبيات` / `Negative Findings` user-facing wording.

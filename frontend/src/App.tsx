@@ -31,6 +31,7 @@ import {
 } from './DomainWorkspaces'
 import { SubTabBar } from './InstitutionalPrimitives'
 import type { SubTabItem } from './InstitutionalPrimitives'
+import { INSTITUTIONAL_IDENTITY } from './terminology'
 import './command.css'
 
 interface SectionMeta {
@@ -117,12 +118,12 @@ const sectionAccess: Record<PrimarySection, Role[]> = {
 
 const navigationGroups: { label: string; labelEn: string; sections: PrimarySection[] }[] = [
   {
-    label: 'القطاعات المؤسسية',
-    labelEn: 'Institutional Domains',
+    label: 'مساحات العمل',
+    labelEn: 'Workspaces',
     sections: ['overview', 'medicalActivity', 'criticalCare', 'waitingLists', 'equipment', 'reporting'],
   },
   {
-    label: 'البيانات والحوكمة',
+    label: 'إدارة العمل',
     labelEn: 'Operations & Governance',
     sections: ['dataManagement', 'administration'],
   },
@@ -157,6 +158,7 @@ export function Workspace({ session, signOut }: { session: Session; signOut: () 
   const [section, setSection] = useState<PrimarySection>('overview')
   const [copilotOpen, setCopilotOpen] = useState(false)
   const [presentationMode, setPresentationMode] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
 
   // Per-section sub-tabs (consolidating legacy views cleanly without sidebar bloat)
   const [overviewTab, setOverviewTab] = useState<OverviewTab>('summary')
@@ -305,6 +307,37 @@ export function Workspace({ session, signOut }: { session: Session; signOut: () 
     { id: 'about', label: t('عن المنصة', 'About'), icon: 'flask' },
   ]
 
+  const searchableTargets: { label: string; labelEn: string; section: PrimarySection; subTab?: string }[] = [
+    { label: 'الرئيسية — نظرة تنفيذية', labelEn: 'Executive Overview', section: 'overview', subTab: 'summary' },
+    { label: 'تحليلات السعة والمنشآت', labelEn: 'Capacity & Facilities', section: 'overview', subTab: 'analytics' },
+    { label: 'الأنشطة الطبية', labelEn: 'Medical Activity', section: 'medicalActivity' },
+    { label: 'الرعايات المركزة والمتوسطة', labelEn: 'Critical Care', section: 'criticalCare' },
+    { label: 'قوائم الانتظار', labelEn: 'Waiting Lists', section: 'waitingLists' },
+    { label: 'الأجهزة والأعطال', labelEn: 'Equipment Intelligence', section: 'equipment' },
+    { label: 'التقارير الرسمية', labelEn: 'Official Reports', section: 'reporting', subTab: 'reports' },
+    { label: 'الملاحظات والمتابعة', labelEn: 'Observations & Follow-up', section: 'reporting', subTab: 'findings' },
+    ...(isStaff
+      ? [
+          { label: 'مركز البيانات والمطابقة REC-CC-01', labelEn: 'Data Hub & REC-CC-01', section: 'dataManagement' as const, subTab: 'hub' },
+          { label: 'جودة البيانات', labelEn: 'Data Quality', section: 'dataManagement' as const, subTab: 'quality' },
+        ]
+      : []),
+    ...(user.role === 'admin'
+      ? [
+          { label: 'الإعدادات والصلاحيات', labelEn: 'Administration & Permissions', section: 'administration' as const, subTab: 'users' },
+          { label: 'دليل المؤشرات', labelEn: 'KPI Registry', section: 'administration' as const, subTab: 'registry' },
+        ]
+      : []),
+  ]
+  const trimmedSearch = searchQuery.trim().toLowerCase()
+  const searchMatches = trimmedSearch
+    ? searchableTargets.filter(
+        item =>
+          item.label.toLowerCase().includes(trimmedSearch) ||
+          item.labelEn.toLowerCase().includes(trimmedSearch),
+      )
+    : []
+
   return (
     <div className="shell" data-compact={compact} data-presentation={presentationMode}>
       <a href="#content" className="skip">
@@ -318,14 +351,14 @@ export function Workspace({ session, signOut }: { session: Session; signOut: () 
               <img
                 className="gothi-emblem"
                 src="/gothi-emblem.png"
-                alt={t('شعار الهيئة العامة للمستشفيات والمعاهد التعليمية', 'GOTHI emblem')}
+                alt={t(INSTITUTIONAL_IDENTITY.organizationAr, INSTITUTIONAL_IDENTITY.organizationEn)}
                 width="48"
                 height="48"
               />
             </span>
             <div>
-              <strong lang="en" dir="ltr">GOTHI Intelligence</strong>
-              <span>{t('الذكاء المؤسسي الصحي', 'Healthcare Intelligence')}</span>
+              <strong lang="en" dir="ltr">{INSTITUTIONAL_IDENTITY.productName}</strong>
+              <span>{t(INSTITUTIONAL_IDENTITY.officeAr, INSTITUTIONAL_IDENTITY.officeEn)}</span>
             </div>
           </div>
           <button
@@ -363,6 +396,16 @@ export function Workspace({ session, signOut }: { session: Session; signOut: () 
               </div>
             ))}
         </nav>
+
+        <button
+          type="button"
+          className="sidebar-copilot-card"
+          aria-pressed={copilotOpen}
+          onClick={() => setCopilotOpen(open => !open)}
+        >
+          <strong>{t('المساعد التحليلي', 'Analytical Copilot')}</strong>
+          <small lang="en" dir="ltr">GOTHI Copilot</small>
+        </button>
 
         <div className="sidebar-footer">
           <Icon name="flask" /> {t('بيئة مؤسسية تجريبية محلية', 'Local Institutional PoV')}
@@ -410,6 +453,39 @@ export function Workspace({ session, signOut }: { session: Session; signOut: () 
           </small>
 
           <div className="topline-actions">
+            <div className="global-search">
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                aria-label={t('بحث سريع في المساحات', 'Quick workspace search')}
+                placeholder={t('بحث في المساحات…', 'Search workspaces…')}
+              />
+              {trimmedSearch && (
+                <div className="global-search-menu" role="region" aria-label={t('نتائج البحث', 'Search results')}>
+                  {searchMatches.length === 0 ? (
+                    <span className="muted" style={{ padding: '0.4rem 0.6rem', fontSize: '0.8rem' }}>
+                      {t('لا توجد مساحة مطابقة ضمن صلاحياتك.', 'No matching workspace in your scope.')}
+                    </span>
+                  ) : (
+                    searchMatches.map(item => (
+                      <button
+                        key={item.labelEn}
+                        type="button"
+                        onClick={() => {
+                          navigateSection(item.section, item.subTab)
+                          setSearchQuery('')
+                        }}
+                      >
+                        <span>{locale === 'ar' ? item.label : item.labelEn}</span>
+                        <Icon name="left" />
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
               className={`contextual-btn${copilotOpen ? ' active' : ''}`}

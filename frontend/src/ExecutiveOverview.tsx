@@ -5,13 +5,18 @@ import type { Report, Role, Version } from './governanceApi'
 import { listReconciliationQueue, listRegisteredDocuments } from './institutionalApi'
 import type { ReconciliationIssue, RegisteredDocumentItem } from './institutionalApi'
 import { useLocale } from './i18n'
-import { FacilityComparison, OccupancyTrend } from './ReportCharts'
+import { OccupancyTrend } from './ReportCharts'
 import { ReportingStudio } from './ReportingStudio'
 import {
+  CapacityDonutSummary,
   DataStatusStrip,
   ExecutiveKpiCard,
+  ExecutiveObservationsList,
+  GroupedComparisonChart,
+  HorizontalComparisonBars,
   SectionHeader,
 } from './InstitutionalPrimitives'
+import { INSTITUTIONAL_IDENTITY } from './terminology'
 import { Dates, Failure, Icon, Status, Table } from './ui'
 import { useResource } from './useResource'
 
@@ -53,7 +58,9 @@ export function ExecutiveOverview({
   const loadApproved = useCallback((signal: AbortSignal) => listReports(signal, 'APPROVED'), [])
   const approvedList = useResource(loadApproved)
   const [selectedReportKey, setSelectedReportKey] = useState('')
-  const chosenVersion = approvedList.data?.find(item => versionKey(item) === selectedReportKey) ?? approvedList.data?.[0]
+  const [facilityFilter, setFacilityFilter] = useState('')
+  const chosenVersion =
+    approvedList.data?.find(item => versionKey(item) === selectedReportKey) ?? approvedList.data?.[0]
 
   const loadChosenReport = useCallback(
     (signal: AbortSignal) => getReport(chosenVersion!, signal),
@@ -82,35 +89,42 @@ export function ExecutiveOverview({
   const report: Report | undefined = approvedReport.data
   const snapshot = report?.snapshot
 
-  // Active metrics come strictly from approved snapshot (executive) or approved snapshot / active run (staff)
-  const periodMetrics = snapshot?.period.metrics ?? activeRun?.metrics
+  const allFacilityGroups = snapshot?.facilities ?? []
+  const filteredFacilityGroups = facilityFilter
+    ? allFacilityGroups.filter(g => g.key === facilityFilter)
+    : allFacilityGroups
+
+  const activeFacilityGroup = facilityFilter
+    ? allFacilityGroups.find(g => g.key === facilityFilter)
+    : undefined
+
+  // Deterministic metrics strictly from approved snapshot (or active facility cross-filter / staff run)
+  const periodMetrics = activeFacilityGroup?.metrics ?? snapshot?.period.metrics ?? activeRun?.metrics
   const scope = snapshot?.run.scope ?? activeRun?.scope
-  const facilityGroups = snapshot?.facilities ?? []
   const trendPoints = snapshot
     ? snapshot.trend.map(g => ({ day: g.start, rate: g.metrics.period.occupancy_pct }))
     : []
+  const sparkValues = trendPoints.map(p => p.rate)
   const gapCount = snapshot ? snapshot.gaps.length : 0
   const issueCount = snapshot ? snapshot.issues.length : (activeRun?.quality.issue_count ?? 0)
   const alertCount = snapshot ? snapshot.alerts.length : 0
   const openRecCount = v2Issues.length
 
-  const periodLabel = scope
-    ? `${scope.start} — ${scope.end}`
-    : t('غير محدد بعد', 'Not selected yet')
-
+  const periodLabel = scope ? `${scope.start} — ${scope.end}` : t('غير محدد بعد', 'Not selected yet')
   const validationLabel = periodMetrics
     ? `${pct(periodMetrics.completeness_pct)} (${num(periodMetrics.valid_unit_days)} / ${num(periodMetrics.expected_unit_days)})`
     : t('بانتظار بيانات معتمدة', 'Awaiting validated data')
+
+  const occupiedBedDays = periodMetrics?.period.occupied_bed_days ?? 0
+  const availableBedDays = periodMetrics?.period.bed_days ?? 0
+  const vacantBedDays = Math.max(0, availableBedDays - occupiedBedDays)
 
   return (
     <div className="form-stack">
       <DataStatusStrip
         items={[
           { label: t('فترة التقرير الحالية', 'Current Reporting Period'), value: periodLabel },
-          {
-            label: t('اكتمال التغطية والتحقق', 'Submission & Validation'),
-            value: validationLabel,
-          },
+          { label: t('اكتمال التغطية والتحقق', 'Submission & Validation'), value: validationLabel },
           {
             label: t('التقارير المعتمدة المتاحة', 'Approved Reports Available'),
             value: approvedList.data ? num(approvedList.data.length) : '—',
@@ -129,24 +143,73 @@ export function ExecutiveOverview({
       {approvedList.error && <Failure retry={approvedList.retry}>{approvedList.error}</Failure>}
       {approvedReport.error && <Failure retry={approvedReport.retry}>{approvedReport.error}</Failure>}
 
-      {/* Approved Report Hero & Studio Launcher (always reachable on الرئيسية for executives) */}
+      {/* Persistent Period / Facility Cross-Filter & Direct Studio Export Bar when approved reports exist */}
+      {approvedList.data && approvedList.data.length > 0 && report && (
+        <section className="inst-filter-bar" aria-label={t('مرشحات النظرة التنفيذية', 'Executive overview filters')}>
+          <label className="field">
+            {t('نسخة التقرير المعتمد', 'Approved report version')}
+            <select
+              dir="ltr"
+              value={versionKey(chosenVersion!)}
+              onChange={e => {
+                setSelectedReportKey(e.target.value)
+                setFacilityFilter('')
+              }}
+            >
+              {approvedList.data.map(item => (
+                <option key={versionKey(item)} value={versionKey(item)}>
+                  {item.report_id.slice(0, 8)} / v{item.version} · {item.created_at.slice(0, 10)}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="field">
+            {t('تصفية المنشأة (تصفية تفاعلية)', 'Facility cross-filter')}
+            <select value={facilityFilter} onChange={e => setFacilityFilter(e.target.value)}>
+              <option value="">{t('جميع المنشآت ضمن اللقطة', 'All facilities in snapshot')}</option>
+              {allFacilityGroups.map(g => (
+                <option key={g.key} value={g.key}>
+                  {g.key}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <div className="inst-section-actions" style={{ justifyContent: 'flex-end' }}>
+            <ReportingStudio report={report} />
+            <a className="button secondary" href={reportPath(report) + '/export/pdf'} download>
+              {t('تنزيل PDF', 'Download PDF')}
+            </a>
+            <a className="button secondary" href={reportPath(report) + '/export/xlsx'} download>
+              {t('تنزيل Excel', 'Download Excel')}
+            </a>
+          </div>
+        </section>
+      )}
+
       {approvedList.data && approvedList.data.length === 0 && role === 'executive' && (
         <section className="inst-panel">
           <Status>{t('لا توجد تقارير معتمدة تجريبياً.', 'No approved demonstration reports available yet.')}</Status>
         </section>
       )}
 
-      {/* Executive KPI Strip — strictly deterministic, zero fabricated metrics */}
+      {/* Executive KPI Strip — strictly deterministic, subtle gold signature bar + sparkline */}
       {periodMetrics && (
         <section aria-label={t('مؤشرات لقطة الأدلة', 'Evidence snapshot indicators')} className="inst-kpi-grid">
           <ExecutiveKpiCard
             label={t('الإشغال المرجّح', 'Weighted Occupancy')}
             value={pct(periodMetrics.period.occupancy_pct)}
             subtitle={`${val(periodMetrics.period.occupied_bed_days)} ${t('من', 'of')} ${val(periodMetrics.period.bed_days)} ${t('يوم سرير', 'bed-days')}`}
-            tone="teal"
-            statusLabel={snapshot ? t('معتمد', 'Approved') : t('تشغيل محلي', 'Local run')}
+            tone="gold"
+            statusLabel={facilityFilter ? facilityFilter : snapshot ? t('معتمد', 'Approved') : t('تشغيل محلي', 'Local run')}
             statusKind={snapshot ? 'ok' : 'neutral'}
-            provenance={snapshot ? `${t('لقطة', 'Snapshot')} ${report!.report_id.slice(0, 8)}/v${report!.version}` : `${t('تشغيل', 'Run')} ${activeRun?.id.slice(0, 8)}`}
+            sparkline={!facilityFilter ? sparkValues : undefined}
+            provenance={
+              snapshot
+                ? `${t('لقطة', 'Snapshot')} ${report!.report_id.slice(0, 8)}/v${report!.version}`
+                : `${t('تشغيل', 'Run')} ${activeRun?.id.slice(0, 8)}`
+            }
             onInspect={onOpenCapacityLens}
           />
           <ExecutiveKpiCard
@@ -168,7 +231,7 @@ export function ExecutiveOverview({
             onInspect={onOpenCapacityLens}
           />
           <ExecutiveKpiCard
-            label={t('مؤشرات تتطلب المتابعة', 'Items Requiring Attention')}
+            label={t('بنود تتطلب المتابعة', 'Items Requiring Attention')}
             value={num(issueCount + gapCount + alertCount + (isStaff ? openRecCount : 0))}
             subtitle={
               isStaff
@@ -210,10 +273,27 @@ export function ExecutiveOverview({
         </section>
       )}
 
-      {/* Visual Analytics Row: Trend & Facility Comparison (only when real approved snapshot data exists) */}
+      {/* Primary Visual Analytics Row: Grouped Occupancy vs Completeness + Daily Trend */}
       {snapshot && (
         <div className="inst-grid-2">
-          <div className="inst-panel">
+          <section className="inst-panel">
+            <div className="inst-panel-head">
+              <h2>{t('مقارنة مؤشرات الإشغال والاكتمال حسب المنشأة', 'Facility Occupancy vs Completeness')}</h2>
+              <span className="inst-pill gold">{num(allFacilityGroups.length)} {t('منشآت', 'facilities')}</span>
+            </div>
+            <GroupedComparisonChart
+              title={t('مقارنة الإشغال والاكتمال حسب المنشأة', 'Facility Occupancy vs Completeness')}
+              primaryLabel={t('الإشغال المرجّح', 'Weighted Occupancy')}
+              secondaryLabel={t('اكتمال البيانات', 'Data Completeness')}
+              groups={allFacilityGroups.map(g => ({
+                label: g.key,
+                primary: g.metrics.period.occupancy_pct,
+                secondary: g.metrics.completeness_pct,
+              }))}
+            />
+          </section>
+
+          <section className="inst-panel">
             <div className="inst-panel-head">
               <h2>{t('الأداء اليومي والمقارنة التاريخية', 'Daily Trend & Historical Comparison')}</h2>
               <button type="button" className="text-button" onClick={onOpenCapacityLens}>
@@ -221,16 +301,85 @@ export function ExecutiveOverview({
               </button>
             </div>
             <OccupancyTrend key={versionKey(report!)} points={trendPoints} />
-          </div>
-          <div className="inst-panel">
-            <div className="inst-panel-head">
-              <h2>{t('مقارنة المنشآت ضمن النطاق', 'Facility Comparison in Scope')}</h2>
-              <span className="inst-pill neutral">{num(facilityGroups.length)} {t('منشآت', 'facilities')}</span>
-            </div>
-            <FacilityComparison groups={facilityGroups} />
-          </div>
+          </section>
         </div>
       )}
+
+      {/* Executive Bottom Row: Capacity Donut + Executive Observations List (Matching Owner Reference!) */}
+      <div className="inst-grid-2">
+        <section className="inst-panel" aria-label={t('الطاقة الاستيعابية وتوزيع الإشغال', 'Bed Capacity & Utilization Distribution')}>
+          <div className="inst-panel-head">
+            <h2>{t('الطاقة الاستيعابية', 'Bed-Day Capacity')}</h2>
+            {facilityFilter && (
+              <button type="button" className="text-button" onClick={() => setFacilityFilter('')}>
+                {t('إلغاء تصفية المنشأة', 'Clear facility filter')}
+              </button>
+            )}
+          </div>
+          {periodMetrics ? (
+            <>
+              <CapacityDonutSummary
+                totalLabel={t('إجمالي أيام الأسرة المتاحة', 'Total Available Bed-Days')}
+                totalValue={val(availableBedDays)}
+                segments={[
+                  {
+                    label: t('أيام الأسرة المشغولة', 'Occupied Bed-Days'),
+                    value: occupiedBedDays,
+                    valueText: val(occupiedBedDays),
+                    color: '#B89A50',
+                  },
+                  {
+                    label: t('أيام الأسرة الشاغرة', 'Available Vacant Bed-Days'),
+                    value: vacantBedDays,
+                    valueText: val(vacantBedDays),
+                    color: '#E8D9B5',
+                  },
+                ]}
+              />
+              {allFacilityGroups.length > 0 && (
+                <HorizontalComparisonBars
+                  title={t('تصفية تفاعلية حسب المنشأة', 'Interactive facility comparison')}
+                  selectedKey={facilityFilter}
+                  onSelect={key => setFacilityFilter(prev => (prev === key ? '' : key))}
+                  items={allFacilityGroups.map(g => ({
+                    key: g.key,
+                    label: g.key,
+                    value: g.metrics.period.occupancy_pct,
+                    valueText: pct(g.metrics.period.occupancy_pct),
+                    secondaryText: `${val(g.metrics.period.occupied_bed_days)} / ${val(g.metrics.period.bed_days)}`,
+                  }))}
+                />
+              )}
+            </>
+          ) : (
+            <p className="muted">
+              {t('ستظهر الطاقة الاستيعابية وتوزيع الإشغال فور اعتماد أو حفظ لقطة بيانات.', 'Bed-day capacity and utilization distribution will appear once a verified snapshot is available.')}
+            </p>
+          )}
+        </section>
+
+        <section className="inst-panel" aria-label={t(INSTITUTIONAL_IDENTITY.executiveObservationsAr, INSTITUTIONAL_IDENTITY.executiveObservationsEn)}>
+          <div className="inst-panel-head">
+            <h2>{t(INSTITUTIONAL_IDENTITY.executiveObservationsAr, INSTITUTIONAL_IDENTITY.executiveObservationsEn)}</h2>
+            <button type="button" className="text-button" onClick={() => onNavigate('reporting', 'findings')}>
+              {t('فتح لوحة المتابعة', 'Open Observations Board')} <Icon name="left" />
+            </button>
+          </div>
+          <ExecutiveObservationsList onSelectCategory={() => onNavigate('reporting', 'findings')} />
+          <div className="inst-kpi-foot">
+            <span className="inst-pill neutral">
+              {t('تنبيهات اللقطة الحالية:', 'Current snapshot alerts:')} {num(alertCount)}
+            </span>
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => onOpenCopilot(locale === 'ar' ? 'اعرض التقارير المعتمدة' : 'Show approved reports')}
+            >
+              <Icon name="copilot" /> {t('اسأل المساعد عن الملاحظات', 'Ask Copilot about observations')}
+            </button>
+          </div>
+        </section>
+      </div>
 
       {/* Institutional Domain Readiness & Service Availability (Honest Status — Zero Fabricated Numbers) */}
       <section className="inst-panel" aria-label={t('جاهزية القطاعات وتوافر الخدمات', 'Domain Readiness & Service Availability')}>
@@ -293,92 +442,14 @@ export function ExecutiveOverview({
         </div>
       </section>
 
-      {/* Significant Institutional Findings Summary + Approved Reports & Official Studio */}
-      <div className="inst-grid-2">
-        <section className="inst-panel" aria-label={t('ملخص الملاحظات المؤسسية', 'Institutional Findings Summary')}>
-          <div className="inst-panel-head">
-            <h2>{t('تصنيفات الملاحظات والمتابعة', 'Institutional Findings & Follow-up')}</h2>
-            <button type="button" className="text-button" onClick={() => onNavigate('reporting', 'findings')}>
-              {t('فتح لوحة المتابعة', 'Open Findings Board')} <Icon name="left" />
-            </button>
-          </div>
-          <p className="muted">
-            {t(
-              'تصنيف الملاحظات المؤسسية الأربع معتمد هيكلياً (السلبيات العاجلة، المزمنة، الهامة غير العاجلة، والإيجابيات) وتُفعل دورة الردود من المستشفيات في المرحلة C3.',
-              'The 4 institutional finding categories (Urgent Negative, Chronic, Important Non-Urgent, Positive) are structured; full clarification workflows activate in Checkpoint C3.',
-            )}
-          </p>
-          <div className="inst-kpi-foot">
-            <span className="inst-pill neutral">
-              {t('تنبيهات اللقطة الحالية:', 'Current snapshot alerts:')} {num(alertCount)}
-            </span>
-            <button
-              type="button"
-              className="text-button"
-              onClick={() => onOpenCopilot(locale === 'ar' ? 'اعرض التقارير المعتمدة' : 'Show approved reports')}
-            >
-              <Icon name="copilot" /> {t('اسأل المساعد عن النتائج', 'Ask Copilot about findings')}
-            </button>
-          </div>
-        </section>
-
-        <section className="inst-panel" aria-label={t('التقارير الرسمية المعتمدة', 'Approved Official Reports')}>
-          <div className="inst-panel-head">
-            <h2>{t('التقارير المعتمدة المتاحة', 'Available Approved Reports')}</h2>
-            <button type="button" className="text-button" onClick={() => onNavigate('reporting', 'reports')}>
-              {t('كل التقارير والإصدارات', 'All Reports & Versions')} <Icon name="left" />
-            </button>
-          </div>
-
-          {approvedList.loading && <Status>{t('جارٍ تحميل التقارير المعتمدة…', 'Loading approved reports…')}</Status>}
-
-          {approvedList.data && approvedList.data.length > 0 && report && (
-            <>
-              <label className="field">
-                {t('نسخة التقرير المعتمد', 'Approved report version')}
-                <select
-                  dir="ltr"
-                  value={versionKey(chosenVersion!)}
-                  onChange={e => setSelectedReportKey(e.target.value)}
-                >
-                  {approvedList.data.map(item => (
-                    <option key={versionKey(item)} value={versionKey(item)}>
-                      {item.report_id.slice(0, 8)} / v{item.version} · {item.created_at.slice(0, 10)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="actions">
-                <ReportingStudio report={report} />
-                <a className="button secondary" href={reportPath(report) + '/export/pdf'} download>
-                  {t('تنزيل PDF', 'Download PDF')}
-                </a>
-                <a className="button secondary" href={reportPath(report) + '/export/xlsx'} download>
-                  {t('تنزيل Excel', 'Download Excel')}
-                </a>
-              </div>
-              <p className="muted">
-                <Dates scope={report.snapshot.run.scope} /> · <bdi>{report.report_id.slice(0, 8)} / v{report.version}</bdi>
-              </p>
-            </>
-          )}
-
-          {approvedList.data && approvedList.data.length === 0 && (
-            <p className="muted">
-              {t(
-                'لم يُعتمد أي تقرير بعد. أنشئ مسودة وأرسلها للمراجعة المستقلة من مساحة التقارير والمتابعة.',
-                'No approved report yet. Create a draft and submit it for independent review in Reporting & Follow-up.',
-              )}
-            </p>
-          )}
-        </section>
-      </div>
-
-      {/* Facility Submission & Evidence Breakdown (when approved snapshot exists) */}
+      {/* Facility Submission & Evidence Breakdown */}
       {snapshot && (
         <section className="inst-panel">
           <details>
-            <summary>{t('بيانات المنشآت وسطور المصدر', 'Facility Breakdown & Source Lines')}</summary>
+            <summary>
+              {t('بيانات المنشآت وسطور المصدر', 'Facility Breakdown & Source Lines')} ·{' '}
+              <Dates scope={report!.snapshot.run.scope} />
+            </summary>
             <Table
               label={t('مقارنة الوحدات', 'Unit comparison')}
               headers={
@@ -387,7 +458,7 @@ export function ExecutiveOverview({
                   : ['المنشأة', 'أيام الأسرة', 'أيام الأسرة المشغولة', 'الإشغال', 'الاكتمال', 'سطور المصدر']
               }
             >
-              {facilityGroups.map(group => (
+              {filteredFacilityGroups.map(group => (
                 <tr key={group.key}>
                   <td><bdi>{group.key}</bdi></td>
                   <td>{val(group.metrics.period.bed_days)}</td>

@@ -23,7 +23,10 @@ function stubFetch() {
   )
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  window.localStorage.clear()
+})
 
 describe('Checkpoint B2 simplified institutional navigation and role boundaries', () => {
   it('shows exactly 6 primary business sections to executive and hides operations/admin navigation', () => {
@@ -101,5 +104,27 @@ describe('Checkpoint B2 simplified institutional navigation and role boundaries'
     await user.click(screen.getByRole('button', { name: 'English' }))
     expect(document.documentElement.getAttribute('dir')).toBe('ltr')
     expect(screen.getByRole('button', { name: 'Critical Care' })).toBeInTheDocument()
+  })
+
+  it('uses official Arabic & English Observations terminology and supports quick workspace search', async () => {
+    stubFetch()
+    const user = userEvent.setup()
+    render(
+      <LocaleProvider>
+        <Workspace session={makeSession('executive')} signOut={vi.fn()} />
+      </LocaleProvider>,
+    )
+    await user.click(screen.getByRole('button', { name: 'التقارير والمتابعة' }))
+    await user.click(screen.getByRole('button', { name: 'النتائج والمتابعة' }))
+    expect(screen.getByText('الملاحظات الهامة والعاجلة')).toBeVisible()
+    expect(screen.getByText('الملاحظات المزمنة')).toBeVisible()
+    expect(screen.getByText('الملاحظات الهامة وغير العاجلة')).toBeVisible()
+    expect(screen.getByText('الإيجابيات')).toBeVisible()
+    expect(document.body.textContent).not.toContain('السلبيات')
+
+    const search = screen.getByRole('searchbox', { name: 'بحث سريع في المساحات' })
+    await user.type(search, 'الرعايات')
+    await user.click(screen.getByRole('button', { name: 'الرعايات المركزة والمتوسطة' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'الرعايات' })).toBeVisible()
   })
 })

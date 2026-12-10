@@ -54,10 +54,10 @@ def pdf_report(report: dict) -> bytes:
     class ArabicReport(FPDF):
         def header(self):
             self.set_font("NotoArabic", size=9)
-            self.set_text_color(8, 110, 114)
+            self.set_text_color(140, 107, 38)
             self.cell(w=0, h=8, text=f"بيانات اصطناعية فقط | {STATES[report['status']]}",
                       new_x="LMARGIN", new_y="NEXT", align="R")
-            self.set_text_color(16, 39, 55)
+            self.set_text_color(37, 40, 45)
 
         def footer(self):
             self.set_y(-14)
@@ -91,7 +91,7 @@ def pdf_report(report: dict) -> bytes:
     line("الأدلة | تشغيل البيانات أعلاه، المجموعة period، إصدارات التعريف في الملحق.")
     line("مقارنة الوحدات والاتجاه اليومي", heading=True)
     pdf.set_font("NotoArabic", size=9)
-    heading_style = FontFace(color=(255, 255, 255), fill_color=(16, 39, 55))
+    heading_style = FontFace(color=(255, 255, 255), fill_color=(140, 107, 38))
     with pdf.table(text_align="CENTER", line_height=6, headings_style=heading_style,
                    col_widths=(2, 2, 2, 2, 2, 2, 3)) as table:
         headers = ("الوحدة أو اليوم", "المتاحة", "المشغولة", "الإشغال ٪", "صالح", "متوقع", "اكتمال ٪")
@@ -145,7 +145,7 @@ def xlsx_report(report: dict) -> bytes:
                     cell.data_type = "s"
                 cell.alignment = Alignment(horizontal="right", wrap_text=True, vertical="center")
                 if index == 1:
-                    cell.fill = PatternFill("solid", fgColor="102737")
+                    cell.fill = PatternFill("solid", fgColor="8C6B26")
                     cell.font = Font(bold=True, color="FFFFFF")
                 ws.column_dimensions[get_column_letter(column)].width = 29 if column > 1 else 30
                 if isinstance(value, str) and len(value) > 29:

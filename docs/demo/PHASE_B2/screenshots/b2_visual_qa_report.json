@@ -44,7 +44,7 @@
       "viewport": "1920x1080",
       "dir": "rtl",
       "overflow_px": 0,
-      "passes": 29,
+      "passes": 31,
       "serious_count": 0,
       "violations": []
     },
@@ -53,7 +53,7 @@
       "viewport": "1440x900",
       "dir": "rtl",
       "overflow_px": 0,
-      "passes": 27,
+      "passes": 29,
       "serious_count": 0,
       "violations": []
     },
@@ -62,7 +62,7 @@
       "viewport": "1440x900",
       "dir": "ltr",
       "overflow_px": 0,
-      "passes": 29,
+      "passes": 31,
       "serious_count": 0,
       "violations": []
     },
@@ -80,7 +80,7 @@
       "viewport": "1366x768",
       "dir": "rtl",
       "overflow_px": 0,
-      "passes": 28,
+      "passes": 29,
       "serious_count": 0,
       "violations": []
     }

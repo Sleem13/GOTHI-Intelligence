@@ -1,6 +1,7 @@
 # Official Institutional Reporting & Presentation Specification
 
-**Phase:** A — Institutional Discovery & Architecture  
+**Updated:** White & Gold Institutional Report Design Upgrade & Official Terminology Standard (`الملاحظات` / `Observations`)  
+**Visual Identity [Confirmed Requirement]:** All newly generated Excel (`.xlsx`), PDF (`.pdf`), PowerPoint (`.pptx`), SVG, PNG, and planned Word (`.docx`) outputs apply the official White & Gold palette (`#FFFFFF` surfaces, `#FAF9F6` warm background, `#B89A50` / `#8C6B26` institutional gold accents & headers, `#E9E5DC` borders, `#25282D` charcoal ink, authentic GOTHI emblem, and Technical Office identity `المكتب الفني — فريق تحليل البيانات`).  
 **Reference Blueprints:** Real institutional output structures verified from `DOC-06` (Word `.docx`), `DOC-07` (PDF `.pdf`), `DOC-08` (PowerPoint `.pptx`), and `DOC-04`/`DOC-05` (analytical Excel `.xlsx`).
 
 ---
@@ -36,11 +37,11 @@ Reproduces the exact 8-slide widescreen (`13.33 × 7.5 in`, 16:9) executive cade
 
 Reproduces the official GOTHI Technical Office Word layout observed in `DOC-06`:
 - **Running Header & Footer:** Institutional emblem + bilingual header (`الهيئة العامة للمستشفيات والمعاهد التعليمية — المكتب الفني | THE GENERAL ORGANIZATION FOR TEACHING HOSPITALS AND INSTITUTES — TECHNICAL OFFICE`), RTL page numbering, report version & SHA-256 footer.
-- **Section 1 — Executive Findings Summary Table (`Table 1`):** Structured strictly into the 4 official institutional finding blocks:
-  1. `السلبيات هامة وعاجلة - {period}`
-  2. `السلبيات المزمنة - {period}`
-  3. `السلبيات هامة وغير عاجلة - {period}`
-  4. `الإيجابيات - {period}`
+- **Section 1 — Executive Observations Summary Table (`Table 1`):** Structured strictly into the 4 owner-approved institutional observation blocks (superseding legacy `السلبيات` wording):
+  1. `الملاحظات الهامة والعاجلة - {period}` (`Important & Urgent Observations`)
+  2. `الملاحظات المزمنة - {period}` (`Chronic Observations`)
+  3. `الملاحظات الهامة وغير العاجلة - {period}` (`Important & Non-Urgent Observations`)
+  4. `الإيجابيات - {period}` (`Positive Findings`)
   Columns: `الخدمة` (Service / Specialty) and `الملاحظة` (Evidence-linked finding + optional hospital clarification status).
 - **Section 2 — Detailed Monthly Analytical Table (`Table 2`):**
   - For Phase C (Critical Care): Facility & Specialty KPI tables (Active/Inactive beds, Admissions by coverage, Discharges, Deaths, Treatment Days, Occupancy %, Mortality %, ALOS, Turnover, vs H1 average).

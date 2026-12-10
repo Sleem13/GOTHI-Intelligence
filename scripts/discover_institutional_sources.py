@@ -363,7 +363,17 @@ def discover_file(path: Path) -> dict[str, Any]:
             finding_categories = []
             for tr in root.findall(".//w:tr", ns):
                 txt = normalize_arabic_label("".join(t.text for t in tr.findall(".//w:t", ns) if t.text))
-                for cat in ("السلبيات هام وعاجل", "السلبيات المزمنه", "السلبيات هام وغير عاجل", "الايجابيات"):
+                # Recognize both newly approved ("الملاحظات") and legacy historical ("السلبيات") headings
+                for cat in (
+                    "الملاحظات الهامة والعاجلة",
+                    "الملاحظات المزمنة",
+                    "الملاحظات الهامة وغير العاجلة",
+                    "السلبيات هام وعاجل",
+                    "السلبيات المزمنه",
+                    "السلبيات هام وغير عاجل",
+                    "الايجابيات",
+                    "الإيجابيات",
+                ):
                     if cat in txt and cat not in finding_categories:
                         finding_categories.append(cat)
         return {

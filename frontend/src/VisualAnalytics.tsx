@@ -37,8 +37,8 @@ function Capacity({ data, filter, inspect }: Props) {
       {previous ? <button className="text-button" onClick={() => inspect(previous.source_lines)}>{previous.start} — {previous.end} · {num(previous.points)} {t('نقطة مئوية', 'pp')}</button> : <p>{t('لا توجد فترة سابقة قابلة للمقارنة.', 'No comparable prior period available.')}</p>}
     </Panel>
     <Panel name={t('تقويم الإشغال', 'Occupancy Calendar')} insight={t('اختر يومًا لتصفية نطاق التحليل', 'Select any day to filter scope')}>
-      <div className="va-heat">{data.trend.map(item => <button key={item.day} className={'va-heat-' + (item.metrics?.period.occupancy_pct == null ? 'na' : Math.min(3, Math.floor(item.metrics.period.occupancy_pct / 25)))} onClick={() => filter(item.day)} title={item.day + ' · ' + pct(item.metrics?.period.occupancy_pct ?? null)} aria-label={item.day + ' · ' + pct(item.metrics?.period.occupancy_pct ?? null)}>
-        <time>{item.day.slice(5)}</time><b>{pct(item.metrics?.period.occupancy_pct ?? null)}</b></button>)}</div>
+      <div className="va-heat">{data.trend.map(item => <button key={item.day} className={'va-heat-' + (item.metrics?.period.occupancy_pct == null ? 'na' : Math.min(3, Math.floor(item.metrics.period.occupancy_pct / 25)))} onClick={() => filter(item.day)} title={item.day + ' · ' + pct(item.metrics?.period.occupancy_pct ?? null)}>
+        <time>{item.day.slice(5)}</time> <b>{pct(item.metrics?.period.occupancy_pct ?? null)}</b></button>)}</div>
       {!data.trend.length && <p>{t('لا تتوفر أيام متاحة في هذا الإصدار.', 'No daily trend points available in this version.')}</p>}
     </Panel>
     <Panel name={t('محاكاة السعة', 'Capacity Simulation')} insight={t('سيناريو محلي مستقل عن التقرير', 'Local what-if scenario separate from report')}>
